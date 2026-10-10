@@ -1,0 +1,468 @@
+# GEO 系统 · 运维手册（Runbook）
+ 
+> 《部署与运维方案》讲"怎么配"，本文讲"**出事了怎么办**"。
+> 每个场景一套可执行检查清单，按顺序照做。
+> 环境：甲骨文新加坡 · ARM64 · Always Free · 宝塔 · Ubuntu 24.04
+> 更新于 2026-09-09（M1 上线后应根据实际踩坑补充）。
+ 
+---
+ 
+## 0. 环境速查
+ 
+```
+项目目录     /www/wwwroot/geo/
+数据库卷     /www/geo-data/pgdata/
+compose 文件 /www/geo-data/docker-compose.yml
+备份目录     /www/backup/
+日志         /www/wwwroot/geo/logs/
+容器         geo-pg
+进程（Supervisor）  geo-api / geo-worker
+时区         Asia/Shanghai（甲骨文默认 UTC，已改）
+```
+ 
+**最常用的五条命令**
+ 
+```bash
+docker compose -f /www/geo-data/docker-compose.yml ps      # 数据库状态
+supervisorctl status                                        # API/Worker 状态
+tail -f /www/wwwroot/geo/logs/app.log                       # 应用日志
+docker exec -it geo-pg psql -U postgres -d geo              # 进数据库
+df -h && free -h                                            # 磁盘与内存
+```
+ 
+---
+ 
+## 1. 日常检查
+ 
+### 每天早上（5 分钟，先于运营 SOP）
+ 
+```bash
+# 一条命令看全貌
+supervisorctl status && \
+docker compose -f /www/geo-data/docker-compose.yml ps && \
+df -h / && free -h
+```
+ 
+然后在管理端看三个数字：
+ 
+- [ ] **今日任务进度** —— 应为 100%，未达标看 §3.1
+- [ ] **pending 超时任务数** —— 应为 0，非 0 看 §3.1
+- [ ] **API 余额** —— 高于告警阈值，否则看 §3.3
+### 每周
+ 
+- [ ] 昨日备份文件存在且大小合理（`ls -lh /www/backup/`）
+- [ ] 磁盘水位 < 75%
+- [ ] 对账差异 < 1%（管理端 → 成本与配额）
+- [ ] 抽检 20 条检测结果的提及判定准确性
+- [ ] 失败任务队列已清空
+### 每月
+ 
+- [ ] **确认下月分区已建**（⚠️ 漏了会导致当天所有写入失败）
+- [ ] **做一次恢复演练**（§5.2）——没验证过的备份不算备份
+- [ ] 检查宝塔面板与系统安全更新
+- [ ] 复核各客户配额与实际消耗
+---
+ 
+## 2. 告警响应速查表
+ 
+| 告警 | 严重度 | 首先做 | 详见 |
+|---|---|---|---|
+| API 余额不足 | 🔴 critical | 立即充值，确认未转负 | §3.3 |
+| 分区创建失败 | 🔴 critical | 手动建分区 | §3.6 |
+| 数据库不可用 | 🔴 critical | 查容器状态 | §3.5 |
+| 磁盘 > 85% | 🔴 critical | 清日志和备份 | §3.7 |
+| 备份失败 | 🟠 high | 手动备份一次 | §5.1 |
+| pending 超时 > 10 | 🟠 high | 查跨境链路 | §3.1 |
+| 任务失败率 > 10% | 🟠 high | 看错误码分布 | §3.2 |
+| 客户配额触顶 | 🟡 medium | 按 quota_action 处理 | §3.4 |
+| 提及率骤降 | 🟡 medium | **先排除数据问题再当业务问题** | §3.9 |
+| 截图转存堆积 | 🟡 medium | 查 OSS 凭证与网络 | §3.8 |
+| 服务期即将到期 | 🟢 low | 联系客户续约 | — |
+ 
+> **一条通用原则：业务指标异常时，先排除数据管道故障，再当成业务变化。** 提及率突然掉到 0，多半是任务没跑，不是客户品牌一夜消失。
+ 
+---
+ 
+## 3. 故障处置
+ 
+### 3.1 任务卡在 pending / 结果拿不到
+ 
+**跨境部署下这是最常见的问题。**
+ 
+```bash
+# ① 看卡了多少、卡在哪一步
+docker exec -it geo-pg psql -U postgres -d geo -c "
+SELECT status, count(*), min(submitted_at) AS oldest
+FROM provider_task
+WHERE run_date >= CURRENT_DATE - 1
+GROUP BY status;"
+ 
+# ② 看 Worker 活着没
+supervisorctl status geo-worker
+tail -100 /www/wwwroot/geo/logs/worker.log
+ 
+# ③ 看队列是否积压
+docker exec -it geo-pg psql -U postgres -d geo -c "
+SELECT count(*) FROM provider_task
+WHERE status IN ('submitted','processing')
+  AND last_polled_at < now() - INTERVAL '10 minutes';"
+ 
+# ④ 手动测一次跨境连通性
+curl -o /dev/null -s -w "%{http_code} %{time_total}s\n" \
+  https://business-api.molizhishu.com/api/business/monitor/task/status/test
+```
+ 
+**判断与处置**
+ 
+| 现象 | 原因 | 处置 |
+|---|---|---|
+| Worker 挂了 | 进程崩溃 | `supervisorctl restart geo-worker` |
+| Worker 活着但不轮询 | 计划任务没跑 | 检查宝塔计划任务日志，手动执行一次 |
+| 轮询在跑但一直 processing | 供应商侧还在处理 | 等待；超 30 分钟走超时兜底 |
+| curl 超时 / 高延迟 | 跨境线路波动 | 等待恢复；持续则考虑加境内中转 |
+| 401 错误 | Token 过期 | 更新 `.env` 后重启 API 和 Worker |
+ 
+**手动重跑**：管理端 → 系统 → 任务与队列 → 失败任务 → 重试。或：
+ 
+```bash
+cd /www/wwwroot/geo && ./venv/bin/python -m app.cli retry-task --id <task_id>
+```
+ 
+> ⚠️ **绝不要用 `docker exec` 直接改数据库把任务状态改成 completed**。结果没拉回来就标完成，数据会永久缺失且无人察觉。
+ 
+### 3.2 任务失败率升高
+ 
+```bash
+docker exec -it geo-pg psql -U postgres -d geo -c "
+SELECT error_code, count(*), max(error_message)
+FROM provider_task
+WHERE run_date >= CURRENT_DATE - 1 AND status IN ('failed','dead')
+GROUP BY error_code ORDER BY 2 DESC;"
+```
+ 
+| 错误码 | 含义 | 处置 |
+|---|---|---|
+| `400001` | 参数校验失败 | **代码 bug**，不要重试，看日志定位后修复 |
+| `400002` | 超出数量上限 | **分批逻辑有 bug**，检查是否 >50 |
+| `401001` | Token 失效 | 更新 Token，重启服务 |
+| `500001` | 供应商内部错误 | 指数退避重试；持续则联系供应商 |
+| 超时 | 跨境链路 | **重试前先查该 `consumerTaskId` 是否已成功** |
+ 
+> ⚠️ **超时不等于失败。** 盲目重试会重复扣费。系统已有幂等保护，但手动重试时也要遵守这条。
+ 
+### 3.3 API 余额不足（全线停摆）
+ 
+**这是最高优先级故障——余额转负后所有检测停止。**
+ 
+1. 立即充值
+2. 确认恢复：管理端 → 系统 → 成本与配额 → 余额
+3. 补跑中断期间的任务：
+```bash
+cd /www/wwwroot/geo && ./venv/bin/python -m app.cli enqueue \
+  --tier=core --run-date=2026-09-09
+```
+ 
+4. **复盘为什么没提前告警**：检查 `alert_rule` 里余额阈值是否被调低或停用
+> **预防**：余额阈值设为「够跑 7 天」的金额，不要设成一个固定小数字。5 客户约 100 元/天，阈值就该在 700 元以上。
+ 
+### 3.4 客户配额触顶
+ 
+按该客户的 `quota_action` 配置：
+ 
+- `alert` —— 仅告警，继续跑（可能超支，注意）
+- `downgrade` —— 自动降到低频，观察是否影响交付
+- `stop` —— 停止检测，**联系客户前先确认是配额设小了还是真的用超了**
+```sql
+SELECT stat_date, sum(total_amount)
+FROM daily_cost_summary
+WHERE workspace_id = :ws AND stat_date >= date_trunc('month', CURRENT_DATE)
+GROUP BY 1 ORDER BY 1;
+```
+ 
+### 3.5 数据库不可用
+ 
+```bash
+docker compose -f /www/geo-data/docker-compose.yml ps
+docker compose -f /www/geo-data/docker-compose.yml logs --tail=100 postgres
+```
+ 
+| 日志现象 | 原因 | 处置 |
+|---|---|---|
+| `could not resize shared memory` | `shm_size` 没生效 | 确认 compose 里 `shm_size: 1gb`，`docker compose up -d` 重建 |
+| `No space left on device` | 磁盘满 | 先按 §3.7 清理，再启动 |
+| `database system was not properly shut down` | 非正常关闭 | 通常自动恢复，等待日志出现 ready |
+| `FATAL: sorry, too many clients` | 连接耗尽 | 见 §3.10 |
+| 容器反复重启 | 数据目录权限 | `chown -R 999:999 /www/geo-data/pgdata` |
+ 
+**重启**：
+ 
+```bash
+cd /www/geo-data && docker compose restart postgres
+sleep 20 && docker compose ps      # 等 healthy
+supervisorctl restart geo-api geo-worker   # 重建连接池
+```
+ 
+### 3.6 分区未创建（写入全部失败）⚠️
+ 
+**症状**：日志大量 `no partition of relation "raw_answer" found for row`
+ 
+**立即处置**：
+ 
+```bash
+docker exec -it geo-pg psql -U postgres -d geo -c "
+SELECT create_monthly_partitions(CURRENT_DATE);
+SELECT create_monthly_partitions(CURRENT_DATE + INTERVAL '1 month');"
+```
+ 
+然后重跑失败任务（§3.1）。
+ 
+**预防**：宝塔计划任务每月 25 日建下月分区，**该任务失败必须是 critical 告警**。建议一次建未来 3 个月，容错空间更大。
+ 
+```bash
+# 检查已有分区
+docker exec -it geo-pg psql -U postgres -d geo -c "
+SELECT tablename FROM pg_tables
+WHERE tablename LIKE 'raw_answer_%' ORDER BY 1 DESC LIMIT 6;"
+```
+ 
+### 3.7 磁盘告警
+ 
+```bash
+df -h /
+du -sh /www/wwwroot/geo/logs /www/backup /www/geo-data/pgdata
+```
+ 
+**按顺序清理**：
+ 
+```bash
+# ① 老备份（已上传 OSS 的）
+find /www/backup -name "*.dump" -mtime +7 -delete
+ 
+# ② 日志
+find /www/wwwroot/geo/logs -name "*.log.*" -mtime +7 -delete
+docker exec geo-pg sh -c 'find /var/lib/postgresql/data/log -mtime +7 -delete'
+ 
+# ③ Docker 无用镜像
+docker image prune -a -f
+ 
+# ④ 数据库膨胀
+docker exec -it geo-pg psql -U postgres -d geo -c "VACUUM (ANALYZE);"
+```
+ 
+**仍不够**：归档最老的分区（§5.3），或扩容——甲骨文 Always Free 通常含 200GB 块存储配额，你现在只用 95.8GB。
+ 
+> ⚠️ **本地不应存在截图文件**。若 `du` 发现有，说明转存逻辑写了临时文件没清理，是 bug，要修。
+ 
+### 3.8 截图转存堆积
+ 
+```sql
+SELECT count(*) FROM raw_answer
+WHERE run_date >= CURRENT_DATE - 7 AND screenshot_oss_key IS NULL;
+```
+ 
+排查顺序：OSS 凭证是否过期 → 跨境上传是否超时 → OSS bucket 权限 → 转存任务是否在跑。
+ 
+> ⏰ **`pageScreenshot` 只有 180 天有效期。** 堆积超过一周就要认真处理，否则是不可逆的证据丢失。
+ 
+### 3.9 客户报告数据异常 / 提及率骤降
+ 
+**先排除数据问题，再当业务问题。**
+ 
+```sql
+-- ① 该客户昨天到底跑了多少次
+SELECT platform_code, count(*), count(mention_position) AS mentioned
+FROM raw_answer
+WHERE workspace_id = :ws AND run_date = CURRENT_DATE - 1
+GROUP BY 1;
+ 
+-- ② 和前一天比，检测次数是否一致
+SELECT run_date, count(*) FROM raw_answer
+WHERE workspace_id = :ws AND run_date >= CURRENT_DATE - 7
+GROUP BY 1 ORDER BY 1;
+```
+ 
+| 判断 | 结论 |
+|---|---|
+| 检测次数明显变少 | **数据管道问题**，走 §3.1 |
+| 次数正常但提及数掉了 | 可能是真实业务变化 → 进运营中心看归因 |
+| 某个平台全部未提及 | 该平台可能改版或判定异常 → 人工抽查原文 |
+| 所有客户同时下滑 | **大概率是判定逻辑或 Provider 侧变化**，不是业务 |
+ 
+> 最后一条特别重要：**多个不相关客户同时异动，几乎一定是系统问题。**
+ 
+### 3.10 数据库连接耗尽
+ 
+```sql
+SELECT count(*), state FROM pg_stat_activity GROUP BY state;
+```
+ 
+```bash
+# 应急：重启应用释放连接
+supervisorctl restart geo-api geo-worker
+```
+ 
+**根治**：检查连接池配置总和是否超过 `max_connections=100`（API 20 + Worker 20 是安全值），以及是否有未关闭的长事务。
+ 
+### 3.11 ⚠️ 实例被回收 / 无法访问（Always Free 最坏情况）
+ 
+**这是选择 Always Free 必须准备的场景。**
+ 
+1. 确认是实例问题还是网络问题（从其他网络 ping、看甲骨文控制台）
+2. 若实例已被回收：**创建新实例**（同区域，ARM64，Ubuntu 24.04）
+3. 走 §5.4 完整迁移流程
+4. **恢复时间预期：半天**（前提是备份和脚本齐全，且演练过）
+> 这也是为什么每月的恢复演练不能省。**演练过的团队半天恢复，没演练过的可能永远恢复不了。**
+ 
+---
+ 
+## 4. 变更流程
+ 
+### 4.1 部署新版本
+ 
+```bash
+cd /www/wwwroot/geo
+git pull                                       # 或上传新代码
+./venv/bin/pip install -r requirements.txt
+./venv/bin/alembic upgrade head                 # ⚠️ 先备份，见下
+cd web && npm ci && npm run build               # 前端
+supervisorctl restart geo-api geo-worker
+```
+ 
+**部署前必做三件事**：
+ 
+1. **`pg_dump` 备份**（迁移不可逆）
+2. **跑越权测试脚本** —— 失败即中止发布
+3. 确认无正在执行的检测任务（或在低峰期部署）
+### 4.2 数据库迁移
+ 
+```bash
+# 备份
+docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/pre_migrate_$(date +%F_%H%M).dump
+# 预览 SQL
+./venv/bin/alembic upgrade head --sql > /tmp/migration.sql && less /tmp/migration.sql
+# 执行
+./venv/bin/alembic upgrade head
+# 回滚（如需）
+./venv/bin/alembic downgrade -1
+```
+ 
+> ⚠️ **分区表的 `PARTITION BY` 不能后加。** 涉及分区结构的变更只能重建表 + 迁数据，属于停机操作，务必先在测试库演练。
+ 
+### 4.3 修改配置
+ 
+- **应用配置**（`.env`）→ 改完 `supervisorctl restart geo-api geo-worker`
+- **数据库参数**（compose 的 `command`）→ `docker compose up -d` 重建容器（数据在卷里，不丢）
+- **业务配置**（告警阈值、单价、路由）→ **走管理端界面，不要直接改库**
+---
+ 
+## 5. 备份与恢复
+ 
+### 5.1 手动备份
+ 
+```bash
+docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/geo_$(date +%F_%H%M).dump
+ls -lh /www/backup/ | tail -5
+# 上传 OSS（脚本已在计划任务里，可手动调）
+cd /www/wwwroot/geo && ./venv/bin/python -m app.cli upload-backup
+```
+ 
+### 5.2 恢复演练（每月一次，不要跳过）
+ 
+**在临时容器里恢复，不碰生产库**：
+ 
+```bash
+# ① 起一个临时库
+docker run -d --name geo-pg-test -e POSTGRES_PASSWORD=test \
+  -p 127.0.0.1:5433:5432 --shm-size=1g pgvector/pgvector:pg16
+sleep 20
+ 
+# ② 恢复
+docker exec -i geo-pg-test psql -U postgres -c "CREATE DATABASE geo;"
+cat /www/backup/geo_最新.dump | docker exec -i geo-pg-test pg_restore -U postgres -d geo
+ 
+# ③ 验证
+docker exec -it geo-pg-test psql -U postgres -d geo -c "
+SELECT count(*) FROM raw_answer;
+SELECT count(*) FROM workspace;
+SELECT max(run_date) FROM raw_answer;"
+ 
+# ④ 清理
+docker rm -f geo-pg-test
+```
+ 
+**在管理端记录本次演练结果**（系统 → 数据与运维 → 备份状态）。
+ 
+### 5.3 归档旧分区
+ 
+```sql
+-- 导出后再 DETACH + DROP，四张子表一起处理
+ALTER TABLE raw_answer            DETACH PARTITION raw_answer_202509;
+ALTER TABLE answer_reference      DETACH PARTITION answer_reference_202509;
+ALTER TABLE answer_brand_ranking  DETACH PARTITION answer_brand_ranking_202509;
+ALTER TABLE answer_keyword_eval   DETACH PARTITION answer_keyword_eval_202509;
+```
+ 
+导出上传 OSS 确认无误后再 `DROP TABLE`。**先导出，后删除，顺序不能反。**
+ 
+### 5.4 迁移到新服务器
+ 
+```bash
+# 【旧机】停应用（保留数据库以做最终备份）
+supervisorctl stop geo-api geo-worker
+docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/final.dump
+docker compose -f /www/geo-data/docker-compose.yml down
+tar czf /tmp/pgdata.tar.gz -C /www/geo-data pgdata
+tar czf /tmp/app.tar.gz -C /www/wwwroot geo
+ 
+# 【新机】装 Docker（见部署方案 §4.1）、装宝塔、改时区
+timedatectl set-timezone Asia/Shanghai
+mkdir -p /www/geo-data /www/wwwroot
+tar xzf pgdata.tar.gz -C /www/geo-data
+tar xzf app.tar.gz -C /www/wwwroot
+ 
+# 用【完全相同的镜像 tag】启动
+cd /www/geo-data && docker compose up -d
+```
+ 
+**迁移后核对清单**：
+ 
+- [ ] 镜像 tag 与旧机一致（**版本不同起不来**）
+- [ ] 架构一致（ARM ↔ x86 不能直接拷 pgdata）
+- [ ] `docker exec geo-pg psql -c "SHOW timezone;"` 为 Asia/Shanghai
+- [ ] `vector` 扩展存在
+- [ ] 数据行数与迁移前一致
+- [ ] Nginx 反代与 SSL 已配
+- [ ] 宝塔计划任务全部重建
+- [ ] Supervisor 进程已配置
+- [ ] **回调地址已在模力指数后台更新**（换 IP/域名了）
+- [ ] 防火墙：云安全列表 + iptables 两层都放行
+- [ ] 跑一次越权测试
+> ⚠️ **物理迁移要求主版本号和 CPU 架构都一致。** 跨版本或跨架构必须走 `pg_dump` / `pg_restore` 逻辑迁移。
+ 
+---
+ 
+## 6. 上线前检查清单
+ 
+每次重大发布前逐条确认：
+ 
+- [ ] 数据库已备份
+- [ ] **越权测试通过**
+- [ ] 迁移已在测试库演练
+- [ ] 下月分区已存在
+- [ ] 磁盘余量 > 30%
+- [ ] API 余额充足
+- [ ] 告警规则启用且接收人正确
+- [ ] 回滚方案明确（回滚到哪个版本、迁移能否 downgrade）
+---
+ 
+## 7. 待补充
+ 
+M1 上线后，把实际踩到的坑补进来。**每次故障处理完，花五分钟把过程写进本文档**——这是这份文档唯一的成长方式。
+ 
+- [ ] 跨境线路波动的实际表现与阈值
+- [ ] 各平台检测耗时的实际分布
+- [ ] 供应商侧故障的典型症状
+- [ ] 常见误报告警与阈值调整记录
+---
+ 
+*2026-09-09 · 配套《部署与运维方案》*
