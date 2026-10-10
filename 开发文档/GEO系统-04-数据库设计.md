@@ -2,7 +2,8 @@
 
 > PostgreSQL 16 + pgvector · 配套《技术方案》《开发执行方案》
 > 所有变更走 Alembic 迁移，禁止手改生产库。
-> 更新于 2026-10-10（修正 `geo_app` 授权与分区子表权限、`consumer_task_id` 格式、`kb_chunk` 向量索引时机、分区函数的迁移位置与 `::DATE` 调用；新增 §5.1 权限自检、`raw_answer` 子任务唯一索引）。
+> 更新于 2026-10-10。第一轮：修正 `geo_app` 授权与分区子表权限、`consumer_task_id` 格式、`kb_chunk` 向量索引时机、分区函数的迁移位置与 `::DATE` 调用；新增 §5.1 权限自检、`raw_answer` 子任务唯一索引。
+> 第二轮：租户表复合外键（§3.4）、补齐枚举 CHECK、实际监测模式判定规则、`answer_effective` 校正有效值视图、MFA 恢复码与密钥加密、新增 `direction_analysis` / `report` / `async_job` 表、自检 ④。
 > 本文全部 DDL 已在 PostgreSQL 16 + pgvector 上按 §8 迁移顺序完整跑通，§5.1 自检通过。
 
 ---
@@ -57,10 +58,10 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 ```
 ① 租户与账号   workspace / app_user / user_workspace_role / invitation
-              user_session / audit_log
+              user_session / mfa_recovery_code / audit_log
 ② 品牌与知识   brand / brand_alias / competitor / competitor_alias / product
               industry_category / owned_domain ★ / brand_guideline
-              kb_document / kb_chunk
+              direction_analysis / kb_document / kb_chunk
 ③ 问题与词库   cluster / keyword / question / question_candidate
 ④ 监测         platform_dict / region_dict / price_table ★ / monitor_config
               provider_task ★ / provider_subtask
@@ -68,11 +69,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
               answer_keyword_eval / answer_video
 ⑤ 成本         cost_record / daily_cost_summary / reconciliation_log
 ⑥ 分析         diagnosis / attribution_analysis / search_keyword_stat
-              source_platform_weight / correction
+              source_platform_weight / correction / answer_effective（视图）★ / report
 ⑦ 内容         article / article_revision / article_url ★
               publish_account / publish_plan
 ⑧ 系统         alert_rule / alert_log / prompt_template / llm_route_config
-              llm_call_log / provider_config / system_setting
+              llm_call_log / provider_config / system_setting / async_job
 ```
 
 ---
@@ -96,6 +97,16 @@ API 返回两个列表，`citationList ⊂ referenceList`。**不建两张表**�
 即便字段已经抽列，原始响应仍完整存 JSONB。
 
 理由：① API 以后加字段不用改表；② 解析逻辑升级后可拿历史数据全量重跑；③ 客户争议时的原始证据。代价是约 1.5× 存储冗余——磁盘不是瓶颈（见技术方案 §5），值得。
+
+### 3.4 租户表之间的外键一律带 `workspace_id`
+
+PostgreSQL 的外键检查**按设计绕过 RLS**。单列外键 `brand_id REFERENCES brand(id)` 只校验"这个 id 存在"，不校验"属于同一个客户"——已实测：workspace 1 的会话可以把别名挂到 workspace 2 的品牌上，RLS 不拦。
+
+做法：被引用的租户表加 `UNIQUE (id, workspace_id)`，子表用复合外键 `FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id)`。跨客户引用在数据库层直接被拒。
+
+- `ON DELETE SET NULL` 必须写列名，如 `ON DELETE SET NULL (cluster_id)`（PG 15+），否则会把 `workspace_id` 也置空而违反 NOT NULL
+- 没有外键的跨表引用（如 `raw_answer.question_id`）只由后台管道写入；**凡是用户提交的 id，写入前先在作用域 session 里把被引用行读出来**（读受 RLS 约束，读不到即 404），再写入
+- 由 §5.1 自检 ④ 持续保证，新加表时漏了会被拦下
 
 ---
 
@@ -140,7 +151,7 @@ CREATE TABLE app_user (
   user_type         TEXT NOT NULL CHECK (user_type IN ('internal','client')),
   is_active         BOOLEAN NOT NULL DEFAULT TRUE,
   mfa_enabled       BOOLEAN NOT NULL DEFAULT FALSE,
-  mfa_secret        TEXT,
+  mfa_secret_enc    TEXT,                          -- TOTP 密钥，应用层加密（MFA_ENCRYPTION_KEY），绝不存明文
   failed_attempts   SMALLINT NOT NULL DEFAULT 0,
   locked_until      TIMESTAMPTZ,
   last_login_at     TIMESTAMPTZ,
@@ -165,7 +176,7 @@ CREATE TABLE invitation (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email         CITEXT NOT NULL,
   workspace_id  BIGINT REFERENCES workspace(id) ON DELETE CASCADE,
-  role          TEXT NOT NULL,
+  role          TEXT NOT NULL CHECK (role IN ('owner','operator','reviewer','client')),
   token_hash    TEXT NOT NULL UNIQUE,
   invited_by    BIGINT REFERENCES app_user(id),
   expires_at    TIMESTAMPTZ NOT NULL,
@@ -185,6 +196,17 @@ CREATE TABLE user_session (
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX ix_session_user ON user_session(user_id) WHERE revoked_at IS NULL;
+
+-- MFA 恢复码：开启 MFA 时生成 10 个，只展示一次，只存哈希，每个只能用一次
+-- （owner 强制 MFA 且只有一个 owner，手机丢失时这是除 CLI 重置外唯一的进入方式）
+CREATE TABLE mfa_recovery_code (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     BIGINT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+  code_hash   TEXT NOT NULL,
+  used_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_mfa_code_user ON mfa_recovery_code(user_id) WHERE used_at IS NULL;
 
 -- 审计日志：append-only，按月分区
 CREATE TABLE audit_log (
@@ -227,7 +249,8 @@ CREATE TABLE brand (
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at    TIMESTAMPTZ
+  deleted_at    TIMESTAMPTZ,
+  CONSTRAINT uq_brand_ws UNIQUE (id, workspace_id)   -- 供子表复合外键引用
 );
 CREATE INDEX ix_brand_ws ON brand(workspace_id) WHERE deleted_at IS NULL;
 
@@ -235,68 +258,77 @@ CREATE INDEX ix_brand_ws ON brand(workspace_id) WHERE deleted_at IS NULL;
 CREATE TABLE brand_alias (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id      BIGINT NOT NULL,
   alias         TEXT NOT NULL,
   is_primary    BOOLEAN NOT NULL DEFAULT FALSE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (brand_id, alias)
+  UNIQUE (brand_id, alias),
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 
 -- 产品（竞品按产品维度对标，借鉴模力指数的设计）
 CREATE TABLE product (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id      BIGINT NOT NULL,
   name          TEXT NOT NULL,
   description   TEXT,
   category      TEXT,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at    TIMESTAMPTZ
+  deleted_at    TIMESTAMPTZ,
+  CONSTRAINT uq_product_ws UNIQUE (id, workspace_id),  -- 供子表复合外键引用
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 
 CREATE TABLE competitor (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
-  vs_product_id BIGINT REFERENCES product(id) ON DELETE SET NULL,  -- 在哪个产品上对标
+  brand_id      BIGINT NOT NULL,
+  vs_product_id BIGINT,  -- 在哪个产品上对标
   name          TEXT NOT NULL,
   intro         TEXT,
   domains       TEXT[],                            -- 竞品域名，用于信源三色标记
   is_auto_found BOOLEAN NOT NULL DEFAULT FALSE,    -- 来自 allRankings 自动发现
   is_confirmed  BOOLEAN NOT NULL DEFAULT TRUE,     -- 自动发现的需人工确认
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at    TIMESTAMPTZ
+  deleted_at    TIMESTAMPTZ,
+  CONSTRAINT uq_competitor_ws UNIQUE (id, workspace_id),  -- 供子表复合外键引用
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE,
+  FOREIGN KEY (vs_product_id, workspace_id) REFERENCES product(id, workspace_id) ON DELETE SET NULL (vs_product_id)
 );
 CREATE INDEX ix_competitor_brand ON competitor(brand_id) WHERE deleted_at IS NULL;
 
 CREATE TABLE competitor_alias (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  competitor_id BIGINT NOT NULL REFERENCES competitor(id) ON DELETE CASCADE,
+  competitor_id BIGINT NOT NULL,
   alias         TEXT NOT NULL,
-  UNIQUE (competitor_id, alias)
+  UNIQUE (competitor_id, alias),
+  FOREIGN KEY (competitor_id, workspace_id) REFERENCES competitor(id, workspace_id) ON DELETE CASCADE
 );
 
 CREATE TABLE industry_category (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id      BIGINT NOT NULL,
   name          TEXT NOT NULL,
-  sort_order    INTEGER NOT NULL DEFAULT 0
+  sort_order    INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 
 -- ★★ 自有内容域名清单 —— 信源四象限诊断的前提
 CREATE TABLE owned_domain (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id      BIGINT NOT NULL,
   domain        TEXT NOT NULL,                     -- 如 zhuanlan.zhihu.com
   url_prefix    TEXT,                              -- 可选：限定到账号路径
-  platform_type TEXT NOT NULL,                     -- official_site/wechat_mp/zhihu/
-                                                   -- baijiahao/bilibili/toutiao/other
+  platform_type TEXT NOT NULL CHECK (platform_type IN
+                ('official_site','wechat_mp','zhihu','baijiahao','bilibili','toutiao','other')),
   account_name  TEXT,
   note          TEXT,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 CREATE INDEX ix_owned_domain_lookup ON owned_domain(workspace_id, domain);
 
@@ -304,34 +336,55 @@ CREATE INDEX ix_owned_domain_lookup ON owned_domain(workspace_id, domain);
 CREATE TABLE brand_guideline (
   id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id    BIGINT NOT NULL,
-  brand_id        BIGINT NOT NULL UNIQUE REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id        BIGINT NOT NULL UNIQUE,
   tone            TEXT,
   must_include    TEXT[],
   forbidden_words TEXT[],
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
+
+-- 客户方向分析（P2）：客群 / 场景 / 业务方向。每次分析存一个新版本，页面取最新一版
+CREATE TABLE direction_analysis (
+  id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  workspace_id   BIGINT NOT NULL,
+  brand_id       BIGINT NOT NULL,
+  audiences      JSONB,                            -- [{name, profile, concerns, typical_questions[]}]
+  scenarios      JSONB,                            -- [{name, description, priority}]
+  directions     JSONB,                            -- 业务方向优先级
+  model          TEXT,
+  prompt_version TEXT,
+  job_id         BIGINT,                           -- 关联 async_job.id
+  created_by     BIGINT REFERENCES app_user(id),
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
+);
+CREATE INDEX ix_direction_brand ON direction_analysis(brand_id, created_at DESC);
 
 -- 知识库（P2）
 CREATE TABLE kb_document (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id      BIGINT NOT NULL,
   title         TEXT NOT NULL,
-  source_type   TEXT,                              -- upload/url/manual
+  source_type   TEXT CHECK (source_type IN ('upload','url','manual')),
   oss_key       TEXT,
   status        TEXT NOT NULL DEFAULT 'pending'
                 CHECK (status IN ('pending','processing','ready','failed')),
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT uq_kb_document_ws UNIQUE (id, workspace_id),  -- 供子表复合外键引用
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 
 CREATE TABLE kb_chunk (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  document_id   BIGINT NOT NULL REFERENCES kb_document(id) ON DELETE CASCADE,
+  document_id   BIGINT NOT NULL,
   chunk_index   INTEGER NOT NULL,
   content       TEXT NOT NULL,
   token_count   INTEGER,
-  embedding     vector(1024)                       -- 维度按所选 embedding 模型调整
+  embedding     vector(1024),                      -- 维度按所选 embedding 模型调整
+  FOREIGN KEY (document_id, workspace_id) REFERENCES kb_document(id, workspace_id) ON DELETE CASCADE
 );
 CREATE INDEX ix_kb_chunk_doc ON kb_chunk(document_id);
 
@@ -349,35 +402,39 @@ CREATE INDEX ix_kb_chunk_doc ON kb_chunk(document_id);
 CREATE TABLE cluster (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id      BIGINT NOT NULL,
   name          TEXT NOT NULL,
   description   TEXT,
-  sort_order    INTEGER NOT NULL DEFAULT 0
+  sort_order    INTEGER NOT NULL DEFAULT 0,
+  CONSTRAINT uq_cluster_ws UNIQUE (id, workspace_id),  -- 供子表复合外键引用
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 
 CREATE TABLE keyword (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id      BIGINT NOT NULL,
   term          TEXT NOT NULL,
   category      TEXT CHECK (category IN
                 ('brand_core','scene_pain','competitor_compare','category_industry')),
   heat          INTEGER,
   is_brand_word BOOLEAN NOT NULL DEFAULT FALSE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (brand_id, term)
+  UNIQUE (brand_id, term),
+  CONSTRAINT uq_keyword_ws UNIQUE (id, workspace_id),  -- 供子表复合外键引用
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 
 CREATE TABLE question (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  brand_id      BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
-  cluster_id    BIGINT REFERENCES cluster(id) ON DELETE SET NULL,
-  keyword_id    BIGINT REFERENCES keyword(id) ON DELETE SET NULL,
+  brand_id      BIGINT NOT NULL,
+  cluster_id    BIGINT,
+  keyword_id    BIGINT,
   text          TEXT NOT NULL,
   tier          TEXT NOT NULL DEFAULT 'longtail'
                 CHECK (tier IN ('core','important','longtail','control')),
-  use_reasoning BOOLEAN NOT NULL DEFAULT FALSE,    -- 是否用 reasoning_search（贵一倍）
+  use_reasoning BOOLEAN NOT NULL DEFAULT FALSE,    -- TRUE 时升级为 reasoning_search（贵一倍），规则见 §4 ④
   region_code   TEXT,
   heat          INTEGER,
   simhash       BIGINT,                            -- 相似度去重
@@ -386,7 +443,11 @@ CREATE TABLE question (
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at    TIMESTAMPTZ
+  deleted_at    TIMESTAMPTZ,
+  CONSTRAINT uq_question_ws UNIQUE (id, workspace_id),  -- 供子表复合外键引用
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE,
+  FOREIGN KEY (cluster_id, workspace_id) REFERENCES cluster(id, workspace_id) ON DELETE SET NULL (cluster_id),
+  FOREIGN KEY (keyword_id, workspace_id) REFERENCES keyword(id, workspace_id) ON DELETE SET NULL (keyword_id)
 );
 CREATE INDEX ix_question_sched ON question(workspace_id, tier, is_active)
   WHERE deleted_at IS NULL;
@@ -396,7 +457,7 @@ CREATE INDEX ix_question_simhash ON question(brand_id, simhash);
 CREATE TABLE question_candidate (
   id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id     BIGINT NOT NULL,
-  brand_id         BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id         BIGINT NOT NULL,
   text             TEXT NOT NULL,
   source_platform  TEXT,
   occurrence_count INTEGER NOT NULL DEFAULT 1,
@@ -404,7 +465,8 @@ CREATE TABLE question_candidate (
   last_seen_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   status           TEXT NOT NULL DEFAULT 'pending'
                    CHECK (status IN ('pending','adopted','rejected')),
-  UNIQUE (brand_id, text)
+  UNIQUE (brand_id, text),
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 ```
 
@@ -446,17 +508,19 @@ CREATE TABLE price_table (
 CREATE TABLE monitor_config (
   id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id      BIGINT NOT NULL,
-  brand_id          BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
-  tier              TEXT NOT NULL,
+  brand_id          BIGINT NOT NULL,
+  tier              TEXT NOT NULL CHECK (tier IN ('core','important','longtail','control')),
   platform_codes    TEXT[] NOT NULL,
-  mode              TEXT NOT NULL,
-  screenshot        SMALLINT NOT NULL DEFAULT 1,
+  mode              TEXT NOT NULL                 -- 该层默认模式；单题可被 question.use_reasoning 升级
+                    CHECK (mode IN ('search','reasoning_search')),   -- 无信源模式禁用（技术方案 §4）
+  screenshot        SMALLINT NOT NULL DEFAULT 1 CHECK (screenshot IN (0,1,2)),
   dual_device       BOOLEAN NOT NULL DEFAULT FALSE,
   frequency_type    TEXT NOT NULL CHECK (frequency_type IN ('daily','weekly','monthly')),
   frequency_detail  JSONB,                         -- {"weekdays":[1,4]} / {"days":[1,15]}
   is_active         BOOLEAN NOT NULL DEFAULT TRUE,
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (brand_id, tier)
+  UNIQUE (brand_id, tier),
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 
 -- ★★ 提交记录：幂等的核心
@@ -468,7 +532,7 @@ CREATE TABLE provider_task (
   consumer_task_id      TEXT NOT NULL,             -- 确定性生成，格式见表后说明
   provider_task_id      TEXT,                      -- API 返回的 taskId
   run_date              DATE NOT NULL,
-  tier                  TEXT NOT NULL,
+  tier                  TEXT NOT NULL CHECK (tier IN ('core','important','longtail','control')),
   batch_seq             INTEGER NOT NULL,
   status                TEXT NOT NULL DEFAULT 'pending' CHECK (status IN
                         ('pending','submitted','processing','completed',
@@ -489,7 +553,8 @@ CREATE TABLE provider_task (
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- ★ 防重复扣费的第一道防线
-  CONSTRAINT uq_consumer_task UNIQUE (provider, consumer_task_id)
+  CONSTRAINT uq_consumer_task UNIQUE (provider, consumer_task_id),
+  CONSTRAINT uq_provider_task_ws UNIQUE (id, workspace_id)   -- 供子表复合外键引用
 );
 CREATE INDEX ix_ptask_poll ON provider_task(status, last_polled_at)
   WHERE status IN ('submitted','processing');
@@ -509,19 +574,32 @@ CREATE INDEX ix_ptask_ws_date ON provider_task(workspace_id, run_date DESC);
 - **手动补跑追加 `-m{n}`**（`n` 为当天该品牌该 tier 第几次手动触发）：否则与当天的定时任务撞 ID，补跑请求会被当成重复拒绝
 - **重试沿用原 ID**（含提交超时后的重试）——这正是幂等要拦住的场景，绝不能为重试生成新 ID
 
+**实际监测模式的判定**（入队切批与成本预估必须用同一个函数）：
+
+```
+effective_mode(question, monitor_config, platform) =
+    'search'            若 platform_dict.supports_reasoning = FALSE
+    'reasoning_search'  若 question.use_reasoning = TRUE
+    monitor_config.mode 其余情况（该层默认）
+```
+
+`use_reasoning` 只能把单题**升级**到深度模式，不能降级——「核心层 6 题深度 + 14 题普通」的配置是：核心层 `monitor_config.mode = 'search'`，其中 6 题 `use_reasoning = TRUE`。
+
 ```sql
 CREATE TABLE provider_subtask (
   id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id         BIGINT NOT NULL,
-  provider_task_id     BIGINT NOT NULL REFERENCES provider_task(id) ON DELETE CASCADE,
+  provider_task_id     BIGINT NOT NULL,
   provider_subtask_id  TEXT,
   question_id          BIGINT NOT NULL,
   platform_code        TEXT NOT NULL,
-  mode                 TEXT NOT NULL,
-  status               TEXT NOT NULL DEFAULT 'pending',
+  mode                 TEXT NOT NULL CHECK (mode IN ('search','reasoning_search')),
+  status               TEXT NOT NULL DEFAULT 'pending'
+                       CHECK (status IN ('pending','processing','completed','failed')),
   fetched_at           TIMESTAMPTZ,
   error_message        TEXT,
-  UNIQUE (provider_task_id, provider_subtask_id)
+  UNIQUE (provider_task_id, provider_subtask_id),
+  FOREIGN KEY (provider_task_id, workspace_id) REFERENCES provider_task(id, workspace_id) ON DELETE CASCADE
 );
 ```
 
@@ -540,7 +618,8 @@ CREATE TABLE raw_answer (
   provider              TEXT NOT NULL,
   provider_version      TEXT,
   platform_code         TEXT NOT NULL,
-  mode                  TEXT NOT NULL,
+  mode                  TEXT NOT NULL CHECK (mode IN
+                        ('standard','reasoning','search','reasoning_search')),
   region_code           TEXT,
   -- 内容
   answer_text           TEXT,
@@ -680,7 +759,7 @@ CREATE TABLE reconciliation_log (
   local_count   INTEGER, local_amount  NUMERIC(12,4),
   remote_count  INTEGER, remote_amount NUMERIC(12,4),
   diff_rate     NUMERIC(8,4),
-  status        TEXT NOT NULL,                     -- ok/warn/error
+  status        TEXT NOT NULL CHECK (status IN ('ok','warn','error')),
   checked_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (stat_date, provider)
 );
@@ -748,19 +827,72 @@ CREATE TABLE source_platform_weight (
   UNIQUE (workspace_id, stat_month, platform_code, source_domain)
 );
 
--- 人工校正（沉淀为评测集）
+-- 人工校正：既沉淀为评测集，也回流到指标（经 answer_effective 视图，见下）
 CREATE TABLE correction (
   id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id    BIGINT NOT NULL,
   run_date        DATE   NOT NULL,
   answer_id       BIGINT NOT NULL,
-  field           TEXT   NOT NULL,                 -- mention_position/sentiment/...
+  field           TEXT   NOT NULL                  -- 新增可校正字段时同步修改 answer_effective
+                  CHECK (field IN ('mention_position','sentiment')),
   original_value  TEXT,
-  corrected_value TEXT,
+  corrected_value TEXT,                            -- mention_position 校正为 NULL = 改判为「未提及」
   corrected_by    BIGINT REFERENCES app_user(id),
   note            TEXT,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX ix_correction_answer ON correction(answer_id, run_date, field, created_at DESC);
+
+-- ★ 有效值视图：所有看板、报告、告警的指标一律从这里取，不直接读 raw_answer 的判定列
+--   规则：该回答该字段有校正记录 → 取最新一条的校正值（含改判为 NULL）；否则取 API 原值
+--   ⚠️ 必须 security_invoker：普通视图以视图 owner 身份执行，会绕过底表 RLS（已实测）
+CREATE VIEW answer_effective WITH (security_invoker = true) AS
+SELECT ra.id, ra.workspace_id, ra.run_date, ra.brand_id, ra.question_id,
+       ra.provider, ra.provider_version, ra.platform_code, ra.mode, ra.region_code,
+       CASE WHEN cm.id IS NOT NULL THEN cm.corrected_value::INTEGER
+            ELSE ra.mention_position END                      AS mention_position,
+       CASE WHEN cs.id IS NOT NULL THEN cs.corrected_value
+            ELSE ra.sentiment END                             AS sentiment,
+       (cm.id IS NOT NULL OR cs.id IS NOT NULL)               AS is_corrected
+FROM raw_answer ra
+LEFT JOIN LATERAL (
+  SELECT c.id, c.corrected_value FROM correction c
+  WHERE c.answer_id = ra.id AND c.run_date = ra.run_date AND c.field = 'mention_position'
+  ORDER BY c.created_at DESC, c.id DESC LIMIT 1) cm ON TRUE
+LEFT JOIN LATERAL (
+  SELECT c.id, c.corrected_value FROM correction c
+  WHERE c.answer_id = ra.id AND c.run_date = ra.run_date AND c.field = 'sentiment'
+  ORDER BY c.created_at DESC, c.id DESC LIMIT 1) cs ON TRUE;
+
+-- 复盘报告（P2）：LLM 起草 → 人工审阅 → 发布。只有 published 的报告对客户可见
+-- （《Prompt 设计规范》§3.8：AI 生成的报告不要直接发客户）
+CREATE TABLE report (
+  id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  workspace_id   BIGINT NOT NULL,
+  brand_id       BIGINT NOT NULL,
+  title          TEXT NOT NULL,
+  period_start   DATE NOT NULL,
+  period_end     DATE NOT NULL,
+  platform_codes TEXT[],
+  version        INTEGER NOT NULL DEFAULT 1,
+  status         TEXT NOT NULL DEFAULT 'generating' CHECK (status IN
+                 ('generating','draft','reviewed','published','failed')),
+  content_md     TEXT,                             -- 起草稿 + 人工修改后的正文
+  pptx_oss_key   TEXT,
+  pdf_oss_key    TEXT,
+  model          TEXT,
+  prompt_version TEXT,
+  job_id         BIGINT,                           -- 关联 async_job.id
+  created_by     BIGINT REFERENCES app_user(id),
+  reviewed_by    BIGINT REFERENCES app_user(id),
+  reviewed_at    TIMESTAMPTZ,
+  published_at   TIMESTAMPTZ,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (period_end >= period_start),
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
+);
+CREATE INDEX ix_report_ws ON report(workspace_id, period_end DESC);
 ```
 
 ### ⑦ 内容
@@ -769,7 +901,7 @@ CREATE TABLE correction (
 CREATE TABLE article (
   id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id       BIGINT NOT NULL,
-  brand_id           BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id           BIGINT NOT NULL,
   title              TEXT NOT NULL,
   body               TEXT,
   status             TEXT NOT NULL DEFAULT 'draft' CHECK (status IN
@@ -797,7 +929,10 @@ CREATE TABLE article (
   reject_reason      TEXT,
   created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at         TIMESTAMPTZ
+  deleted_at         TIMESTAMPTZ,
+  CONSTRAINT uq_article_ws UNIQUE (id, workspace_id),  -- 供子表复合外键引用
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE,
+  FOREIGN KEY (target_question_id, workspace_id) REFERENCES question(id, workspace_id) ON DELETE SET NULL (target_question_id)
 );
 CREATE INDEX ix_article_status ON article(workspace_id, status, updated_at DESC)
   WHERE deleted_at IS NULL;
@@ -808,20 +943,21 @@ CREATE INDEX ix_article_reject ON article(reject_category, reviewed_at DESC)
 CREATE TABLE article_revision (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id  BIGINT NOT NULL,
-  article_id    BIGINT NOT NULL REFERENCES article(id) ON DELETE CASCADE,
+  article_id    BIGINT NOT NULL,
   revision_no   INTEGER NOT NULL,
   diff          TEXT,
   edited_by     BIGINT REFERENCES app_user(id),
   note          TEXT,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (article_id, revision_no)
+  UNIQUE (article_id, revision_no),
+  FOREIGN KEY (article_id, workspace_id) REFERENCES article(id, workspace_id) ON DELETE CASCADE
 );
 
 -- ★ 发布后自动写入，进入引用追踪
 CREATE TABLE article_url (
   id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id        BIGINT NOT NULL,
-  article_id          BIGINT REFERENCES article(id) ON DELETE SET NULL,
+  article_id          BIGINT,
   brand_id            BIGINT NOT NULL,
   platform_type       TEXT,
   account_id          BIGINT,
@@ -833,31 +969,35 @@ CREATE TABLE article_url (
   first_referenced_at TIMESTAMPTZ,
   first_cited_at      TIMESTAMPTZ,
   first_mention_at    TIMESTAMPTZ,
-  link_status         TEXT NOT NULL DEFAULT 'ok',  -- ok/dead/redirect
+  link_status         TEXT NOT NULL DEFAULT 'ok'
+                      CHECK (link_status IN ('ok','dead','redirect')),
   last_checked_at     TIMESTAMPTZ,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (workspace_id, url_normalized)
+  UNIQUE (workspace_id, url_normalized),
+  FOREIGN KEY (article_id, workspace_id) REFERENCES article(id, workspace_id) ON DELETE SET NULL (article_id)
 );
 CREATE INDEX ix_aurl_lookup ON article_url(workspace_id, url_normalized);
 
 CREATE TABLE publish_account (
   id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id        BIGINT NOT NULL,
-  brand_id            BIGINT NOT NULL REFERENCES brand(id) ON DELETE CASCADE,
+  brand_id            BIGINT NOT NULL,
   platform_type       TEXT NOT NULL,
   account_name        TEXT NOT NULL,
   credential_ref      TEXT,                        -- 指向密钥存储，不明文存库
   daily_limit         INTEGER NOT NULL DEFAULT 3,  -- 节奏限流
   min_interval_minutes INTEGER NOT NULL DEFAULT 120,
   is_active           BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT uq_publish_account_ws UNIQUE (id, workspace_id),  -- 供子表复合外键引用
+  FOREIGN KEY (brand_id, workspace_id) REFERENCES brand(id, workspace_id) ON DELETE CASCADE
 );
 
 CREATE TABLE publish_plan (
   id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id   BIGINT NOT NULL,
-  article_id     BIGINT NOT NULL REFERENCES article(id) ON DELETE CASCADE,
-  account_id     BIGINT NOT NULL REFERENCES publish_account(id),
+  article_id     BIGINT NOT NULL,
+  account_id     BIGINT NOT NULL,
   scheduled_at   TIMESTAMPTZ NOT NULL,
   status         TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN
                  ('scheduled','publishing','published','failed','cancelled')),
@@ -865,7 +1005,9 @@ CREATE TABLE publish_plan (
   attempts       SMALLINT NOT NULL DEFAULT 0,
   last_error     TEXT,
   executed_at    TIMESTAMPTZ,
-  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (article_id, workspace_id) REFERENCES article(id, workspace_id) ON DELETE CASCADE,
+  FOREIGN KEY (account_id, workspace_id) REFERENCES publish_account(id, workspace_id)
 );
 CREATE INDEX ix_plan_due ON publish_plan(status, scheduled_at)
   WHERE status = 'scheduled';
@@ -877,10 +1019,10 @@ CREATE INDEX ix_plan_due ON publish_plan(status, scheduled_at)
 CREATE TABLE alert_rule (
   id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id    BIGINT,                          -- NULL = 全局规则
-  rule_type       TEXT NOT NULL,                   -- balance_low/quota_reached/mention_drop/
-                                                   -- competitor_overtake/negative_spike/
-                                                   -- task_failure/pending_timeout/disk/
-                                                   -- backup_failed/service_expiring
+  rule_type       TEXT NOT NULL CHECK (rule_type IN
+                  ('balance_low','quota_reached','mention_drop','competitor_overtake',
+                   'negative_spike','task_failure','pending_timeout','disk',
+                   'backup_failed','service_expiring','heartbeat_missed')),
   threshold       JSONB NOT NULL,
   channels        TEXT[] NOT NULL,                 -- wecom/feishu/email
   recipients      TEXT[],
@@ -893,7 +1035,8 @@ CREATE TABLE alert_log (
   id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   rule_id        BIGINT REFERENCES alert_rule(id) ON DELETE SET NULL,
   workspace_id   BIGINT,
-  level          TEXT NOT NULL,                    -- info/warn/critical
+  level          TEXT NOT NULL                     -- 与《运维手册》§2 告警分级一致
+                 CHECK (level IN ('low','medium','high','critical')),
   title          TEXT NOT NULL,
   message        TEXT,
   triggered_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -960,6 +1103,31 @@ CREATE TABLE system_setting (
   updated_by  BIGINT REFERENCES app_user(id),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- 异步任务：《API 接口规范》§11 的 task_id 即 public_id。
+-- 状态以本表为准，Celery 不配结果后端（task_ignore_result=True）
+CREATE TABLE async_job (
+  id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  public_id      UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),   -- 对外暴露，不暴露自增 id
+  workspace_id   BIGINT,                           -- NULL = 系统级任务（如单价实测），仅 owner 可见
+  job_type       TEXT NOT NULL CHECK (job_type IN
+                 ('article_generate','report_generate','keyword_expand','direction_analyze',
+                  'price_measure','export','monitor_run_now','task_retry')),
+  status         TEXT NOT NULL DEFAULT 'queued' CHECK (status IN
+                 ('queued','running','succeeded','failed','cancelled')),
+  progress       NUMERIC(4,3) NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 1),
+  params         JSONB,
+  result         JSONB,                            -- 只放结果引用（article_id / oss_key 等），不放大块内容
+  error          TEXT,
+  celery_task_id TEXT,
+  heartbeat_at   TIMESTAMPTZ,                      -- 运行中定期刷新；超时未刷新视为 Worker 崩溃
+  created_by     BIGINT REFERENCES app_user(id),
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  started_at     TIMESTAMPTZ,
+  finished_at    TIMESTAMPTZ
+);
+CREATE INDEX ix_job_ws ON async_job(workspace_id, created_at DESC);
+CREATE INDEX ix_job_active ON async_job(status, heartbeat_at) WHERE status IN ('queued','running');
 ```
 
 ---
@@ -989,17 +1157,18 @@ SET LOCAL app.workspace_id = '12';
 SET LOCAL app.is_owner = 'off';
 ```
 
-**三个要点**：
+**四个要点**：
 
 1. **必须 `FORCE ROW LEVEL SECURITY`** —— 否则表 owner 角色会绕过策略
 2. **必须用非 owner 的 `geo_app` 角色连接**
 3. `SET LOCAL` 只在事务内有效，**每个事务开头都要设**——放进 SQLAlchemy 的连接事件里统一处理，不要靠人记
+4. **视图一律 `WITH (security_invoker = true)`** —— 普通视图以视图 owner（迁移角色）身份读底表，RLS 失效，已实测会把其他客户的行读出来
 
 > RLS 是第二道防线。第一道仍是应用层的 `get_scoped_session(workspace_id)`，第三道是自动化越权测试。
 
 ### 5.1 权限自检（迁移后 + 每次部署前）
 
-以下三条查询**期望全部返回 0 行 / `f`**，任一不符即阻断部署。放进越权测试脚本的前置步骤（A-10），用迁移角色执行：
+以下四条查询**期望全部返回 0 行 / `f`**，任一不符即阻断部署。放进越权测试脚本的前置步骤（A-10），用迁移角色执行：
 
 ```sql
 -- ① 普通表 / 分区父表：geo_app 缺少访问权限的（漏授权 → 应用报 permission denied）
@@ -1018,6 +1187,20 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND c.relispartition
 -- ③ 审计日志父表：期望两列都是 f
 SELECT has_table_privilege('geo_app', 'audit_log', 'UPDATE') AS can_update,
        has_table_privilege('geo_app', 'audit_log', 'DELETE') AS can_delete;
+
+-- ④ 租户表之间的外键没带 workspace_id 的（可跨客户引用，见 §3.4）
+--    alert_log → alert_rule 例外：全局规则 workspace_id 为 NULL，且两表仅 owner 可访问
+SELECT con.conrelid::regclass AS child_table, con.conname
+FROM pg_constraint con
+WHERE con.contype = 'f' AND con.conparentid = 0
+  AND con.connamespace = 'public'::regnamespace
+  AND con.confrelid <> 'workspace'::regclass
+  AND con.conrelid <> 'alert_log'::regclass
+  AND EXISTS (SELECT 1 FROM pg_attribute a
+              WHERE a.attrelid = con.confrelid AND a.attname = 'workspace_id')
+  AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                  WHERE a.attrelid = con.conrelid AND a.attnum = ANY (con.conkey)
+                    AND a.attname = 'workspace_id');
 ```
 
 ---
