@@ -2,7 +2,7 @@
 
 > PostgreSQL 16 + pgvector · 配套《技术方案》《开发执行方案》
 > 所有变更走 Alembic 迁移，禁止手改生产库。
-> 更新于 2026-10-10（修正 `geo_app` 授权与分区子表权限、`consumer_task_id` 格式、`kb_chunk` 向量索引时机、分区函数的迁移位置与 `::DATE` 调用；新增 §5.1 权限自检）。
+> 更新于 2026-10-10（修正 `geo_app` 授权与分区子表权限、`consumer_task_id` 格式、`kb_chunk` 向量索引时机、分区函数的迁移位置与 `::DATE` 调用；新增 §5.1 权限自检、`raw_answer` 子任务唯一索引）。
 > 本文全部 DDL 已在 PostgreSQL 16 + pgvector 上按 §8 迁移顺序完整跑通，§5.1 自检通过。
 
 ---
@@ -570,6 +570,8 @@ CREATE INDEX ix_answer_plat   ON raw_answer(workspace_id, platform_code, run_dat
 CREATE INDEX ix_answer_mention ON raw_answer(workspace_id, run_date, mention_position);
 CREATE INDEX ix_answer_kw     ON raw_answer USING GIN (search_keywords);
 CREATE INDEX ix_answer_raw    ON raw_answer USING GIN (raw_response jsonb_path_ops);
+-- ★ 回调与轮询可能并发拉取同一子任务，唯一索引兜底防重复入库（重复会让提及率、成本双算）
+CREATE UNIQUE INDEX uq_answer_subtask ON raw_answer(provider_subtask_id, run_date);
 
 -- ★★ 信源：合并 referenceList 与 citationList
 CREATE TABLE answer_reference (

@@ -1,0 +1,429 @@
+# GEO 系统 · 开发执行方案
+
+> 天天翻的那份：代码怎么组织、哪些坑别踩、检测 API 和大模型怎么接、按什么节奏推进。
+> 配套：《技术方案》《数据库设计》《API 接口规范》《Prompt 设计规范》《部署与运维方案》《功能需求清单》
+> ⚠️ **本文于 2026-10-10 依据其余 9 份文档重建**（原稿未进仓库）。凡标「建议」的是新提出、尚未拍板的做法；标「待核对」的要等接入真实 API 后确认。若手上有原稿，以原稿为准合并。
+> 更新于 2026-10-10。
+
+---
+
+## 1. 代码架构
+
+### 1.1 仓库结构
+
+```
+geo/
+├── app/
+│   ├── main.py                  # FastAPI 入口
+│   ├── config.py                # pydantic-settings；启动时校验必需密钥，缺失直接退出（A-14）
+│   ├── cli.py                   # python -m app.cli enqueue / poll / retry-task / reconcile / upload-backup ...
+│   ├── api/
+│   │   ├── deps.py              # get_current_user / get_scoped_session
+│   │   ├── auth/                # /api/auth/*
+│   │   ├── admin/               # /api/admin/*，按《API 接口规范》§3–7 分模块
+│   │   ├── system/              # /api/system/*，仅 owner
+│   │   ├── client/              # /api/client/*，独立实现，不 import admin 的任何 schema
+│   │   └── hook/                # /hook/mlzs/{secret}
+│   ├── db/
+│   │   ├── session.py           # engine、连接池、租户上下文注入（§1.3）
+│   │   └── models/              # SQLAlchemy 模型，按《数据库设计》8 个领域分文件
+│   ├── providers/               # ★ 检测数据源适配层（§3）
+│   │   ├── base.py              # GeoProvider / NormalizedAnswer / ProviderCapabilities
+│   │   ├── molizhishu/          # client.py（HTTP）+ mapper.py（字段映射）
+│   │   └── mock.py              # 回放 tests/fixtures/molizhishu/
+│   ├── llm/                     # ★ 大模型网关（§4）
+│   │   ├── gateway.py           # 路由、重试、降级、记账
+│   │   ├── prompts.py           # Prompt 加载与变量渲染
+│   │   └── schemas/             # 各分析类任务的输出 Schema
+│   ├── prompts/v1/*.md          # Prompt 基线文件（进版本库，见 §4.4）
+│   ├── services/                # 业务逻辑：scheduling / ingest / diagnosis / cost / article / report ...
+│   ├── tasks/                   # Celery 任务：薄壳，只调 services
+│   └── core/                    # money.py / timeutil.py / urlnorm.py / logging.py / errors.py
+├── migrations/                  # Alembic，按《数据库设计》§8 编号
+├── scripts/
+│   ├── check_privileges.sql     # 《数据库设计》§5.1 权限自检
+│   └── idor_test.py             # 越权测试（A-10）
+├── tests/
+│   ├── fixtures/molizhishu/     # 录制的真实响应（脱敏）
+│   ├── unit/
+│   └── integration/
+├── web/                         # Vue 3 SPA，类型由 openapi-typescript 生成
+└── .env.example                 # 列全部配置项，不含真值
+```
+
+### 1.2 分层规则
+
+```
+api ──▶ services ──▶ db / providers / llm / core
+tasks ──▶ services
+cli ──▶ services
+```
+
+- **反向依赖一律禁止**：providers、llm、core 不 import services；services 不 import api
+- **模力指数的字段名只允许出现在 `app/providers/molizhishu/`**。CI 加一条 grep：`answerContent|referenceList|citationList|mentionPosition|searchKeywords` 在该目录外出现即失败（B-01 的可执行版本）
+- **`app/api/client/` 不得 import `app/api/admin/`**，同样用 CI grep 卡住（《API 接口规范》§1.1：客户端接口独立实现）
+- **Celery 任务和 CLI 命令只做参数解析与调度**，逻辑在 services 里，便于单测和手动重跑共用一套代码
+
+### 1.3 数据库会话与租户作用域
+
+1. **endpoint 拿不到裸 session**。只能通过 `Depends(get_scoped_session)`：先校验当前用户对路径里 `workspace_id` 的角色（无权限返回 404），再开事务并注入租户上下文
+2. **注入用 `set_config(..., true)`，不用拼 `SET LOCAL` 字符串**——`SET LOCAL` 不能带绑定参数，字符串拼接就是注入点。`true` 表示仅在当前事务内有效，效果等同 `SET LOCAL`：
+
+   ```python
+   @event.listens_for(Session, "after_begin")
+   def _inject_tenant(session, transaction, connection):
+       ctx = session.info.get("tenant")          # 由 get_scoped_session 写入
+       if ctx is None:
+           raise RuntimeError("未设置租户上下文的 session")   # 宁可报错，不可裸跑
+       connection.execute(
+           text("SELECT set_config('app.workspace_id', :ws, true), "
+                "set_config('app.is_owner', :owner, true)"),
+           {"ws": str(ctx.workspace_id or ""), "owner": "on" if ctx.is_owner else "off"},
+       )
+   ```
+
+3. **跨租户的后台任务**（轮询全部待完成任务、对账、跨客户聚合统计等）使用显式的 `system_session()`（`is_owner = on`）。它只允许出现在 `app/tasks/`、`app/cli.py` 和 `app/services/` 的后台流程里，**`app/api/` 下出现即 CI 失败**
+4. **连接预算与事务纪律**见《部署与运维方案》§3.1：调外部 API 期间不得持有事务
+
+### 1.4 配置与密钥
+
+- 全部配置走 `app/config.py`（pydantic-settings），从 `.env` 显式加载（宝塔 cron 环境变量不可靠）
+- 两个数据库连接串：`DATABASE_URL`（`geo_app`，应用与 Worker 用）、`MIGRATION_DATABASE_URL`（迁移角色，仅 Alembic 与建分区任务用）
+- `GEO_PROVIDER`：`mock` | `molizhishu`。**非生产环境默认 `mock`**，切到真实 Provider 必须显式配置，防止本地调试误花钱
+- 启动时校验必需项非空，缺失立刻退出并打印缺了哪个（A-14）
+
+### 1.5 日志
+
+- 结构化 JSON 日志，`app.log`（API）/ `worker.log`（Worker）分开
+- **每次外部调用记一行**：目标（provider / llm / oss）、接口、耗时 ms、状态、成本、`consumer_task_id` 或 `ref_id`（A-12）
+- Sentry 接入 FastAPI 与 Celery；预期内的业务错误（配额触顶等）不上报 Sentry，只记日志
+
+---
+
+## 2. 踩坑清单
+
+各文档里散落的坑集中在这里。写到相关代码时对照一遍。
+
+### 时间与金额
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| 用 `date.today()` / 无时区 datetime | 服务器若回到 UTC，0–8 点的数据记到前一天 | 业务日期统一走 `core.timeutil.biz_date()`（按 Asia/Shanghai 计算）；CI grep 禁止 `date.today()` 与 `datetime.now()` 无参调用 |
+| `resp.json()` 解析金额 | `0.18` 先变成二进制 float 再转 Decimal，对账出现 0.0000001 级误差 | 解析供应商响应用 `json.loads(resp.text, parse_float=Decimal)`；全链路 `Decimal`，对外输出为字符串（《API 接口规范》§1.6） |
+| `DATE + INTERVAL` 当日期用 | 结果是 timestamp；传给按 DATE 定义的函数直接报错 | 显式 `::DATE`（已在建分区调用中踩到，见《数据库设计》§6） |
+
+### 幂等与调度
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| `consumerTaskId` 不含 `brand_id` / 切批不确定 | 多品牌撞 ID 被静默丢弃；或重复入队切出不同批次导致重复提交 | 严格按《数据库设计》§4 的生成规则，单测覆盖 |
+| 计划任务重叠执行 | 重复提交、重复扣费 | `flock -n` + 确定性 ID 两道防线（《部署与运维方案》§8） |
+| 提交超时后直接重试 | 跨境超时 ≠ 失败，盲目重试重复扣费 | 先查后重试，见 §3.5 |
+| 回调里同步拉结果 | 跨境链路下超时，供应商判定回调失败 | 回调只做：校验 → 标记 → 入队 → 立即 200 |
+| 回调与轮询同时拉同一子任务 | 重复入库，提及率与成本双算 | 入库事务内 `FOR UPDATE` 锁子任务行 + `uq_answer_subtask` 唯一索引兜底，见 §3.3 |
+| Redis 用 `allkeys-lru` | 高峰期静默吃掉排队中的任务 | DB 0 broker 用 `noeviction`，DB 1 缓存显式 TTL |
+| 宝塔 cron 失败只写日志 | 入队脚本静默失败一周才发现 | CLI 入口统一 try/except → 推企微/飞书 |
+
+### 数据库
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| `GRANT ... ON ALL TABLES` 写在 001 | 后建的表 geo_app 全部无权限 | `ALTER DEFAULT PRIVILEGES`（《数据库设计》§1） |
+| geo_app 持有分区子表权限 | 直查子分区绕过 RLS、可删审计日志 | 只用 `create_monthly_partitions()` 建分区；部署前跑权限自检 |
+| 忘建下月分区 | 当天所有写入失败 | 每月 25 日任务 + critical 告警 + 一次建 3 个月 |
+| 外部调用期间持有事务 | 连接池耗尽，Worker 吞吐掉到个位数 | 短事务读 → 释放 → 调 API → 短事务写 |
+| gevent 下驱动阻塞 | 一个慢查询卡住 100 个协程 | M0 压测确认驱动在 gevent 下协作（I-03） |
+| JSONB 不建 GIN | 按字段查 `raw_response` 全表扫描 | DDL 已含，新增 JSONB 查询前先看执行计划 |
+
+### 跨境与前端
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| 依赖回调拿结果 | 跨境回调丢失，数据缺口 | 3 分钟轮询是主路径，回调只是加速 |
+| LLM 流式调用 | 跨境长连接中断，半截输出 | 一律非流式（《部署与运维方案》§6.4） |
+| 一个页面多个串行请求 | 5 × 100ms 起步，首屏 > 3s | 每页一个聚合接口（I-01），计算在后端 |
+
+### 数据与存证
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| `pageScreenshot` 晚点再存 | 180 天后链接失效，证据不可逆丢失 | 结果入库后立即转存 OSS；失败进重试队列 |
+| 截图先落本地再上传 | 本地堆积临时文件 | 流式转存，见 §3.6 |
+| URL 不规范化就比对 | 同一篇文章因 UTM / 协议 / 短链匹配不上，四象限全错 | `core.urlnorm` 统一处理，单测覆盖典型 case（B-18） |
+| 用 `neutral` / 空列表表示「Provider 不支持」 | 下游分不清「没有」和「不支持」，能力降级失效 | 不支持的字段一律 `None`，见 §3.1 |
+| 换 Provider 或改判定逻辑不标注 | 两套口径的数据画在一条趋势线上 | 每条 `raw_answer` 记 `provider` + `provider_version`，趋势接口返回断层标记 |
+
+### 安全
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| 客户端接口复用管理端再过滤字段 | 新增字段时漏过滤，成本/配额泄露 | `/api/client/*` 独立实现、独立 schema |
+| 跨 workspace 访问返回 403 | 暴露资源存在性，可被枚举 | 统一 404 |
+| 回调端点无校验 | 任何人可往库里写脏数据 | 路径密钥 + 幂等 + Nginx 限流 |
+
+---
+
+## 3. 检测 API 接入（模力指数）
+
+接口定义见《技术方案》§6，本节讲实现。
+
+### 3.1 `NormalizedAnswer`
+
+内部标准结构，字段与 `raw_answer` 及其子表一一对应，**不跟随供应商命名**：
+
+```python
+@dataclass(frozen=True)
+class NormalizedAnswer:
+    provider: str
+    provider_version: str | None
+    provider_subtask_ref: str              # 供应商子任务 ID
+    question_id: int
+    platform_code: str
+    mode: str                              # search / reasoning_search
+    region_code: str | None
+    answer_text: str | None
+    reasoning_text: str | None             # 仅深度思考模式
+    search_keywords: list[str] | None
+    recommended_questions: list[str] | None
+    mention_position: int | None           # None = 未提及
+    mention_context: str | None
+    sentiment: str | None                  # positive / negative / neutral
+    category_ranking: dict | None
+    references: list[NormalizedReference] | None    # reference ∪ citation，is_cited 区分
+    brand_rankings: list[NormalizedBrandRanking] | None
+    keyword_evals: list[NormalizedKeywordEval] | None
+    videos: list[NormalizedVideo] | None
+    screenshot_url: str | None             # 供应商临时地址，转存 OSS 后不再使用
+    share_url: str | None
+    cost: Decimal | None
+    completed_at: datetime | None
+    raw: dict                              # 原始响应，原样写入 raw_response
+```
+
+**`None` 与空值的约定**：Provider 不支持的字段（由 `capabilities()` 声明）一律为 `None`；支持但本次没有数据才是空列表 / 无提及。降级逻辑（B-04，用本地 LLM 补算）只对 `None` 生效。
+
+### 3.2 字段映射
+
+| 模力指数字段 | `NormalizedAnswer` | 落库 |
+|---|---|---|
+| `answerContent` | `answer_text` | `raw_answer.answer_text` |
+| `reasoningProcess.content` | `reasoning_text` | `raw_answer.reasoning_text` |
+| `searchKeywords` | `search_keywords` | `raw_answer.search_keywords` → 聚合到 `search_keyword_stat` |
+| `recommendedQuestions` | `recommended_questions` | `raw_answer.recommended_questions` → 回流 `question_candidate`（B-20） |
+| `mentionPosition` / `mentionContext` | `mention_position` / `mention_context` | `raw_answer` 同名列 |
+| `sentiment` | `sentiment` | `raw_answer.sentiment` |
+| `categoryRanking` | `category_ranking` | `raw_answer.category_ranking` |
+| `referenceList` | `references`（`is_cited=False`） | `answer_reference` |
+| `citationList` | `references` 中匹配项置 `is_cited=True` | `answer_reference.is_cited` |
+| `allRankings` | `brand_rankings` | `answer_brand_ranking`（`is_known_competitor` 由本地 `competitor` 表判定） |
+| `competitorRankings` | — | 留在 `raw_response`；接入时核对是否与 `allRankings` 中的已知竞品一致 |
+| `keywordEvaluations` | `keyword_evals` | `answer_keyword_eval` |
+| `videoList` | `videos` | `answer_video` |
+| `goods` | — | 留在 `raw_response`，有电商客户再抽表 |
+| `pageScreenshot` | `screenshot_url` | 转存后写 `raw_answer.screenshot_oss_key` |
+| `shareUrl` | `share_url` | `raw_answer.share_url` |
+| `amount` | `cost` | `raw_answer.cost` + `cost_record.amount` |
+| 整个响应 | `raw` | `raw_answer.raw_response` |
+
+> **待核对**：上表字段名来自方案阶段的 API 文档整理。各列表内部的键名（如 `referenceList` 每项的标题/URL/摘要字段）、`probe_ip` 对应的字段，以首次录制的真实响应为准，录制后补全本表。
+
+**reference 与 citation 的合并**：按 `url_normalized` 匹配。《数据库设计》§3.1 假设 `citationList ⊂ referenceList`；若出现 citation 中有、reference 中没有的 URL，**照样入库（`is_cited=True`）并打 warning 日志**——说明子集假设不成立，需要回头修正诊断逻辑。
+
+### 3.3 提交 → 轮询 → 拉取
+
+```
+入队（CLI，flock）
+  └─ 按《数据库设计》§4 规则切批，写 provider_task(status=pending)，投递 Celery
+        ↓
+提交（Worker）
+  ├─ 配额闸：本月已用 + 本批预估 > 配额 → 按 workspace.quota_action 处理
+  ├─ 令牌桶取令牌（Redis，QPS 取 provider_config.rate_limit_qps）
+  ├─ 调提交接口 → 成功：写 provider_task_id，status=submitted，timeout_at = now + 30min
+  └─ 失败：按 §3.4 错误码处理；超时按 §3.5
+        ↓
+轮询（计划任务每 3 分钟入队，Worker 执行）★ 主路径
+  └─ 扫 submitted/processing 且 3 分钟未轮询的任务（《数据库设计》§7）→ 查状态
+       ├─ 完成 → 逐个子任务拉结果
+       ├─ 超过 timeout_at → status=timeout，强制重查一次；仍无结果 → dead + 告警（B-11）
+       └─ partial_completed → 拉回已完成子任务；失败子任务记 provider_subtask.error_message，
+          计入失败率告警，是否补跑由人工在任务页决定（补跑走手动 -m{n} 规则）
+回调（加速路径）
+  └─ /hook/mlzs/{secret}：校验 → 写 callback_received_at → 投递「拉结果」任务 → 立即 200
+```
+
+**拉结果入库的事务写法**（同时满足"不在外部调用期间持有事务"和"并发不重复入库"）：
+
+```python
+answer = provider.fetch_subtask(ref)                 # ① 事务外：跨境 HTTP
+with system_session() as s, s.begin():               # ② 短事务：只做数据库操作
+    sub = s.execute(select(ProviderSubtask)
+                    .where(ProviderSubtask.id == sub_id)
+                    .with_for_update()).scalar_one()
+    if sub.fetched_at is not None:
+        return                                       # 回调和轮询撞车，另一方已入库
+    ingest(s, answer)                                # raw_answer + 四张子表 + cost_record
+    sub.fetched_at = now()
+# ③ 事务外：投递截图转存任务（§3.6）
+```
+
+`uq_answer_subtask` 唯一索引是最后一道兜底：即便锁逻辑写错，重复插入也会报错而不是静默双算。
+
+### 3.4 错误码处理
+
+| 错误码 | 含义 | 自动处理 |
+|---|---|---|
+| `400001` | 参数校验失败 | **不重试**，status=failed，告警（是代码 bug） |
+| `400002` | 超出数量上限 | **不重试**，告警（是切批 bug） |
+| `401001` | Token 失效 | 停止该 Provider 全部提交，critical 告警 |
+| `500001` | 供应商内部错误 | 指数退避重试（如 1 / 2 / 4 / 8 分钟），超过上限 → dead |
+| 余额不足 | 账户余额耗尽 | **立即停止全部提交**，critical 告警（错误码待核对） |
+| 网络超时 | 跨境链路 | 不当失败，见 §3.5 |
+
+### 3.5 提交超时：先查后重试（B-13）
+
+跨境调用超时时，请求可能已在供应商侧成功。直接重试 = 重复扣费。
+
+1. 超时后**不立即重试**，`provider_task` 保持 `pending` 并记 `error_code='submit_timeout'`
+2. 下一轮轮询时**用同一 `consumerTaskId` 向供应商查询**：查到 → 补记 `provider_task_id`，转 `submitted`；确认不存在 → 用**同一 `consumerTaskId`** 重新提交
+3. 若供应商既不支持按 `consumerTaskId` 查询、也不按它去重：超时任务转人工确认，并依赖每日对账发现重复扣费
+
+> **待核对（影响本节方案）**：供应商是否按 `consumerTaskId` 去重、能否按它查询任务、ID 的长度与字符集限制。已列入《总索引》待确认事项。
+
+### 3.6 截图转存（B-17）
+
+- 独立 Celery 任务，**不阻塞结果入库**；失败只影响 `screenshot_oss_key`，由重试任务扫描补传（对应《运维手册》§3.8 的查询）
+- 用 httpx 流式读取供应商图片，**分块直接写入 OSS**（SDK 的文件对象/迭代器上传或分片上传），不落本地临时文件
+- OSS key 确定性生成，重复上传覆盖同一对象：`screenshots/{workspace_id}/{YYYYMM}/{provider_subtask_id}.{ext}`
+
+### 3.7 `MockProvider`（B-03）
+
+- **录制**：`python -m app.cli record-fixture --platform doubao --mode search --question "..."` 真实调用一次（花一次钱），脱敏后存入 `tests/fixtures/molizhishu/`
+- **回放**：实现完整的 submit / poll / fetch，带可配置延迟和**故障注入**：提交超时、`500001`、partial、回调丢失、重复回调。M1 验收门槛里的「回调全部丢弃仍能拿全结果」就靠它在 CI 里证明
+- 建议首批录制：4 个基础平台 × `search` / `reasoning_search` × （提及 / 未提及）各一条，共 16 条
+
+### 3.8 成本记录
+
+- 预估：`estimate_cost()` 读 `price_table`，供配置页实时预估（C-03）和配额闸使用
+- 实际：每条结果的 `amount` 写 `raw_answer.cost` 与 `cost_record`（`source='geo_api'`），按客户 × 日聚合到 `daily_cost_summary`
+- 对账：每日 09:00 拉供应商对账汇总，与本地累计比对，差异 > 1% 告警（C-06）
+
+---
+
+## 4. 大模型接入
+
+### 4.1 网关
+
+所有 LLM 调用只走一个入口：
+
+```python
+result = llm.run(task_type="attribution", variables={...},
+                       workspace_id=ws, ref=("question", qid))
+```
+
+网关内部依次做：
+
+1. **路由**：查 `llm_route_config` 得到 provider / model / fallback / max_tokens / temperature——改模型只改配置（H-14）
+2. **取 Prompt**：取该任务启用中的版本；有多个启用版本时按 `ab_weight` 分流（H-15），结果记 `prompt_version`
+3. **渲染**：按《Prompt 设计规范》§2.2——必填变量校验、长文本截断并标注、空变量整段省略
+4. **调用**：**一律非流式**；超时后重试 1 次，仍失败切 fallback 模型
+5. **校验**：分析类任务按 JSON Schema 校验输出；不合格把校验错误附在消息里重试 1 次，仍不合格记 `failed`，**不把半残结果写进业务表**
+6. **记账**：每次调用写 `llm_call_log`，成本写 `cost_record`（`source='llm'`），与监测成本进同一成本中心（C-09）
+
+**适配器**（建议）：国内主流模型（DeepSeek、通义千问、豆包、Kimi 等）大多提供 OpenAI 兼容接口，实现一个 `openai_compat` 适配器即可覆盖；境外模型（服务器在新加坡可直连）各写一个原生适配器。
+
+**LLM 单价**（建议）：`price_table` 只服务监测 API（`mode` 有 CHECK 约束），LLM 按 token 计价，单价放 `system_setting.llm_prices`（按 provider/model 的输入、输出单价），改价不改代码。
+
+### 4.2 任务清单
+
+| `task_type` | 触发时机 | 模型档位 | 输出 | 写入 |
+|---|---|---|---|---|
+| `attribution` | 每日检测完成后**批量预生成**（仅核心层） | 中高端 | JSON | `attribution_analysis` |
+| `suggestion` | 紧接 attribution | 中端 | JSON | `attribution_analysis.suggestions` |
+| `article_gen` | 用户触发，异步 `task_id` | 国产强模型 | Markdown | `article` |
+| `ai_detect` | 文章生成后、提交审核前**自动跑完** | 便宜 | JSON | `article.ai_score` |
+| `expand` | 用户触发，异步 | 便宜快速 | JSON 数组 | `question`（`source='expand'`） |
+| `classify` | 新问题入库时 | 便宜 | JSON | `question.tier` 建议（人工确认后生效） |
+| `direction` | 用户触发，异步 | 带联网搜索 | JSON | **待定**（数据库设计暂无对应表） |
+| `report` | 用户触发，异步 | 中端 | Markdown | **待定**（数据库设计暂无报告表） |
+
+**为什么归因要预生成**：运营中心打开时不能等 LLM（E-06）。检测结果全部入库后，由一个汇总任务为当天每个核心层问题生成归因，写入 `attribution_analysis`（`UNIQUE(workspace_id, run_date, question_id)` 保证重跑不重复）。非深度思考模式下没有推理链，归因 `confidence` 应为 `low`（《Prompt 设计规范》§3.1）。
+
+### 4.3 Embedding
+
+- 走 API，**不在本机跑嵌入模型**（2 核 ARM 共享核心，见《部署与运维方案》§1）
+- 向量维度必须与 `kb_chunk.embedding vector(1024)` 一致；**换 embedding 模型 = 迁移改维度 + 全量重新嵌入**，选型时一次定好
+- 切分（建议）：按段落切，约 500 token 一块、块间少量重叠，保留标题路径作为上下文
+
+### 4.4 Prompt 的存放：文件与数据库的分工
+
+《Prompt 设计规范》要求 Prompt 进版本库（`app/prompts/v{n}/{task}.md`），《管理端功能设计》§7.5 要求能在线编辑、对比、回滚（`prompt_template` 表）。两者分工如下（建议）：
+
+- **运行时只读数据库**（`prompt_template`），保证在线编辑和 A/B 即时生效
+- **版本库里的文件是基线**：`python -m app.cli sync-prompts` 把文件导入为新版本（已存在的 `task_type + version` 跳过，不覆盖）
+- 在线编辑产生新版本行，**不原地修改**；定期 `python -m app.cli export-prompts` 导回版本库，保证 Prompt 历史可在 git 里追溯
+
+---
+
+## 5. 测试策略
+
+| 层次 | 范围 | 何时跑 |
+|---|---|---|
+| 单元测试 | URL 规范化、四象限判定、`consumer_task_id` 生成与切批、成本估算、`biz_date()` 跨零点、Decimal 解析 | 每次提交 |
+| 集成测试 | MockProvider + 真实 PostgreSQL 跑完整管道：入队 → 提交 → 轮询 → 入库 → 截图；故障注入覆盖回调全丢、提交超时、`500001`、partial、重复回调 | 每次提交 |
+| 迁移测试 | 空库 `upgrade head` → 权限自检 → `downgrade base` → 再 `upgrade head`（A-02） | 改迁移时 |
+| 越权测试 | `scripts/idor_test.py`：客户 A 的 token 遍历全部端点访问 B 的资源（A-10） | 每次部署前，失败即阻断 |
+| CI 静态规则 | 供应商字段名不出 `providers/molizhishu/`；禁 `date.today()`；金额不用 float；`client` 不 import `admin`；`system_session` 不出现在 `api/` | 每次提交 |
+
+**部署前钩子**：`scripts/check_privileges.sql` → `scripts/idor_test.py`，任一失败中止发布（《运维手册》§4.1）。
+
+---
+
+## 6. 里程碑
+
+| 里程碑 | 周期 | 主要需求 | 退出标准 |
+|---|---|---|---|
+| **M0 基础设施** | 1 周 | A-01 – A-14、H-05、H-06 | 见下方 M0 清单全部完成 |
+| **M1 数据管道** ⚠️ | 2–3 周 | B-01 – B-18、C-01 – C-06、H-07 – H-09 | 《功能需求清单》§J 全部通过 + **真实客户跑满两周**，拿到单价实测、提及判定准确率、回调丢失率、真实月成本四个数字 |
+| M2 基础看板 | 2 周 | D-01 – D-06、D-11、D-12、H-01、H-02 | 跨客户总览一屏可用，首屏 < 3s（I-01） |
+| M3 运营价值层 | 3 周 | E-01 – E-15、B-19、B-20、D-07 – D-09、C-07 – C-09、H-10 – H-12、H-18、H-19 | 运营中心每条建议都有一键动作（E-07） |
+| M4 内容闭环 | 3–4 周 | F-01 – F-16、H-13 – H-17 | 发布后自动进追踪，无人工填链接（F-14）。**此阶段最容易超期** |
+| M5 交付层 | 2 周 | G-01 – G-07、H-03 | 客户视图零泄露（G-04），告警链路实测有效 |
+
+合计 13–16 周（按每天 4–6 小时估），与《总索引》一致。P3 中的 D-10、F-17、H-04、H-20 不在 M0–M5 范围内，按客户需要再排。
+
+### M0 清单（按顺序）
+
+- [ ] PostgreSQL 容器起好并完成五项验证（《部署与运维方案》§4.4）
+- [ ] Redis 按《部署与运维方案》§7 配置（`127.0.0.1`、密码、DB 0 `noeviction`）
+- [ ] 项目骨架：FastAPI + Celery（gevent）+ 配置校验 + 结构化日志 + Sentry
+- [ ] Alembic 001–011 空库跑通 → 权限自检通过 → 可完整回滚（A-02）
+- [ ] `geo_app` 设 `idle_in_transaction_session_timeout = '60s'`
+- [ ] 认证：登录 / 刷新 / 登出 / 邀请 / owner 强制 MFA / 失败锁定（A-04 – A-07）
+- [ ] `get_scoped_session` + 租户上下文注入 + RLS；越权测试脚本进 CI（A-08 – A-10）
+- [ ] 审计日志写入覆盖登录、权限、配置变更（A-11）
+- [ ] 备份计划任务 + **完成一次恢复演练**（A-13，《运维手册》§5.2）
+- [ ] gevent 100 并发压测：数据库驱动不阻塞、连接数不超预算（I-03）
+
+---
+
+## 7. 开发约定
+
+- **文档先行**：重大决策变更先改文档再改代码（《总索引》文档维护约定）
+- **分支**：`main` 受保护，功能分支开发、合并前过 CI
+- **提交信息**：`feat:` / `fix:` / `docs:` / `refactor:` / `test:` 前缀，正文说明「为什么」
+- **迁移**：每个迁移都写 `downgrade`；涉及分区结构（`PARTITION BY`）的变更不可逆，单独评审、先在测试库演练；**全部用迁移角色执行**
+- **依赖**：版本全部锁定；新增依赖先确认有 arm64 预编译 wheel（I-08）
+- **代码风格**（建议）：Python 用 ruff 做格式化与检查；前端 ESLint + Prettier；前端接口类型一律由 OpenAPI 生成，不手写
+
+---
+
+## 8. 待办
+
+- [ ] 首次接入后录制真实响应，补全 §3.2 字段映射表中各列表的子字段
+- [ ] 向供应商确认 `consumerTaskId` 去重 / 查询能力（决定 §3.5 的最终方案）
+- [ ] 为「客户方向分析」和「复盘报告」补表结构（《数据库设计》暂无，P2 开工前完成）
+- [ ] M0 压测后把 gevent + 数据库驱动的结论写回本文 §2
+
+---
+
+*2026-10-10 · 依据全套设计文档重建 · 配套《技术方案》《数据库设计》《API 接口规范》《Prompt 设计规范》*
