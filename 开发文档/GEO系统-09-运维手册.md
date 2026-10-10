@@ -3,7 +3,7 @@
 > 《部署与运维方案》讲"怎么配"，本文讲"**出事了怎么办**"。
 > 每个场景一套可执行检查清单，按顺序照做。
 > 环境：甲骨文新加坡 · ARM64 · Always Free · 宝塔 · Ubuntu 24.04
-> 更新于 2026-09-09（M1 上线后应根据实际踩坑补充）。
+> 更新于 2026-10-10（修正 §3.6 建分区命令；§3.10 连接耗尽排查；§3.11 / §5.2 补上逻辑恢复时重建 `geo_app` 角色）。M1 上线后应根据实际踩坑补充。
 
 ---
 
@@ -217,8 +217,11 @@ supervisorctl restart geo-api geo-worker   # 重建连接池
 ```bash
 docker exec -it geo-pg psql -U postgres -d geo -c "
 SELECT create_monthly_partitions(CURRENT_DATE);
-SELECT create_monthly_partitions(CURRENT_DATE + INTERVAL '1 month');"
+SELECT create_monthly_partitions((CURRENT_DATE + INTERVAL '1 month')::DATE);"
 ```
+
+> ⚠️ `::DATE` 不能省：`DATE + INTERVAL` 得到的是 timestamp，不加会报 `function ... does not exist`。
+> ⚠️ **只用这个函数建分区，不要手写 `CREATE TABLE ... PARTITION OF`**——函数里会收回 geo_app 对子分区的权限，手写会漏掉，等于开了绕过 RLS 的口子（见《数据库设计》§1）。
 
 然后重跑失败任务（§3.1）。
 
@@ -299,7 +302,13 @@ GROUP BY 1 ORDER BY 1;
 ### 3.10 数据库连接耗尽
 
 ```sql
-SELECT count(*), state FROM pg_stat_activity GROUP BY state;
+SELECT usename, application_name, state, count(*)
+FROM pg_stat_activity GROUP BY 1,2,3 ORDER BY 4 DESC;
+
+-- 谁在事务里闲着（最常见的元凶：协程在等外部 API 时占着连接）
+SELECT pid, usename, now() - xact_start AS xact_age, left(query, 80)
+FROM pg_stat_activity
+WHERE state = 'idle in transaction' ORDER BY xact_start;
 ```
 
 ```bash
@@ -307,7 +316,11 @@ SELECT count(*), state FROM pg_stat_activity GROUP BY state;
 supervisorctl restart geo-api geo-worker
 ```
 
-**根治**：检查连接池配置总和是否超过 `max_connections=100`（API 20 + Worker 20 是安全值），以及是否有未关闭的长事务。
+**根治**：
+
+1. 核对各进程连接池配置总和是否超出预算（《部署与运维方案》§3.1，合计 ≤ 55）
+2. 上面第二条查询有大量 `idle in transaction` → 代码在调用外部 API 期间持有事务，按 §3.1 的写法改成「短事务读 → 释放 → 调 API → 短事务写」
+3. 确认 `geo_app` 的兜底超时仍在：`SELECT rolconfig FROM pg_roles WHERE rolname = 'geo_app';` 应含 `idle_in_transaction_session_timeout=60s`
 
 ### 3.11 ⚠️ 实例被回收 / 无法访问（Always Free 最坏情况）
 
@@ -315,8 +328,8 @@ supervisorctl restart geo-api geo-worker
 
 1. 确认是实例问题还是网络问题（从其他网络 ping、看甲骨文控制台）
 2. 若实例已被回收：**创建新实例**（同区域，ARM64，Ubuntu 24.04）
-3. 走 §5.4 完整迁移流程
-4. **恢复时间预期：半天**（前提是备份和脚本齐全，且演练过）
+3. 走 §5.4 迁移流程。**旧机已无法访问时，§5.4 的【旧机】步骤和 pgdata 拷贝都做不了**，数据只能从 OSS 上最新的 `pg_dump` 逻辑恢复：按 §5.2 的 ①②③ 在新机正式容器里执行（**先建 `geo_app` 角色再 `pg_restore`**），其余按 §5.4 核对清单
+4. **恢复时间预期：半天**（前提是备份和脚本齐全，且演练过）。逻辑恢复会丢失最后一次备份之后的数据，恢复后按 §3.3 的方式补跑这段时间的检测任务
 
 > 这也是为什么每月的恢复演练不能省。**演练过的团队半天恢复，没演练过的可能永远恢复不了。**
 
@@ -386,14 +399,19 @@ docker run -d --name geo-pg-test -e POSTGRES_PASSWORD=test \
 sleep 20
 
 # ② 恢复
+#    pg_dump 不含角色（角色是集群级对象），必须先建 geo_app，
+#    否则 pg_restore 里所有 GRANT ... TO geo_app 都会失败，恢复出的库应用连不上 / 全部 permission denied
+docker exec -i geo-pg-test psql -U postgres -c "CREATE ROLE geo_app LOGIN PASSWORD '<与 .env 中一致>';"
+docker exec -i geo-pg-test psql -U postgres -c "ALTER ROLE geo_app SET idle_in_transaction_session_timeout = '60s';"
 docker exec -i geo-pg-test psql -U postgres -c "CREATE DATABASE geo;"
 cat /www/backup/geo_最新.dump | docker exec -i geo-pg-test pg_restore -U postgres -d geo
 
-# ③ 验证
+# ③ 验证（行数 + 权限自检，自检 SQL 见《数据库设计》§5.1，期望全部 0 行 / f）
 docker exec -it geo-pg-test psql -U postgres -d geo -c "
 SELECT count(*) FROM raw_answer;
 SELECT count(*) FROM workspace;
 SELECT max(run_date) FROM raw_answer;"
+docker exec -i geo-pg-test psql -U postgres -d geo < /www/wwwroot/geo/scripts/check_privileges.sql
 
 # ④ 清理
 docker rm -f geo-pg-test

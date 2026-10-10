@@ -2,7 +2,8 @@
 
 > PostgreSQL 16 + pgvector · 配套《技术方案》《开发执行方案》
 > 所有变更走 Alembic 迁移，禁止手改生产库。
-> 更新于 2026-09-09。
+> 更新于 2026-10-10（修正 `geo_app` 授权与分区子表权限、`consumer_task_id` 格式、`kb_chunk` 向量索引时机、分区函数的迁移位置与 `::DATE` 调用；新增 §5.1 权限自检）。
+> 本文全部 DDL 已在 PostgreSQL 16 + pgvector 上按 §8 迁移顺序完整跑通，§5.1 自检通过。
 
 ---
 
@@ -31,12 +32,24 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;     -- 模糊搜索
 **专用应用角色**（RLS 前提）：
 
 ```sql
+-- 001 由「迁移角色」执行（当前方案即 postgres）
 CREATE ROLE geo_app LOGIN PASSWORD '...';
 -- 关键：表的 owner 默认绕过 RLS，所以应用必须用非 owner 角色连接
 GRANT USAGE ON SCHEMA public TO geo_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO geo_app;
-GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO geo_app;
+
+-- ⚠️ 不能用 GRANT ... ON ALL TABLES：它只作用于执行那一刻已存在的表。
+--    001 执行时一张业务表都没有，002 之后建的表 geo_app 会全部 permission denied（已实测）。
+--    改用默认权限：此后由迁移角色创建的表/序列自动授权给 geo_app。
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO geo_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO geo_app;
 ```
+
+**两条纪律**：
+
+1. **默认权限只对「执行 `ALTER DEFAULT PRIVILEGES` 的角色」后续创建的对象生效。** 所有 Alembic 迁移、月度建分区任务都必须用同一个迁移角色执行；换个角色建的表，geo_app 照样没权限。
+2. **分区子表必须收回 geo_app 的全部权限**（由 §6 的 `create_monthly_partitions()` 统一处理）。默认权限会把子分区也授给 geo_app，而**直接查询子分区既不经过父表的 RLS 策略，也不受父表上 `REVOKE` 的约束**——已实测：直查 `raw_answer_YYYYMM` 可读到其他客户的数据，直接 `DELETE FROM audit_log_YYYYMM` 可清空审计日志。收回后 geo_app 只能经父表访问，RLS 与 append-only 才真正生效。
 
 ---
 
@@ -195,7 +208,7 @@ CREATE INDEX ix_audit_ws_time  ON audit_log(workspace_id, occurred_at DESC);
 CREATE INDEX ix_audit_user_time ON audit_log(user_id, occurred_at DESC);
 CREATE INDEX ix_audit_action   ON audit_log(action, occurred_at DESC);
 
--- ★ 审计日志不可篡改
+-- ★ 审计日志不可篡改（父表；各月子分区的权限由 create_monthly_partitions() 全部收回）
 REVOKE UPDATE, DELETE ON audit_log FROM geo_app;
 ```
 
@@ -320,10 +333,15 @@ CREATE TABLE kb_chunk (
   token_count   INTEGER,
   embedding     vector(1024)                       -- 维度按所选 embedding 模型调整
 );
--- 数据量上来后再建，小数据集顺序扫描更快
-CREATE INDEX ix_kb_chunk_vec ON kb_chunk
-  USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX ix_kb_chunk_doc ON kb_chunk(document_id);
+
+-- 向量索引【不在初始迁移里建】：小数据集顺序扫描更快，且结果精确。
+-- 等全表 chunk 达到十万级、或 RAG 检索 p95 > 100ms 时，单独起一个迁移再建：
+--   CREATE INDEX CONCURRENTLY ix_kb_chunk_vec ON kb_chunk
+--     USING hnsw (embedding vector_cosine_ops);
 ```
+
+> 后续建 HNSW 时注意两点：① `CONCURRENTLY` 不能在事务里执行，Alembic 迁移中要包在 `op.get_context().autocommit_block()` 里；② 检索总会带 `workspace_id` / `brand_id` 过滤，HNSW 是先取近邻再过滤，过滤后可能不足 k 条——pgvector ≥ 0.8 可开 `hnsw.iterative_scan` 缓解，建索引前先确认镜像里的 pgvector 版本。
 
 ### ③ 问题与词库
 
@@ -447,7 +465,7 @@ CREATE TABLE provider_task (
   workspace_id          BIGINT NOT NULL,
   brand_id              BIGINT NOT NULL,
   provider              TEXT NOT NULL DEFAULT 'molizhishu',
-  consumer_task_id      TEXT NOT NULL,             -- 确定性生成
+  consumer_task_id      TEXT NOT NULL,             -- 确定性生成，格式见表后说明
   provider_task_id      TEXT,                      -- API 返回的 taskId
   run_date              DATE NOT NULL,
   tier                  TEXT NOT NULL,
@@ -476,7 +494,22 @@ CREATE TABLE provider_task (
 CREATE INDEX ix_ptask_poll ON provider_task(status, last_polled_at)
   WHERE status IN ('submitted','processing');
 CREATE INDEX ix_ptask_ws_date ON provider_task(workspace_id, run_date DESC);
+```
 
+**`consumer_task_id` 生成规则**（全系统唯一定义，代码与其他文档以此为准）：
+
+```
+{workspace_id}-{brand_id}-{run_date:YYYYMMDD}-{tier}-{batch_seq}[-m{n}]
+例：12-35-20261010-core-1        定时任务
+    12-35-20261010-core-1-m2     当天第 2 次手动补跑
+```
+
+- **必须含 `brand_id`**：一个 workspace 可以有多个品牌，`monitor_config` 按 `(brand_id, tier)` 配置。不带 `brand_id` 时，同一客户两个品牌同日同 tier 的第 1 批会生成同一个 ID，后提交的那个被 `uq_consumer_task` 当成重复**静默丢弃**
+- **`batch_seq` 必须可复现**：按 `(mode, region_code, question_id)` 升序排序后每 50 题切一批，`mode` 或 `region_code` 变化处强制切批（API 要求 region 单值）。同一天重复入队，切出的批次与序号完全一致，幂等才成立
+- **手动补跑追加 `-m{n}`**（`n` 为当天该品牌该 tier 第几次手动触发）：否则与当天的定时任务撞 ID，补跑请求会被当成重复拒绝
+- **重试沿用原 ID**（含提交超时后的重试）——这正是幂等要拦住的场景，绝不能为重试生成新 ID
+
+```sql
 CREATE TABLE provider_subtask (
   id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   workspace_id         BIGINT NOT NULL,
@@ -962,6 +995,29 @@ SET LOCAL app.is_owner = 'off';
 
 > RLS 是第二道防线。第一道仍是应用层的 `get_scoped_session(workspace_id)`，第三道是自动化越权测试。
 
+### 5.1 权限自检（迁移后 + 每次部署前）
+
+以下三条查询**期望全部返回 0 行 / `f`**，任一不符即阻断部署。放进越权测试脚本的前置步骤（A-10），用迁移角色执行：
+
+```sql
+-- ① 普通表 / 分区父表：geo_app 缺少访问权限的（漏授权 → 应用报 permission denied）
+SELECT c.relname
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND NOT c.relispartition
+  AND c.relname <> 'alembic_version'
+  AND NOT has_table_privilege('geo_app', c.oid, 'SELECT');
+
+-- ② 分区子表：geo_app 仍持有任何权限的（可绕过 RLS / 删审计日志）
+SELECT c.relname
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND c.relispartition
+  AND has_table_privilege('geo_app', c.oid, 'SELECT,INSERT,UPDATE,DELETE');
+
+-- ③ 审计日志父表：期望两列都是 f
+SELECT has_table_privilege('geo_app', 'audit_log', 'UPDATE') AS can_update,
+       has_table_privilege('geo_app', 'audit_log', 'DELETE') AS can_delete;
+```
+
 ---
 
 ## 6. 分区管理
@@ -972,6 +1028,7 @@ CREATE OR REPLACE FUNCTION create_monthly_partitions(target_month DATE)
 RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   t TEXT;
+  p TEXT;
   start_d DATE := date_trunc('month', target_month)::DATE;
   end_d   DATE := (date_trunc('month', target_month) + INTERVAL '1 month')::DATE;
   suffix  TEXT := to_char(start_d, 'YYYYMM');
@@ -980,22 +1037,32 @@ BEGIN
     'raw_answer','answer_reference','answer_brand_ranking',
     'answer_keyword_eval','answer_video','cost_record','llm_call_log','audit_log'
   ] LOOP
+    p := t || '_' || suffix;
     EXECUTE format(
       'CREATE TABLE IF NOT EXISTS %I PARTITION OF %I FOR VALUES FROM (%L) TO (%L)',
-      t || '_' || suffix, t, start_d, end_d);
+      p, t, start_d, end_d);
+    -- ★ 子分区不给 geo_app 任何权限：只能经父表访问，RLS 与审计 append-only 才生效（见 §1）
+    --   对已存在的分区重复执行也安全，可用于补救
+    EXECUTE format('REVOKE ALL ON %I FROM geo_app', p);
   END LOOP;
 END $$;
 
 -- 初始化：本月 + 未来 3 个月
+-- ⚠️ 必须加 ::DATE —— DATE + INTERVAL 的结果是 timestamp，不加会报
+--    function create_monthly_partitions(timestamp without time zone) does not exist（已实测）
 SELECT create_monthly_partitions(CURRENT_DATE);
-SELECT create_monthly_partitions(CURRENT_DATE + INTERVAL '1 month');
-SELECT create_monthly_partitions(CURRENT_DATE + INTERVAL '2 month');
-SELECT create_monthly_partitions(CURRENT_DATE + INTERVAL '3 month');
+SELECT create_monthly_partitions((CURRENT_DATE + INTERVAL '1 month')::DATE);
+SELECT create_monthly_partitions((CURRENT_DATE + INTERVAL '2 month')::DATE);
+SELECT create_monthly_partitions((CURRENT_DATE + INTERVAL '3 month')::DATE);
 ```
 
-**宝塔计划任务每月 25 日**调用一次，提前建下月分区。
+> 函数会遍历 8 张分区父表，它们分布在 002 / 005 / 006 / 009 四个迁移里，所以**函数与初始分区放在 010**（全部父表建完之后），不能放在 005——放在 005 会因 `cost_record`、`llm_call_log` 尚不存在而失败（已实测）。
+
+**宝塔计划任务每月 25 日**调用一次，提前建下月分区。**必须用迁移角色执行**（建分区要求是父表 owner，geo_app 没有这个权限，也不应该有）。
 
 > ⚠️ **忘记建分区 = 当天所有写入失败**。这个任务的失败告警级别设为 critical。
+>
+> ⚠️ **任何时候都只用 `create_monthly_partitions()` 建分区**，不要手写 `CREATE TABLE ... PARTITION OF`——手写会漏掉权限收回，等于给 geo_app 开了绕过 RLS 的口子。
 
 **归档**（12 个月以上）：
 
@@ -1054,19 +1121,21 @@ ORDER BY submitted_at LIMIT 200;
 
 | # | 迁移 | 内容 |
 |---|---|---|
-| 001 | extensions_and_role | vector / citext / pg_trgm，`geo_app` 角色 |
+| 001 | extensions_and_role | vector / citext / pg_trgm，`geo_app` 角色 + **默认权限**（§1） |
 | 002 | tenant_and_auth | ① 域 + audit_log 分区 |
 | 003 | brand_and_knowledge | ② 域 |
 | 004 | question_and_keyword | ③ 域 |
-| 005 | monitor_core | ④ 域 + **分区函数 + 初始分区** |
+| 005 | monitor_core | ④ 域（`raw_answer` 等分区父表在此一次建对） |
 | 006 | cost | ⑤ 域 |
 | 007 | analysis | ⑥ 域 |
 | 008 | content | ⑦ 域 |
 | 009 | system | ⑧ 域 |
-| 010 | rls_policies | 所有租户表的 RLS |
+| 010 | partitions_and_rls | **分区函数 + 初始分区**（§6，须在全部分区父表建完后）；所有租户表的 RLS；结束前跑 §5.1 权限自检，不通过则迁移失败 |
 | 011 | seed_dict | 平台字典、默认告警规则、初始 prompt |
 
 > **分区表必须在 005 一次建对**（`PARTITION BY` 不能后加），这是整套迁移里唯一不可逆的决定。
+>
+> **全部迁移用同一个迁移角色执行**（当前即 `postgres`），否则 §1 的默认权限对后建的表不生效。
 
 ---
 

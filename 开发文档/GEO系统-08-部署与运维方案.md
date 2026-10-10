@@ -3,7 +3,7 @@
 > 服务器实测：**甲骨文云 · 新加坡 · Ampere A1（ARM64 / aarch64）· Always Free**
 > **2 核 / 11.6GB 内存 / 95.8GB 磁盘（已用 10.6GB）** · Ubuntu 24.04 · 宝塔面板
 > 本文讲「怎么配」；故障处置见《运维手册》。选型理由见《技术方案》。
-> 更新于 2026-09-09。
+> 更新于 2026-10-10（新增 §3.1 数据库连接预算；`consumerTaskId` 格式加入 `brand_id`；月度建分区须用迁移角色）。
 
 ---
 
@@ -64,6 +64,26 @@
 **Worker 必须用 gevent 协程池，不要用默认 prefork。** 95% 的时间在等 HTTP 响应，2 核用 prefork 只能开 2–4 进程，gevent 轻松跑 100 并发，吞吐差一个数量级。跨境调用延迟更高，协程池优势进一步放大。并发不等于可以打爆供应商——应用层要做令牌桶限流。
 
 **两个进程被省掉**：Celery Beat（改用宝塔计划任务）、Node（前端 SPA 静态托管）。
+
+### 3.1 数据库连接预算
+
+`max_connections=100`。各使用方按下表分配，合计控制在 60 以内，余量留给运维、备份和突发：
+
+| 使用方 | 进程数 | 连接池配置（SQLAlchemy） | 小计 |
+|---|---|---|---|
+| `geo-api`（uvicorn） | 2 workers | 每进程 `pool_size=5, max_overflow=5` | ≤ 20 |
+| `geo-worker`（celery gevent `-c 100`） | 1 | `pool_size=20, max_overflow=0` | 20 |
+| 计划任务 CLI（入队、对账、余额检查等） | 同时 ≤ 3 | `NullPool`，用完即关 | ≤ 5 |
+| 运维 / `pg_dump` / Alembic / psql | — | — | ≤ 10 |
+| **合计** | | | **≤ 55** |
+
+**100 个协程共用 20 个连接，前提是协程在等外部响应时不占连接。** 这是 gevent 方案能成立的关键，写代码时必须遵守：
+
+- **调用外部服务（模力指数、LLM、OSS 上传）期间，不得持有数据库连接或打开的事务。** 正确写法：短事务读 → 提交并归还连接 → 调外部 API → 新开短事务写结果
+- 反例：`with session.begin(): resp = httpx.post(...)`——一次跨境调用 1–30 秒，20 个连接瞬间被占满，其余 80 个协程全部卡在等连接上，表现为"Worker 活着但吞吐掉到个位数"
+- `pool_timeout=10`、`pool_pre_ping=True`：拿不到连接就报错进重试，不要无限等
+- 给 `geo_app` 设兜底：`ALTER ROLE geo_app SET idle_in_transaction_session_timeout = '60s';`——忘了提交的事务 60 秒后被数据库强制断开，不会无限占连接
+- **gevent 下数据库驱动必须是协作式的**，否则一次查询会阻塞整个进程的 100 个协程。psycopg2 需要 psycogreen 打补丁；本方案用的 psycopg 3 在 gevent 下是否协作，**须在 M0 压测确认**（需求 I-03）
 
 ---
 
@@ -289,7 +309,7 @@ maxmemory 1gb
 | 每日费用对账 | 每天 09:00 |
 | 数据库备份 | 每天 05:00（`pg_dump -Fc` + 传 OSS，留 30 天） |
 | 磁盘水位检查 | 每天 08:00 |
-| **月度分区创建** | 每月 25 日（**失败告警 critical**） |
+| **月度分区创建** | 每月 25 日（**失败告警 critical**；用迁移角色执行，不能用 `geo_app`） |
 | 计划发布扫描 | 每 10 分钟 |
 | 日志清理 | 每周（logrotate 留 7 天） |
 
@@ -302,7 +322,7 @@ maxmemory 1gb
   "cd /www/wwwroot/geo && /www/wwwroot/geo/venv/bin/python -m app.cli enqueue --tier=core"
 ```
 
-配合确定性 `consumerTaskId`（`{workspace_id}-{run_date}-{tier}-{batch_seq}`）作为供应商侧第二道幂等。
+配合确定性 `consumerTaskId`（`{workspace_id}-{brand_id}-{run_date:YYYYMMDD}-{tier}-{batch_seq}`，手动补跑追加 `-m{n}`）作为第二道幂等。**必须带 `brand_id`**，否则同一客户多个品牌同日同 tier 会撞 ID、后一个被静默丢弃。完整规则见《数据库设计》§4 `provider_task`。
 
 **② 执行环境不同** —— 宝塔 cron 的 PATH 与 SSH 登录时不同。用绝对路径 + 显式 venv python，不依赖 `source activate`，`.env` 在代码里显式加载。
 
@@ -372,7 +392,7 @@ docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/geo_$(date +%F).dum
 
 1. 应用层统一作用域注入 `get_scoped_session(workspace_id)`，任何 endpoint 拿不到裸 session
 2. Postgres RLS 兜底（**必须 `FORCE ROW LEVEL SECURITY` + 非 owner 角色连接**）
-3. **自动化越权测试脚本** —— 客户 A 的 token 遍历所有端点请求客户 B 的资源，断言全部 403/404/空，任一返回数据即阻断部署
+3. **自动化越权测试脚本** —— 客户 A 的 token 遍历所有端点请求客户 B 的资源，断言全部 403/404/空，任一返回数据即阻断部署。脚本前置步骤先跑《数据库设计》§5.1 权限自检（geo_app 不得持有任何分区子表权限，否则可直查子分区绕过 RLS）
 
 **每次部署前必须跑通。**
 
