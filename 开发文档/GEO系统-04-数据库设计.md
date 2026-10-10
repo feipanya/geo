@@ -217,7 +217,8 @@ CREATE TABLE audit_log (
   user_email    TEXT,                              -- 冗余，用户删除后仍可追溯
   workspace_id  BIGINT,
   action        TEXT NOT NULL,                     -- login/logout/login_failed/export/
-                                                   -- permission_change/config_change/delete/view_client_data
+                                                   -- permission_change/config_change/delete/view_client_data/
+                                                   -- mfa_reset/recovery_code_used（刻意不加 CHECK：新动作不能因约束写不进审计）
   object_type   TEXT,
   object_id     TEXT,
   detail        JSONB,
@@ -1022,7 +1023,7 @@ CREATE TABLE alert_rule (
   rule_type       TEXT NOT NULL CHECK (rule_type IN
                   ('balance_low','quota_reached','mention_drop','competitor_overtake',
                    'negative_spike','task_failure','pending_timeout','disk',
-                   'backup_failed','service_expiring','heartbeat_missed')),
+                   'backup_failed','service_expiring')),   -- 心跳缺失由外部服务告警，不在此列
   threshold       JSONB NOT NULL,
   channels        TEXT[] NOT NULL,                 -- wecom/feishu/email
   recipients      TEXT[],

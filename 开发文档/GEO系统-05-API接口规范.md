@@ -2,7 +2,7 @@
 
 > FastAPI 实现，运行时以自动生成的 OpenAPI 为准；本文档定义**约定与端点清单**，用于开发前的范围确认。
 > 前端类型用 `openapi-typescript` 从 OpenAPI 生成，避免手写字段对不上。
-> 更新于 2026-09-09。
+> 更新于 2026-10-10（文件签名 URL；MFA 恢复码；异步任务落表；回调日志要求）。
 
 ---
 
@@ -67,6 +67,7 @@
 - **金额**：字符串形式的 Decimal（`"589.4000"`），避免 JS 浮点精度丢失
 - **幂等**：写操作支持 `Idempotency-Key` 请求头
 - **聚合优先**：一个页面一次请求拿全，不要 5 个串行（跨境每来回 100ms）
+- **文件访问**：截图、导出文件、报告文件一律返回**签名 URL（10 分钟有效）**，签名前按当前用户权限校验；不返回 OSS 永久地址（《技术方案》§5）
 
 ---
 
@@ -74,13 +75,16 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/auth/login` | 邮箱 + 密码（+ MFA 码） |
+| POST | `/api/auth/login` | 邮箱 + 密码 +（MFA 码 **或** 一次性恢复码） |
 | POST | `/api/auth/refresh` | 刷新 access token |
 | POST | `/api/auth/logout` | 吊销当前会话 |
 | GET | `/api/auth/me` | 当前用户、角色、可访问 workspace 列表 |
 | POST | `/api/auth/invitation/accept` | 凭邀请 token 设置密码 |
 | POST | `/api/auth/password/change` | 修改密码 |
-| POST | `/api/auth/mfa/setup` · `/verify` | 二次验证 |
+| POST | `/api/auth/mfa/setup` · `/verify` | 二次验证；`verify` 成功时返回 10 个恢复码，**只展示这一次** |
+| POST | `/api/auth/mfa/recovery-codes` | 重新生成恢复码（旧码全部作废；需当前 MFA 码） |
+
+> 恢复码登录、恢复码重新生成都写审计日志。恢复码和 CLI 重置（`app.cli reset-mfa`）是 owner 丢失 MFA 设备时仅有的两条路（《运维手册》§3.13）。
 
 ---
 
@@ -296,6 +300,7 @@ POST /hook/mlzs/{secret}
 - **幂等**：同 `taskId` 重复回调不重复处理
 - **快速返回**：收到即标记 + 入队，**立即返回 200**，绝不同步拉结果
 - **限流**：Nginx `limit_req` 兜底
+- **密钥不进日志**：Nginx、uvicorn 访问日志与 Sentry 都不得记录该路径的完整 URL（《部署与运维方案》§10）
 
 > 跨境回调可能丢失，**系统正确性依赖 3 分钟轮询，回调只是加速**。
 
@@ -307,10 +312,15 @@ POST /hook/mlzs/{secret}
 
 ```
 POST .../articles/generate   → 202 {"task_id": "..."}
-GET  /api/admin/tasks/{task_id} → {"status":"running|succeeded|failed","result":{...},"progress":0.6}
+GET  /api/admin/tasks/{task_id} → {"status":"queued|running|succeeded|failed|cancelled","result":{...},"progress":0.6}
 ```
 
-适用：文章生成、报告生成、语义扩展、客户方向分析、单价实测、导出。
+适用：文章生成、报告生成、语义扩展、客户方向分析、单价实测、导出、手动补跑、失败任务重试。
+
+- **状态存在 `async_job` 表**（《数据库设计》⑧），`task_id` 是它的 `public_id`（UUID），不暴露自增 id
+- 查询走作用域 session：只能查到自己有权限的 workspace 下的任务；系统级任务（如单价实测）仅 owner 可见
+- `result` 只放引用（如 `article_id`、导出文件的签名 URL），不放大块内容
+- Worker 崩溃导致任务卡在 `running`：运行中定期刷新 `heartbeat_at`，超过 5 分钟未刷新由清扫任务标为 `failed`，前端不会无限转圈
 
 ---
 

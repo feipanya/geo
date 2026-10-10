@@ -3,7 +3,8 @@
 > 服务器实测：**甲骨文云 · 新加坡 · Ampere A1（ARM64 / aarch64）· Always Free**
 > **2 核 / 11.6GB 内存 / 95.8GB 磁盘（已用 10.6GB）** · Ubuntu 24.04 · 宝塔面板
 > 本文讲「怎么配」；故障处置见《运维手册》。选型理由见《技术方案》。
-> 更新于 2026-10-10（新增 §3.1 数据库连接预算；`consumerTaskId` 格式加入 `brand_id`；月度建分区须用迁移角色）。
+> 更新于 2026-10-10。第一轮：新增 §3.1 数据库连接预算；`consumerTaskId` 格式加入 `brand_id`；月度建分区须用迁移角色。
+> 第二轮：OSS 私有桶与最小权限（§9）；回调密钥不进日志（§10）；备份加密与防删（§11.1）；外部心跳监控（§13）。
 
 ---
 
@@ -340,6 +341,9 @@ maxmemory 1gb
 - [ ] PostgreSQL、Redis 只绑 `127.0.0.1`
 - [ ] 关闭 phpMyAdmin 等无关组件
 - [ ] `.env` 权限 600
+- [ ] **OSS 截图桶、备份桶都设为私有**（禁止公共读写）；应用与备份各用一个 RAM 子账号，只给最小权限（截图访问方式见《技术方案》§5，备份见 §11.1）
+- [ ] 回调路径不写任何日志（§10）
+- [ ] `.env` 中 `MFA_ENCRYPTION_KEY`、`BACKUP_AGE_RECIPIENT`（备份公钥）已配置；**备份私钥不在服务器上**
 - [ ] 定期检查宝塔面板安全更新
 
 ---
@@ -360,6 +364,26 @@ maxmemory 1gb
 
 **必须快速返回 200 并异步处理** —— 跨境链路下同步处理极易超时。
 
+```nginx
+# http 块
+limit_req_zone $binary_remote_addr zone=hook:10m rate=10r/s;   # 按供应商实际回调频率调整
+
+# server 块
+location /hook/mlzs/ {
+    access_log off;                  # 路径里含密钥，不能落进访问日志
+    limit_req zone=hook burst=20 nodelay;
+    proxy_pass http://127.0.0.1:8000;
+}
+```
+
+**回调密钥不能出现在任何日志里**——密钥在 URL 路径里，而几乎所有组件默认都会记录 URL：
+
+- Nginx：上面的 `access_log off`
+- uvicorn：关闭访问日志（`--no-access-log`），请求日志由应用自己的结构化日志记，`/hook/` 只记 `taskId` 不记路径
+- Sentry：`before_send` 中把 URL 里的密钥替换成 `***`
+- **轮换**：应用同时接受新旧两个密钥 → 在模力指数后台改回调地址 → 确认新地址收到回调后移除旧密钥
+- 若供应商支持请求头签名（待确认事项 #5），改用签名校验，路径不再带密钥
+
 ---
 
 ## 11. 目录与备份
@@ -367,6 +391,7 @@ maxmemory 1gb
 ```
 /www/wwwroot/geo/
 ├── app/          # FastAPI + Celery + CLI
+├── scripts/      # backup.sh、check_privileges.sql、idor_test.py
 ├── web/dist/     # Vue 构建产物，Nginx 托管
 ├── venv/
 ├── logs/
@@ -375,14 +400,30 @@ maxmemory 1gb
 ├── docker-compose.yml
 ├── .env          # PG_PASSWORD，权限 600
 └── pgdata/       # PostgreSQL 数据卷（迁移时打包此目录）
-/www/backup/      # pg_dump 输出，上传后清理
+/www/backup/      # 加密后的 pg_dump 输出，上传后清理
 ```
 
 ```bash
-docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/geo_$(date +%F).dump
+#!/usr/bin/env bash
+# scripts/backup.sh
+set -euo pipefail   # ⚠️ 必须有 pipefail：否则 pg_dump 失败、age 成功，会把半截备份当成功
+docker exec geo-pg pg_dump -U postgres -Fc geo \
+  | age -r "$BACKUP_AGE_RECIPIENT" > /www/backup/geo_$(date +%F).dump.age
+/www/wwwroot/geo/venv/bin/python -m app.cli upload-backup   # 上传成功后删除本地文件
 ```
 
-宝塔计划任务跑此条 + 上传 OSS，保留 30 天。`.env` 和 Nginx 配置一并备份。
+宝塔计划任务每天跑此脚本，OSS 保留 30 天。`.env` 和 Nginx 配置同样加密后一并上传（里面全是密钥）。
+
+### 11.1 备份加密与防删
+
+备份里有全部客户数据、密码哈希、加密后的 MFA 密钥。两个要防的场景：**OSS 被拖库**、**服务器被入侵后连备份一起删掉**。
+
+- **加密**：用 age 公钥加密（`apt install age`）。**服务器上只有公钥**，私钥离线保存两份（密码管理器 + 离线介质）。服务器或 OSS 任一泄露都拿不到明文。私钥丢了 = 所有备份作废，所以每月恢复演练必须真的用私钥解一次
+- **防删**：备份单独一个 bucket、单独一个 RAM 子账号，权限**只有 `oss:PutObject`**——服务器能写不能读、不能删
+- **不可篡改**：备份 bucket 开启**合规保留策略（WORM）30 天**（按控制台提示完成锁定，未锁定的策略不生效）。保留期内任何人（包括主账号）都删不掉、改不了
+- **过期清理**交给 bucket 生命周期规则（31 天后删除），服务器上的脚本不需要、也不应该有删除权限
+
+> 《技术方案》§5「不要设生命周期规则」指的是截图桶的存储类型转换，不适用于备份桶。
 
 ⚠️ **每月做一次恢复演练** —— 没验证过恢复流程的备份不算备份。具体步骤见《运维手册》§5.2。
 
@@ -404,6 +445,26 @@ docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/geo_$(date +%F).dum
 - 补充告警：磁盘水位、Redis 内存、PG 连接数、**Celery 队列积压**、**pending 任务超时数**（跨境回调丢失的直接信号）
 - Sentry 接入 FastAPI 和 Celery
 - 加一个**境内节点的外部 Uptime 监控** —— 跨境线路波动在服务器上看不到
+
+### 13.1 外部心跳（死信开关）
+
+所有告警都从这台服务器发出。**服务器宕机、或者计划任务根本没执行时，不会有任何告警**——这正是最危险的情况。
+
+做法：每个计划任务跑完后 ping 一个外部心跳服务（如 Healthchecks.io，免费额度够用），超过「周期 + 宽限」没收到 ping，由外部服务发告警（邮件 / 企微机器人 webhook）。
+
+| 任务 | 周期 | 宽限 |
+|---|---|---|
+| 待完成任务轮询 | 3 分钟 | 15 分钟 |
+| 核心层 / 对照组入队 | 每天 | 2 小时 |
+| 重要层入队 | 周一、周四 | 2 小时 |
+| 长尾层入队 | 每月 1、15 日 | 2 小时 |
+| 数据库备份 | 每天 | 2 小时 |
+| 每日费用对账 | 每天 | 2 小时 |
+| API 余额检查 | 6 小时 | 1 小时 |
+| 月度分区创建 | 每月 25 日 | 1 天 |
+
+- CLI 入口统一包装：开始时 ping `/start`，成功 ping 一次，失败 ping `/fail`（同时走本机告警）。心跳 URL 放 `.env`
+- Uptime 监控回答"服务还活着吗"，心跳回答"该跑的任务跑了吗"，两者都要有
 
 ---
 

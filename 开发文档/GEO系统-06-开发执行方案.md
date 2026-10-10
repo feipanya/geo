@@ -3,7 +3,7 @@
 > 天天翻的那份：代码怎么组织、哪些坑别踩、检测 API 和大模型怎么接、按什么节奏推进。
 > 配套：《技术方案》《数据库设计》《API 接口规范》《Prompt 设计规范》《部署与运维方案》《功能需求清单》
 > ⚠️ **本文于 2026-10-10 依据其余 9 份文档重建**（原稿未进仓库）。凡标「建议」的是新提出、尚未拍板的做法；标「待核对」的要等接入真实 API 后确认。若手上有原稿，以原稿为准合并。
-> 更新于 2026-10-10。
+> 更新于 2026-10-10（第二轮：引用写入规则、异步任务、MFA 引导与恢复、指标计算、新增踩坑项、MVP 里程碑）。
 
 ---
 
@@ -16,7 +16,8 @@ geo/
 ├── app/
 │   ├── main.py                  # FastAPI 入口
 │   ├── config.py                # pydantic-settings；启动时校验必需密钥，缺失直接退出（A-14）
-│   ├── cli.py                   # python -m app.cli enqueue / poll / retry-task / reconcile / upload-backup ...
+│   ├── cli.py                   # python -m app.cli enqueue / poll / retry-task / reconcile / upload-backup /
+│   │                            #   create-owner / reset-mfa / sync-prompts ...
 │   ├── api/
 │   │   ├── deps.py              # get_current_user / get_scoped_session
 │   │   ├── auth/                # /api/auth/*
@@ -84,6 +85,8 @@ cli ──▶ services
 
 3. **跨租户的后台任务**（轮询全部待完成任务、对账、跨客户聚合统计等）使用显式的 `system_session()`（`is_owner = on`）。它只允许出现在 `app/tasks/`、`app/cli.py` 和 `app/services/` 的后台流程里，**`app/api/` 下出现即 CI 失败**
 4. **连接预算与事务纪律**见《部署与运维方案》§3.1：调外部 API 期间不得持有事务
+5. **用户提交的引用 id，写入前先读一遍**：如 `target_question_id`、`answer_id`，先在同一个作用域 session 里把被引用行读出来（读受 RLS 约束，读不到返回 404），再写入。复合外键（《数据库设计》§3.4）是数据库层兜底，应用层不能依赖它报错来做权限判断
+6. **指标一律从 `answer_effective` 视图取**（校正值优先），计算口径与显著性判定集中在 `services/metrics.py`，按《技术方案》§9 实现；看板、运营中心、报告、告警共用，不各写一套
 
 ### 1.4 配置与密钥
 
@@ -91,12 +94,26 @@ cli ──▶ services
 - 两个数据库连接串：`DATABASE_URL`（`geo_app`，应用与 Worker 用）、`MIGRATION_DATABASE_URL`（迁移角色，仅 Alembic 与建分区任务用）
 - `GEO_PROVIDER`：`mock` | `molizhishu`。**非生产环境默认 `mock`**，切到真实 Provider 必须显式配置，防止本地调试误花钱
 - 启动时校验必需项非空，缺失立刻退出并打印缺了哪个（A-14）
+- 安全相关配置：`MFA_ENCRYPTION_KEY`（加密 TOTP 密钥）、`BACKUP_AGE_RECIPIENT`（备份公钥，私钥不上服务器）、`HEARTBEAT_URL_*`（各计划任务的心跳地址）、截图桶与备份桶**各自独立**的 OSS 凭证
 
-### 1.5 日志
+### 1.5 账号引导与 MFA 恢复
+
+- **第一个 owner 怎么来**：邀请制要求已有 owner 发邀请，第一个账号无从产生。`python -m app.cli create-owner --email <邮箱>` 在服务器上生成一次性邀请链接打印到终端，接受后强制绑定 MFA。只在库里没有 owner 时可用
+- **MFA 设备丢失**：恢复码登录（A-07），或服务器上 `python -m app.cli reset-mfa --email <邮箱>`（清除绑定与恢复码、吊销会话、写审计日志）。处置流程见《运维手册》§3.13
+- TOTP 密钥用 `MFA_ENCRYPTION_KEY` 做应用层对称加密后存 `app_user.mfa_secret_enc`；恢复码只存哈希
+
+### 1.6 异步任务
+
+- 耗时操作（文章生成、报告、导出、单价实测、手动补跑、失败重试）一律先写 `async_job`，再投递 Celery，返回 `public_id` 作为 `task_id`
+- 状态以 `async_job` 为准，Celery 配 `task_ignore_result=True`，不用结果后端
+- 运行中每 30 秒刷新 `heartbeat_at`；清扫任务把超过 5 分钟未刷新的 `running` 标为 `failed`（Worker 崩溃、被重启时前端不会无限转圈）
+
+### 1.7 日志
 
 - 结构化 JSON 日志，`app.log`（API）/ `worker.log`（Worker）分开
 - **每次外部调用记一行**：目标（provider / llm / oss）、接口、耗时 ms、状态、成本、`consumer_task_id` 或 `ref_id`（A-12）
 - Sentry 接入 FastAPI 与 Celery；预期内的业务错误（配额触顶等）不上报 Sentry，只记日志
+- **回调密钥不进任何日志**：uvicorn 关访问日志、`/hook/` 只记 `taskId`、Sentry `before_send` 脱敏 URL（《部署与运维方案》§10）
 
 ---
 
@@ -134,6 +151,9 @@ cli ──▶ services
 | 外部调用期间持有事务 | 连接池耗尽，Worker 吞吐掉到个位数 | 短事务读 → 释放 → 调 API → 短事务写 |
 | gevent 下驱动阻塞 | 一个慢查询卡住 100 个协程 | M0 压测确认驱动在 gevent 下协作（I-03） |
 | JSONB 不建 GIN | 按字段查 `raw_response` 全表扫描 | DDL 已含，新增 JSONB 查询前先看执行计划 |
+| 单列外键引用租户表 | 外键检查绕过 RLS，可挂到别的客户的数据上 | 复合外键 `(x_id, workspace_id)`；自检 ④ 兜底（《数据库设计》§3.4） |
+| 视图不加 `security_invoker` | 视图以 owner 身份读底表，RLS 失效，读出其他客户数据 | 所有视图 `WITH (security_invoker = true)` |
+| 备份脚本没有 `pipefail` | `pg_dump` 失败、`age` 成功，半截备份被当成功（已实测产出 200 字节空文件） | `set -euo pipefail` |
 
 ### 跨境与前端
 
@@ -160,6 +180,9 @@ cli ──▶ services
 | 客户端接口复用管理端再过滤字段 | 新增字段时漏过滤，成本/配额泄露 | `/api/client/*` 独立实现、独立 schema |
 | 跨 workspace 访问返回 403 | 暴露资源存在性，可被枚举 | 统一 404 |
 | 回调端点无校验 | 任何人可往库里写脏数据 | 路径密钥 + 幂等 + Nginx 限流 |
+| 回调密钥写进日志 | 任何能看日志的人都能伪造回调 | Nginx / uvicorn / Sentry 都不记该路径完整 URL |
+| 截图桶公共读 | key 可猜，所有客户截图可被遍历下载 | 私有桶 + 校验权限后签发 10 分钟签名 URL |
+| 单日小样本算环比 | 噪声被当成异动，天天误报 | 7 日滚动 + 显著性判定（《技术方案》§9.3） |
 
 ---
 
@@ -294,6 +317,7 @@ with system_session() as s, s.begin():               # ② 短事务：只做数
 - 独立 Celery 任务，**不阻塞结果入库**；失败只影响 `screenshot_oss_key`，由重试任务扫描补传（对应《运维手册》§3.8 的查询）
 - 用 httpx 流式读取供应商图片，**分块直接写入 OSS**（SDK 的文件对象/迭代器上传或分片上传），不落本地临时文件
 - OSS key 确定性生成，重复上传覆盖同一对象：`screenshots/{workspace_id}/{YYYYMM}/{provider_subtask_id}.{ext}`
+- **key 可猜，所以 bucket 必须私有**：前端拿到的永远是 API 校验权限后签发的 10 分钟签名 URL，见《技术方案》§5「截图访问控制」
 
 ### 3.7 `MockProvider`（B-03）
 
@@ -343,8 +367,8 @@ result = llm.run(task_type="attribution", variables={...},
 | `ai_detect` | 文章生成后、提交审核前**自动跑完** | 便宜 | JSON | `article.ai_score` |
 | `expand` | 用户触发，异步 | 便宜快速 | JSON 数组 | `question`（`source='expand'`） |
 | `classify` | 新问题入库时 | 便宜 | JSON | `question.tier` 建议（人工确认后生效） |
-| `direction` | 用户触发，异步 | 带联网搜索 | JSON | **待定**（数据库设计暂无对应表） |
-| `report` | 用户触发，异步 | 中端 | Markdown | **待定**（数据库设计暂无报告表） |
+| `direction` | 用户触发，异步 | 带联网搜索 | JSON | `direction_analysis`（每次存新版本） |
+| `report` | 用户触发，异步 | 中端 | Markdown | `report`（`draft`，人工审阅后才 `published`） |
 
 **为什么归因要预生成**：运营中心打开时不能等 LLM（E-06）。检测结果全部入库后，由一个汇总任务为当天每个核心层问题生成归因，写入 `attribution_analysis`（`UNIQUE(workspace_id, run_date, question_id)` 保证重跑不重复）。非深度思考模式下没有推理链，归因 `confidence` 应为 `low`（《Prompt 设计规范》§3.1）。
 
@@ -368,7 +392,7 @@ result = llm.run(task_type="attribution", variables={...},
 
 | 层次 | 范围 | 何时跑 |
 |---|---|---|
-| 单元测试 | URL 规范化、四象限判定、`consumer_task_id` 生成与切批、成本估算、`biz_date()` 跨零点、Decimal 解析 | 每次提交 |
+| 单元测试 | URL 规范化、四象限判定、`consumer_task_id` 生成与切批、实际监测模式判定、成本估算、各指标分子分母与显著性判定（含样本不足、校正覆盖）、`biz_date()` 跨零点、Decimal 解析 | 每次提交 |
 | 集成测试 | MockProvider + 真实 PostgreSQL 跑完整管道：入队 → 提交 → 轮询 → 入库 → 截图；故障注入覆盖回调全丢、提交超时、`500001`、partial、重复回调 | 每次提交 |
 | 迁移测试 | 空库 `upgrade head` → 权限自检 → `downgrade base` → 再 `upgrade head`（A-02） | 改迁移时 |
 | 越权测试 | `scripts/idor_test.py`：客户 A 的 token 遍历全部端点访问 B 的资源（A-10） | 每次部署前，失败即阻断 |
@@ -421,7 +445,6 @@ result = llm.run(task_type="attribution", variables={...},
 
 - [ ] 首次接入后录制真实响应，补全 §3.2 字段映射表中各列表的子字段
 - [ ] 向供应商确认 `consumerTaskId` 去重 / 查询能力（决定 §3.5 的最终方案）
-- [ ] 为「客户方向分析」和「复盘报告」补表结构（《数据库设计》暂无，P2 开工前完成）
 - [ ] M0 压测后把 gevent + 数据库驱动的结论写回本文 §2
 
 ---

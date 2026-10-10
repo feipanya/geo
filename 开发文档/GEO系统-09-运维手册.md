@@ -3,7 +3,7 @@
 > 《部署与运维方案》讲"怎么配"，本文讲"**出事了怎么办**"。
 > 每个场景一套可执行检查清单，按顺序照做。
 > 环境：甲骨文新加坡 · ARM64 · Always Free · 宝塔 · Ubuntu 24.04
-> 更新于 2026-10-10（修正 §3.6 建分区命令；§3.10 连接耗尽排查；§3.11 / §5.2 补上逻辑恢复时重建 `geo_app` 角色）。M1 上线后应根据实际踩坑补充。
+> 更新于 2026-10-10（修正 §3.6 建分区命令；§3.10 连接耗尽排查；逻辑恢复时重建 `geo_app` 角色；备份改为加密 + 防删后的恢复流程；新增 §3.12 心跳缺失、§3.13 owner 无法登录）。M1 上线后应根据实际踩坑补充。
 
 ---
 
@@ -48,6 +48,7 @@ df -h / && free -h
 - [ ] **今日任务进度** —— 应为 100%，未达标看 §3.1
 - [ ] **pending 超时任务数** —— 应为 0，非 0 看 §3.1
 - [ ] **API 余额** —— 高于告警阈值，否则看 §3.3
+- [ ] **外部心跳面板** —— 全部任务为绿，否则看 §3.12
 
 ### 每周
 
@@ -81,6 +82,7 @@ df -h / && free -h
 | 提及率骤降 | 🟡 medium | **先排除数据问题再当业务问题** | §3.9 |
 | 截图转存堆积 | 🟡 medium | 查 OSS 凭证与网络 | §3.8 |
 | 服务期即将到期 | 🟢 low | 联系客户续约 | — |
+| **心跳缺失**（外部服务发出） | 🔴 critical | 先确认服务器是否在线，再看是哪个任务没跑 | §3.12 |
 
 > **一条通用原则：业务指标异常时，先排除数据管道故障，再当成业务变化。** 提及率突然掉到 0，多半是任务没跑，不是客户品牌一夜消失。
 
@@ -245,7 +247,7 @@ du -sh /www/wwwroot/geo/logs /www/backup /www/geo-data/pgdata
 
 ```bash
 # ① 老备份（已上传 OSS 的）
-find /www/backup -name "*.dump" -mtime +7 -delete
+find /www/backup -name "*.dump*" -mtime +7 -delete      # 含加密备份 .dump.age 与迁移前备份
 
 # ② 日志
 find /www/wwwroot/geo/logs -name "*.log.*" -mtime +7 -delete
@@ -328,10 +330,37 @@ supervisorctl restart geo-api geo-worker
 
 1. 确认是实例问题还是网络问题（从其他网络 ping、看甲骨文控制台）
 2. 若实例已被回收：**创建新实例**（同区域，ARM64，Ubuntu 24.04）
-3. 走 §5.4 迁移流程。**旧机已无法访问时，§5.4 的【旧机】步骤和 pgdata 拷贝都做不了**，数据只能从 OSS 上最新的 `pg_dump` 逻辑恢复：按 §5.2 的 ①②③ 在新机正式容器里执行（**先建 `geo_app` 角色再 `pg_restore`**），其余按 §5.4 核对清单
+3. 走 §5.4 迁移流程。**旧机已无法访问时，§5.4 的【旧机】步骤和 pgdata 拷贝都做不了**，数据只能从 OSS 上最新的加密备份逻辑恢复：按 §5.2 的 ①–④ 在新机正式容器里执行（需要**你自己的 OSS 账号**下载 + **离线保存的备份私钥**解密；**先建 `geo_app` 角色再 `pg_restore`**），其余按 §5.4 核对清单
 4. **恢复时间预期：半天**（前提是备份和脚本齐全，且演练过）。逻辑恢复会丢失最后一次备份之后的数据，恢复后按 §3.3 的方式补跑这段时间的检测任务
 
 > 这也是为什么每月的恢复演练不能省。**演练过的团队半天恢复，没演练过的可能永远恢复不了。**
+
+### 3.12 心跳缺失（外部心跳服务告警）
+
+告警来自外部服务，说明某个计划任务**超时没有报到**。
+
+1. **先确认服务器是否在线**：从本机 ping / SSH，看甲骨文控制台。不在线 → §3.11
+2. 在线 → 看心跳面板是哪个任务，查宝塔计划任务日志：
+   - 任务根本没执行 → 计划任务被停用或宝塔面板异常，手动执行一次并恢复计划任务
+   - 执行了但失败 → 按任务类型走对应章节（轮询 §3.1、备份 §5.1、分区 §3.6）
+   - 执行成功但没 ping → 检查 `.env` 中心跳 URL、服务器出网是否正常
+3. 只有轮询任务心跳缺失时，检测结果会停止入库，优先处理
+
+### 3.13 owner 无法登录（MFA 设备丢失）
+
+owner 强制 MFA，而 owner 只有你一个——手机丢了就进不了系统。按顺序：
+
+1. **用恢复码登录**：开启 MFA 时生成的 10 个一次性恢复码（应存在密码管理器里）。登录后**立即重新绑定 MFA 并重新生成恢复码**（旧码作废）
+2. **恢复码也没有了**：SSH 上服务器执行
+
+   ```bash
+   cd /www/wwwroot/geo && ./venv/bin/python -m app.cli reset-mfa --email <你的邮箱>
+   ```
+
+   该命令清除 MFA 绑定和全部恢复码、吊销该用户所有会话，并写审计日志（`mfa_reset`）。下次登录强制重新绑定
+3. **SSH 也进不去** → 走 §3.11
+
+> SSH 密钥、恢复码、备份私钥要分开存放：任意一样丢了，另外两样还能把你带回来。
 
 ---
 
@@ -358,6 +387,7 @@ supervisorctl restart geo-api geo-worker
 
 ```bash
 # 备份
+# 本地明文备份，只为迁移失败时能立即回滚（加密备份需要离线私钥）；迁移验证通过后删除
 docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/pre_migrate_$(date +%F_%H%M).dump
 # 预览 SQL
 ./venv/bin/alembic upgrade head --sql > /tmp/migration.sql && less /tmp/migration.sql
@@ -382,17 +412,21 @@ docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/pre_migrate_$(date 
 ### 5.1 手动备份
 
 ```bash
-docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/geo_$(date +%F_%H%M).dump
+# 与计划任务同一个脚本：加密 + 上传（见《部署与运维方案》§11）
+bash /www/wwwroot/geo/scripts/backup.sh
 ls -lh /www/backup/ | tail -5
-# 上传 OSS（脚本已在计划任务里，可手动调）
-cd /www/wwwroot/geo && ./venv/bin/python -m app.cli upload-backup
 ```
+
+> 服务器上的备份子账号只能写、不能读不能删（《部署与运维方案》§11.1），所以**在服务器上看不到、也删不掉 OSS 里的备份**——这是设计如此，不是故障。
 
 ### 5.2 恢复演练（每月一次，不要跳过）
 
-**在临时容器里恢复，不碰生产库**：
+**在临时容器里恢复，不碰生产库。** 备份是加密的，服务器上的子账号也没有读权限，所以演练同时验证了三件事：OSS 里真的有备份、私钥真的能解、恢复流程真的能跑通。
 
 ```bash
+# ⓪ 取备份：用你自己的 OSS 账号下载最近一份 geo_YYYY-MM-DD.dump.age 到演练机器
+#    把离线保存的私钥临时放到 /tmp/backup-key.txt（演练结束立即删除）
+
 # ① 起一个临时库
 docker run -d --name geo-pg-test -e POSTGRES_PASSWORD=test \
   -p 127.0.0.1:5433:5432 --shm-size=1g pgvector/pgvector:pg16
@@ -404,7 +438,8 @@ sleep 20
 docker exec -i geo-pg-test psql -U postgres -c "CREATE ROLE geo_app LOGIN PASSWORD '<与 .env 中一致>';"
 docker exec -i geo-pg-test psql -U postgres -c "ALTER ROLE geo_app SET idle_in_transaction_session_timeout = '60s';"
 docker exec -i geo-pg-test psql -U postgres -c "CREATE DATABASE geo;"
-cat /www/backup/geo_最新.dump | docker exec -i geo-pg-test pg_restore -U postgres -d geo
+age -d -i /tmp/backup-key.txt geo_YYYY-MM-DD.dump.age \
+  | docker exec -i geo-pg-test pg_restore -U postgres -d geo
 
 # ③ 验证（行数 + 权限自检，自检 SQL 见《数据库设计》§5.1，期望全部 0 行 / f）
 docker exec -it geo-pg-test psql -U postgres -d geo -c "
@@ -413,8 +448,9 @@ SELECT count(*) FROM workspace;
 SELECT max(run_date) FROM raw_answer;"
 docker exec -i geo-pg-test psql -U postgres -d geo < /www/wwwroot/geo/scripts/check_privileges.sql
 
-# ④ 清理
+# ④ 清理（私钥一并删除）
 docker rm -f geo-pg-test
+shred -u /tmp/backup-key.txt geo_YYYY-MM-DD.dump.age
 ```
 
 **在管理端记录本次演练结果**（系统 → 数据与运维 → 备份状态）。
