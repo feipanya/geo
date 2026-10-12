@@ -4,11 +4,12 @@
 新端点带了新的路径参数时，测试会失败并提示在 B_RESOURCE_IDS 里补一个 B 客户的真实 id。
 """
 
+import re
 import uuid
 
 import pytest
 
-from app.db.models import Brand
+from app.db.models import Brand, BrandAlias, Competitor, OwnedDomain, Question
 from app.db.session import system_session
 from app.main import app
 from app.services import jobs
@@ -32,14 +33,25 @@ def _routes(predicate):
 
 @pytest.fixture
 def victim(make_workspace):
+    """客户 B 的一整套真实资源：每种路径参数都有一个属于 B 的 id。"""
     ws_b = make_workspace()
     with system_session() as s, s.begin():
         brand = Brand(workspace_id=ws_b, name="B 的品牌")
         s.add(brand)
         s.flush()
-        brand_id = brand.id
-    job = jobs.create("export", workspace_id=ws_b, created_by=None)
-    return {"workspace_id": ws_b, "brand_id": brand_id, "task_id": job.public_id}
+        rows = {
+            "alias_id": BrandAlias(workspace_id=ws_b, brand_id=brand.id, alias="B 别名"),
+            "competitor_id": Competitor(workspace_id=ws_b, brand_id=brand.id, name="B 竞品"),
+            "domain_id": OwnedDomain(
+                workspace_id=ws_b, brand_id=brand.id, domain="b.example.com", platform_type="other"
+            ),
+            "question_id": Question(workspace_id=ws_b, brand_id=brand.id, text="B 的问题", tier="core"),
+        }
+        s.add_all(rows.values())
+        s.flush()
+        ids = {"workspace_id": ws_b, "brand_id": brand.id, **{k: v.id for k, v in rows.items()}}
+    ids["task_id"] = jobs.create("export", workspace_id=ws_b, created_by=None).public_id
+    return ids
 
 
 @pytest.mark.parametrize("attacker_role", ["operator", "reviewer", "client"])
@@ -85,6 +97,6 @@ def test_every_protected_route_requires_login(client):
         "/api/health",
     }
     for method, path in _routes(lambda p: p.startswith("/api/") and p not in public):
-        url = path.format(workspace_id=1, brand_id=1, task_id=uuid.uuid4(), user_id=1)
+        url = re.sub(r"\{(\w+)\}", lambda m: str(uuid.uuid4()) if m[1] == "task_id" else "1", path)
         resp = client.request(method, url, json={})
         assert resp.status_code == 401, f"未登录访问 {method} {path} → {resp.status_code}"

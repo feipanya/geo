@@ -18,6 +18,7 @@ class Workspace(Base):
     slug: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default="trial")
     monthly_quota: Mapped[int | None] = mapped_column(Integer)
+    quota_action: Mapped[str] = mapped_column(Text, server_default="alert")  # alert / downgrade / stop
     created_at: Mapped[datetime] = created_at_column()
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
