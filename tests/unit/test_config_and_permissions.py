@@ -77,3 +77,19 @@ def test_mfa_secret_encryption_roundtrip(clean_env):
         assert security.decrypt_mfa_secret("garbage") is None
     finally:
         get_settings.cache_clear()
+
+
+def test_env_example_parses_when_copied_as_is(clean_env, tmp_path):
+    """照 .env.example 复制、只填必需项就能启动：留空的可选项按未配置处理，而不是空字符串。"""
+    from app.config import PROJECT_ROOT
+
+    text = (PROJECT_ROOT / ".env.example").read_text()
+    text = text.replace("JWT_SECRET=\n", f"JWT_SECRET={BASE['JWT_SECRET']}\n")
+    text = text.replace("MFA_ENCRYPTION_KEY=\n", f"MFA_ENCRYPTION_KEY={BASE['MFA_ENCRYPTION_KEY']}\n")
+    env_file = tmp_path / ".env"
+    env_file.write_text(text)
+    for key in ("PUBLIC_BASE_URL", "CALLBACK_SECRET", "STORAGE_BACKEND", "PROVIDER_QPS"):
+        clean_env.delenv(key, raising=False)
+    s = Settings(_env_file=env_file)
+    assert s.geo_provider is None and s.effective_provider == "mock"
+    assert s.callback_secret is None and s.public_base_url is None and s.storage_backend == "local"

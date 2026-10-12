@@ -299,20 +299,26 @@ maxmemory 1gb
 
 ### 计划任务清单
 
-| 任务 | 频率 |
-|---|---|
-| 核心层入队 | 每天 02:00 |
-| 对照组入队 | 每天 02:30（与核心层错开） |
-| 重要层入队 | 周一、周四 03:00 |
-| 长尾层入队 | 每月 1、15 日 04:00 |
-| **待完成任务轮询** | **每 3 分钟**（主路径，非兜底） |
-| API 余额检查 | 每 6 小时 |
-| 每日费用对账 | 每天 09:00 |
-| 数据库备份 | 每天 05:00（`pg_dump -Fc` + 传 OSS，留 30 天） |
-| 磁盘水位检查 | 每天 08:00 |
-| **月度分区创建** | 每月 25 日（**失败告警 critical**；用迁移角色执行，不能用 `geo_app`） |
-| 计划发布扫描 | 每 10 分钟 |
-| 日志清理 | 每周（logrotate 留 7 天） |
+以下命令前缀均为 `cd /www/wwwroot/geo && ./venv/bin/python -m app.cli`，入队类外层加 flock（见下方「三个坑」①）。心跳地址的环境变量名在括号里（§13.1）。
+
+| 任务 | 频率 | 命令（心跳变量） |
+|---|---|---|
+| 核心层入队 | 每天 02:00 | `enqueue --tier core`（`HEARTBEAT_URL_ENQUEUE_CORE`） |
+| 对照组入队 | 每天 02:30（与核心层错开） | `enqueue --tier control`（`..._ENQUEUE_CONTROL`） |
+| 重要层入队 | 周一、周四 03:00 | `enqueue --tier important`（`..._ENQUEUE_IMPORTANT`） |
+| 长尾层入队 | 每月 1、15 日 04:00 | `enqueue --tier longtail`（`..._ENQUEUE_LONGTAIL`） |
+| **待完成任务轮询** | **每 3 分钟**（主路径，非兜底） | `poll`（`HEARTBEAT_URL_POLL`） |
+| 截图补传与堆积检查 | 每天 06:00 | `sweep-screenshots`（`..._SWEEP_SCREENSHOTS`） |
+| 卡住的异步任务清扫 | 每 5 分钟 | `sweep-jobs`（`..._SWEEP_JOBS`） |
+| API 余额检查 | 每 6 小时 | `check-balance`（`..._CHECK_BALANCE`） |
+| 每日费用对账 | 每天 09:00 | `reconcile`（`..._RECONCILE`） |
+| 数据库备份 | 每天 05:00 | `bash scripts/backup.sh`（`..._BACKUP`，§11） |
+| 磁盘水位检查 | 每天 08:00 | 宝塔监控 |
+| **月度分区创建** | 每月 25 日（**失败告警 critical**；用迁移角色执行，不能用 `geo_app`） | `create-partitions`（`..._CREATE_PARTITIONS`） |
+| 计划发布扫描 | 每 10 分钟 | M4 实现 |
+| 日志清理 | 每周（logrotate 留 7 天） | 系统 logrotate |
+
+> 入队、轮询这些命令只负责**投递**，真正的提交、轮询、拉取、截图转存都在 Worker 里执行。Worker 没起来时命令照样成功，但任务会堆在队列里——每天早上看「今日任务进度」与 pending 超时数（《运维手册》§1）。
 
 ### 三个坑
 
@@ -341,6 +347,7 @@ maxmemory 1gb
 - [ ] PostgreSQL、Redis 只绑 `127.0.0.1`
 - [ ] 关闭 phpMyAdmin 等无关组件
 - [ ] `.env` 权限 600
+- [ ] **首次部署实测 OSS**：开发环境连不到 OSS，截图上传与签名 URL 走 OSS 的 S3 兼容接口（boto3，SigV4），只做了单元层面的验证。上线前用真实凭证跑一次截图转存（`sweep-screenshots`）并打开签出的链接；`OSS_REGION` 按阿里云 S3 兼容文档核对
 - [ ] **OSS 截图桶、备份桶都设为私有**（禁止公共读写）；应用与备份各用一个 RAM 子账号，只给最小权限（截图访问方式见《技术方案》§5，备份见 §11.1）
 - [ ] 回调路径不写任何日志（§10）
 - [ ] `.env` 中 `MFA_ENCRYPTION_KEY`、`BACKUP_AGE_RECIPIENT`（备份公钥）已配置；**备份私钥不在服务器上**

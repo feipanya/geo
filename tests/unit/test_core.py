@@ -39,3 +39,33 @@ def test_hook_secret_scrubbed_everywhere():
     }
     scrubbed = before_send(event, {})
     assert "s3cr3t" not in str(scrubbed)
+
+
+def test_heartbeat_reads_dotenv_when_cron_has_no_env(monkeypatch, tmp_path):
+    """宝塔计划任务不带环境变量，心跳地址要能从 .env 读到，否则外部心跳永远不报到（A-15）。"""
+    from app.core import heartbeat
+
+    (tmp_path / ".env").write_text("HEARTBEAT_URL_ENQUEUE_CORE=https://hc.example/abc\n")
+    monkeypatch.setattr(heartbeat, "PROJECT_ROOT", tmp_path)
+    monkeypatch.delenv("HEARTBEAT_URL_ENQUEUE_CORE", raising=False)
+    heartbeat._dotenv.cache_clear()
+    sent: list[str] = []
+    monkeypatch.setattr(
+        heartbeat.httpx, "post", lambda url, **_: sent.append(url) or type("R", (), {"status_code": 200})
+    )
+    try:
+        with heartbeat.heartbeat("enqueue-core"):
+            pass
+        with pytest.raises(RuntimeError), heartbeat.heartbeat("enqueue-core"):
+            raise RuntimeError
+        assert sent == [
+            "https://hc.example/abc/start",
+            "https://hc.example/abc",
+            "https://hc.example/abc/start",
+            "https://hc.example/abc/fail",
+        ]
+        assert heartbeat.heartbeat_url("poll") is None
+        monkeypatch.setenv("HEARTBEAT_URL_ENQUEUE_CORE", "https://hc.example/env")
+        assert heartbeat.heartbeat_url("enqueue-core") == "https://hc.example/env"  # 环境变量优先
+    finally:
+        heartbeat._dotenv.cache_clear()

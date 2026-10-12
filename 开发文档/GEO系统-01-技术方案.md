@@ -193,22 +193,29 @@
 ### 接口设计
 
 ```python
-class GeoProvider(Protocol):
+class GeoProvider(Protocol):          # 完整定义见 app/providers/base.py
     def capabilities(self) -> ProviderCapabilities: ...
-    def estimate_cost(self, batch: MonitorBatch) -> Decimal: ...
     def submit(self, batch: MonitorBatch) -> ProviderTaskRef: ...
+    def find_by_consumer_task_id(self, consumer_task_id: str) -> ProviderTaskRef | None: ...  # 提交超时后先查
     def poll(self, ref: ProviderTaskRef) -> TaskState: ...
-    def fetch(self, ref: ProviderTaskRef) -> list[NormalizedAnswer]: ...
+    def fetch(self, ref: ProviderTaskRef, batch: MonitorBatch) -> FetchResult: ...  # 成功的回答 + 失败的子任务
+    def parse_callback(self, payload: dict) -> str | None: ...
+    def screenshot_url_from_raw(self, raw: dict) -> str | None: ...
+    def download_screenshot(self, url: str, *, max_bytes: int) -> tuple[bytes, str]: ...
+    def get_balance(self) -> Decimal | None: ...
+    def reconciliation_summary(self, stat_date: date) -> ReconciliationSummary | None: ...
 ```
 
-实现类：`MolizhishuProvider`（当前）、`SelfHostedProvider`（后期）、`MockProvider`（**开发必备**，回放录制响应，调试不花钱）。
+成本预估不放在各 provider 里：统一由 `services/cost.py` 按 `price_table` 计算（与入队切批同一套规则），避免各算一套。
+
+实现类：`MolizhishuProvider`（当前，**待接入**：需要官方 API 文档或录制的真实响应）、`SelfHostedProvider`（后期）、`MockProvider`（**开发必备**，无状态、可故障注入，调试不花钱）。
 
 ### 四条设计纪律
 
 1. **`NormalizedAnswer` 是内部标准结构，不是模力指数的结构。** 即使现在只有一家供应商也必须做字段转换，否则供应商字段名会渗透进整个系统。
 2. **`capabilities()` 声明能力差异，系统按能力降级。** 自建采集器不会有 `allRankings`、`sentiment` 等增值字段，系统要能检测缺失并**用自己的 LLM 补算**。**这是自建路径能走通的关键。**
 3. **`provider` 和 `provider_version` 记录在每条 `raw_answer` 上。** 不同 provider 判定口径不同，**换 provider 会造成趋势断层，前端要能标注**。
-4. **成本估算前置** —— `estimate_cost()` 配合配额闸拦截。
+4. **成本估算前置** —— 入队前按 `price_table` 预估（`services/cost`，与 Provider 解耦），配合配额闸拦截。
 
 ### 自建的成本临界点
 

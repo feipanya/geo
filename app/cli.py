@@ -114,7 +114,43 @@ def cmd_sweep_screenshots(_: argparse.Namespace) -> None:
     print(f"截图转存：成功 {r.transferred}，失败 {r.failed}，超过 7 天未转存 {r.stale_backlog}")
 
 
+def cmd_check_balance(_: argparse.Namespace) -> None:
+    from app.services import finance
+
+    r = finance.check_balance()
+    note = "，已暂停全部提交" if r.paused else ("，已自动解除提交暂停" if r.resumed else "")
+    print(f"余额 {r.balance}，近 7 日日均 {r.daily_spend}，约可用 {r.runway_days} 天{note}")
+
+
+def cmd_reconcile(args: argparse.Namespace) -> None:
+    from datetime import date
+
+    from app.services import finance
+
+    r = finance.reconcile(date.fromisoformat(args.date) if args.date else None)
+    print(
+        f"{r.stat_date} 对账 {r.status}：本地 {r.local_count} 次 / {r.local_amount}，"
+        f"供应商 {r.remote_count} 次 / {r.remote_amount}，差异 {r.diff_rate}"
+    )
+
+
+def cmd_measure_price(args: argparse.Namespace) -> None:
+    from app.services import audit, finance
+
+    platforms = [p.strip() for p in args.platforms.split(",") if p.strip()]
+    modes = [m.strip() for m in args.modes.split(",") if m.strip()]
+    results = finance.measure_prices(platforms, modes)
+    measured = [{"platform": m.platform_code, "mode": m.mode, "price": str(m.unit_price)} for m in results]
+    audit.record(audit.Action.CONFIG_CHANGE, audit.CLI_ACTOR, object_type="price_table", detail={"measured": measured})
+    for m in results:
+        print(f"{m.platform_code:<16}{m.mode:<18}{m.unit_price if m.unit_price is not None else '未拿到结果'}")
+    print("注意：实测会产生真实费用且不计入任何客户成本，当天对账会多出这部分差异")
+
+
 COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
+    "check-balance": (cmd_check_balance, "查余额（每 6 小时）：不足告警，归零暂停提交，恢复后自动解除"),
+    "reconcile": (cmd_reconcile, "每日对账：本地成本与供应商对账汇总比对，差异超 1% 告警"),
+    "measure-price": (cmd_measure_price, "单价实测：各平台各模式跑一条样本，更新 price_table（会产生费用）"),
     "enqueue": (cmd_enqueue, "按 tier 入队今天到期的检测（计划任务调用，外层加 flock）"),
     "poll": (cmd_poll, "投递一次轮询周期（每 3 分钟）"),
     "retry-task": (cmd_retry_task, "重试一个检测任务：已提交的重新轮询，未提交的沿用原 ID 重提"),
@@ -143,6 +179,11 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--brand", type=int, help="只跑这个品牌（配合 --manual）")
         if name == "retry-task":
             p.add_argument("--id", type=int, required=True)
+        if name == "reconcile":
+            p.add_argument("--date", help="YYYY-MM-DD，默认昨天（北京时间）")
+        if name == "measure-price":
+            p.add_argument("--platforms", required=True, help="逗号分隔，如 doubao,yuanbao,deepseek")
+            p.add_argument("--modes", default="search,reasoning_search")
     return parser
 
 

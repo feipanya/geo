@@ -35,7 +35,10 @@ class ConfigError(RuntimeError):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore")
+    # env_ignore_empty：.env.example 里留空的项（如 GEO_PROVIDER=）按"未配置"取默认值，而不是空字符串
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
+    )
 
     env: Env = Env.DEV
 

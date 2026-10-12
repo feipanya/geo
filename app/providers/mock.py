@@ -65,7 +65,7 @@ class MockScenario:
 _lock = threading.Lock()
 _scenarios: dict[str, MockScenario] = {}
 _accepted: dict[str, ProviderTaskRef] = {}  # 仅用于"超时但已受理"场景（进程内）
-_billed: list[tuple[date, Decimal]] = []  # 进程内账单，供对账测试
+_billed: dict[str, tuple[date, Decimal]] = {}  # 进程内账单，按子任务计一次（重复拉取不重复扣费），供对账测试
 
 
 def register_scenario(consumer_task_id_prefix: str, scenario: MockScenario) -> None:
@@ -148,7 +148,7 @@ class MockProvider:
                 continue
             answers.append(self._answer(subtask_ref, item, batch))
         with _lock:
-            _billed.extend((batch.run_date, a.cost or Decimal(0)) for a in answers)
+            _billed.update({a.provider_subtask_ref: (batch.run_date, a.cost or Decimal(0)) for a in answers})
         return FetchResult(answers=tuple(answers), failed=tuple(failed))
 
     def parse_callback(self, payload: dict[str, Any]) -> str | None:
@@ -175,7 +175,7 @@ class MockProvider:
 
     def reconciliation_summary(self, stat_date: date) -> ReconciliationSummary | None:
         with _lock:
-            amounts = [a for d, a in _billed if d == stat_date]
+            amounts = [a for d, a in _billed.values() if d == stat_date]
         return ReconciliationSummary(stat_date=stat_date, count=len(amounts), amount=sum(amounts, Decimal(0)))
 
     # ---- 稳定的假结果 ---------------------------------------------------------

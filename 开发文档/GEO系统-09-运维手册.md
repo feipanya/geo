@@ -50,11 +50,26 @@ df -h / && free -h
 - [ ] **API 余额** —— 高于告警阈值，否则看 §3.3
 - [ ] **外部心跳面板** —— 全部任务为绿，否则看 §3.12
 
+> **MVP 阶段管理端还没有这几个面板（M3 补界面）**，先用命令看：
+>
+> ```bash
+> # 今日任务进度：按状态计数，应全部为 completed
+> docker exec -it geo-pg psql -U postgres -d geo -c "
+> SELECT status, count(*), sum(subtask_count) AS calls FROM provider_task
+> WHERE run_date = CURRENT_DATE GROUP BY status;"
+> # pending 超时任务数：应为 0
+> docker exec -it geo-pg psql -U postgres -d geo -c "
+> SELECT count(*) FROM provider_task
+> WHERE status IN ('submitted','processing','timeout') AND timeout_at < now();"
+> # API 余额与可用天数（同时会按需告警 / 暂停 / 自动恢复）
+> cd /www/wwwroot/geo && ./venv/bin/python -m app.cli check-balance
+> ```
+
 ### 每周
 
 - [ ] 昨日备份文件存在且大小合理（`ls -lh /www/backup/`）
 - [ ] 磁盘水位 < 75%
-- [ ] 对账差异 < 1%（管理端 → 成本与配额）
+- [ ] 对账差异 < 1%（管理端 → 成本与配额；M3 前用 `SELECT * FROM reconciliation_log ORDER BY stat_date DESC LIMIT 7;`）
 - [ ] 抽检 20 条检测结果的提及判定准确性
 - [ ] 失败任务队列已清空
 
@@ -95,7 +110,7 @@ df -h / && free -h
 **跨境部署下这是最常见的问题。**
 
 ```bash
-# ① 看卡了多少、卡在哪一步
+# ① 看卡了多少、卡在哪一步（submitting 超过 5 分钟会被轮询周期自动改回 pending 并按提交超时处理）
 docker exec -it geo-pg psql -U postgres -d geo -c "
 SELECT status, count(*), min(submitted_at) AS oldest
 FROM provider_task
@@ -125,13 +140,19 @@ curl -o /dev/null -s -w "%{http_code} %{time_total}s\n" \
 | Worker 活着但不轮询 | 计划任务没跑 | 检查宝塔计划任务日志，手动执行一次 |
 | 轮询在跑但一直 processing | 供应商侧还在处理 | 等待；超 30 分钟走超时兜底 |
 | curl 超时 / 高延迟 | 跨境线路波动 | 等待恢复；持续则考虑加境内中转 |
-| 401 错误 | Token 过期 | 更新 `.env` 后重启 API 和 Worker |
+| 401 错误 | Token 过期 | 更新 `.env` 后重启 API 和 Worker，再执行 `python -m app.cli resume-submission`（鉴权失效触发的提交暂停**不会自动解除**） |
 
-**手动重跑**：管理端 → 系统 → 任务与队列 → 失败任务 → 重试。或：
+**手动重跑**：管理端 → 系统 → 任务与队列 → 失败任务 → 重试（M3 界面）。MVP 阶段用 CLI：
 
 ```bash
 cd /www/wwwroot/geo && ./venv/bin/python -m app.cli retry-task --id <task_id>
 ```
+
+`retry-task` 会自己判断怎么重试：
+
+- **已拿到供应商任务号**（timeout / dead / 部分子任务失败）→ 重新轮询拉取，**不会重复提交、不会重复扣费**
+- **还没提交成功**（提交失败、`submit_timeout_unverifiable`）→ 沿用原 `consumerTaskId` 重新提交。`submit_timeout_unverifiable` 的任务**先到供应商后台确认那次请求没有扣费**再重试
+- 想对某品牌的某一层额外再跑一轮（会产生费用）：`python -m app.cli enqueue --tier core --manual --brand <brand_id>`
 
 > ⚠️ **绝不要用 `docker exec` 直接改数据库把任务状态改成 completed**。结果没拉回来就标完成，数据会永久缺失且无人察觉。
 
@@ -149,9 +170,10 @@ GROUP BY error_code ORDER BY 2 DESC;"
 |---|---|---|
 | `400001` | 参数校验失败 | **代码 bug**，不要重试，看日志定位后修复 |
 | `400002` | 超出数量上限 | **分批逻辑有 bug**，检查是否 >50 |
-| `401001` | Token 失效 | 更新 Token，重启服务 |
+| `401001` | Token 失效 | 更新 Token，重启服务，再 `python -m app.cli resume-submission` |
 | `500001` | 供应商内部错误 | 指数退避重试；持续则联系供应商 |
-| 超时 | 跨境链路 | **重试前先查该 `consumerTaskId` 是否已成功** |
+| `submit_timeout` | 提交超时 | 系统下个轮询周期会先按 `consumerTaskId` 查，查到就补记，**不用管** |
+| `submit_timeout_unverifiable` | 提交超时且供应商不支持按 ID 查询 | **先到供应商后台确认是否已扣费**，没扣再 `retry-task` |
 
 > ⚠️ **超时不等于失败。** 盲目重试会重复扣费。系统已有幂等保护，但手动重试时也要遵守这条。
 
@@ -160,8 +182,13 @@ GROUP BY error_code ORDER BY 2 DESC;"
 **这是最高优先级故障——余额转负后所有检测停止。**
 
 1. 立即充值
-2. 确认恢复：管理端 → 系统 → 成本与配额 → 余额
-3. 补跑中断期间的任务：
+2. 确认恢复：执行一次余额检查，余额为正时**自动解除提交暂停**（不用等下一个 6 小时周期）：
+
+```bash
+cd /www/wwwroot/geo && ./venv/bin/python -m app.cli check-balance
+```
+
+3. 暂停期间入队的任务一直留在 `pending`，解除后下一个轮询周期自动提交，**不用补跑**。只有入队本身没跑（比如服务器也挂了）才需要补入队；重复入队是幂等的，已存在的任务会跳过：
 
 ```bash
 cd /www/wwwroot/geo && ./venv/bin/python -m app.cli enqueue \
@@ -271,7 +298,13 @@ SELECT count(*) FROM raw_answer
 WHERE run_date >= CURRENT_DATE - 7 AND screenshot_oss_key IS NULL;
 ```
 
-排查顺序：OSS 凭证是否过期 → 跨境上传是否超时 → OSS bucket 权限 → 转存任务是否在跑。
+`screenshot_oss_key` 为 `NULL` 才是待转存；`''` 表示供应商本条没给截图，不算堆积。
+
+排查顺序：OSS 凭证是否过期 → 跨境上传是否超时 → OSS bucket 权限 → 转存任务是否在跑。修好后手动补传一次：
+
+```bash
+cd /www/wwwroot/geo && ./venv/bin/python -m app.cli sweep-screenshots
+```
 
 > ⏰ **`pageScreenshot` 只有 180 天有效期。** 堆积超过一周就要认真处理，否则是不可逆的证据丢失。
 
