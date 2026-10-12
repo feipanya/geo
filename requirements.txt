@@ -1,0 +1,19 @@
+# 运行时依赖，版本全部锁定（《开发执行方案》§7）。新增依赖前先确认有 arm64 预编译 wheel（I-08）。
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.4
+psycopg[binary]==3.3.6
+alembic==1.20.0
+pydantic==2.14.1
+pydantic-settings==2.15.0
+email-validator==2.3.0
+celery[redis]==5.6.3
+redis==6.4.0
+gevent==26.9.0
+PyJWT==2.15.1
+argon2-cffi==25.1.0
+PyOTP==2.10.0
+cryptography==50.0.2
+structlog==26.1.0
+sentry-sdk==2.72.0
+httpx==0.28.1

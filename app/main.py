@@ -1,0 +1,46 @@
+"""FastAPI 入口。生产启动：
+
+    uvicorn app.main:app --workers 2 --no-access-log --proxy-headers --forwarded-allow-ips 127.0.0.1
+
+--no-access-log：回调路径里含密钥，访问日志一律由应用自己的结构化日志记（《部署与运维方案》§10）。
+"""
+
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from app.api.admin import brands, tasks
+from app.api.auth import routes as auth_routes
+from app.api.system import routes as system_routes
+from app.config import get_settings
+from app.core.errors import install_error_handlers
+from app.core.logging import configure_logging
+from app.core.sentry import init_sentry
+from app.db.session import get_engine
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()  # 配置缺失在这里直接失败并列出缺项（A-14）
+    configure_logging("api")
+    init_sentry(settings.sentry_dsn, environment=settings.env, component="api")
+
+    app = FastAPI(
+        title="GEO 系统",
+        version="0.1.0",
+        docs_url=None if settings.env == "production" else "/api/docs",
+        openapi_url=None if settings.env == "production" else "/api/openapi.json",
+    )
+    install_error_handlers(app)
+    for module in (auth_routes, brands, tasks, system_routes):
+        app.include_router(module.router)
+
+    @app.get("/api/health", tags=["ops"])
+    def health() -> dict[str, str]:
+        """给境内外部 Uptime 监控用（《部署与运维方案》§13）。不读任何业务表。"""
+        with get_engine().connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()

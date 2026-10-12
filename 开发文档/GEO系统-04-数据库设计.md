@@ -1151,6 +1151,21 @@ CREATE POLICY ws_isolation ON brand
   );
 ```
 
+**`workspace` 表本身**没有 `workspace_id` 列（它的 `id` 就是租户键），按列自动发现时会被漏掉，必须单独加策略，否则任何会话都能读到全部客户的名称和套餐：
+
+```sql
+ALTER TABLE workspace ENABLE ROW LEVEL SECURITY;
+ALTER TABLE workspace FORCE ROW LEVEL SECURITY;
+CREATE POLICY ws_isolation ON workspace
+  USING (
+    current_setting('app.is_owner', true) = 'on'
+    OR id = NULLIF(current_setting('app.workspace_id', true), '')::BIGINT
+  )
+  WITH CHECK (current_setting('app.is_owner', true) = 'on');
+```
+
+（非 owner 上下文只能读到自己这一个客户，且不能新建或改动客户记录。）
+
 应用侧每次取连接后设置：
 
 ```sql

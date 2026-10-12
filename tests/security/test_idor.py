@@ -1,0 +1,90 @@
+"""自动化越权测试（A-10）：客户 A 的账号遍历全部端点访问客户 B 的资源，必须全部 404 / 403。
+
+路由是从应用里自动枚举的——新加的端点自动进入测试，不需要有人记得来补。
+新端点带了新的路径参数时，测试会失败并提示在 B_RESOURCE_IDS 里补一个 B 客户的真实 id。
+"""
+
+import uuid
+
+import pytest
+
+from app.db.models import Brand
+from app.db.session import system_session
+from app.main import app
+from app.services import jobs
+
+
+def _routes(predicate):
+    """从 OpenAPI 枚举路由（FastAPI 0.143 起 app.routes 里是惰性的 _IncludedRouter，不能直接遍历）。
+
+    枚举结果为空时直接失败——空列表会让下面的断言全部"空转通过"。
+    """
+    found = [
+        (method.upper(), path)
+        for path, ops in app.openapi()["paths"].items()
+        if predicate(path)
+        for method in ops
+        if method in {"get", "post", "put", "patch", "delete"}
+    ]
+    assert found, "路由枚举为空，越权测试没有覆盖任何端点"
+    return found
+
+
+@pytest.fixture
+def victim(make_workspace):
+    ws_b = make_workspace()
+    with system_session() as s, s.begin():
+        brand = Brand(workspace_id=ws_b, name="B 的品牌")
+        s.add(brand)
+        s.flush()
+        brand_id = brand.id
+    job = jobs.create("export", workspace_id=ws_b, created_by=None)
+    return {"workspace_id": ws_b, "brand_id": brand_id, "task_id": job.public_id}
+
+
+@pytest.mark.parametrize("attacker_role", ["operator", "reviewer", "client"])
+def test_workspace_routes_hide_other_workspaces(client, make_workspace, make_user, login, victim, attacker_role):
+    ws_a = make_workspace()
+    headers = login(make_user([(attacker_role, ws_a)]))
+    routes = _routes(lambda p: "{workspace_id}" in p)
+    for method, path in routes:
+        try:
+            url = path.format(**victim)
+        except KeyError as exc:
+            pytest.fail(f"{path} 有新的路径参数 {exc}，请在 victim 夹具里补一个 B 客户的真实 id")
+        resp = client.request(method, url, headers=headers, json={})
+        assert resp.status_code == 404, f"{attacker_role}: {method} {path} → {resp.status_code} {resp.text[:200]}"
+
+
+def test_task_of_other_workspace_is_hidden(client, make_workspace, make_user, login, victim):
+    headers = login(make_user([("operator", make_workspace())]))
+    resp = client.get(f"/api/admin/tasks/{victim['task_id']}", headers=headers)
+    assert resp.status_code == 404
+    assert client.get(f"/api/admin/tasks/{uuid.uuid4()}", headers=headers).status_code == 404
+
+
+@pytest.mark.parametrize("role", ["operator", "reviewer", "client"])
+def test_system_routes_owner_only(client, make_workspace, make_user, login, role):
+    ws = make_workspace()
+    user = make_user([(role, ws)])
+    headers = login(user)
+    routes = _routes(lambda p: p.startswith("/api/system"))
+    for method, path in routes:
+        url = path.format(user_id=user.id)
+        resp = client.request(method, url, headers=headers, json={})
+        assert resp.status_code == 403, f"{role}: {method} {path} → {resp.status_code}"
+
+
+def test_every_protected_route_requires_login(client):
+    public = {
+        "/api/auth/login",
+        "/api/auth/refresh",
+        "/api/auth/invitation/accept",
+        "/api/auth/mfa/setup",
+        "/api/auth/mfa/verify",
+        "/api/health",
+    }
+    for method, path in _routes(lambda p: p.startswith("/api/") and p not in public):
+        url = path.format(workspace_id=1, brand_id=1, task_id=uuid.uuid4(), user_id=1)
+        resp = client.request(method, url, json={})
+        assert resp.status_code == 401, f"未登录访问 {method} {path} → {resp.status_code}"

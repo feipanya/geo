@@ -1,0 +1,42 @@
+# 服务器上的 PostgreSQL（《部署与运维方案》§4.4）。放到 /www/geo-data/docker-compose.yml，
+# 与同目录下的 .env（PG_PASSWORD，权限 600）一起使用。
+#
+# ⚠️ 镜像 tag 必须固定：pgvector/pgvector:pg16 会随 pgvector 新版本漂移。
+#    先在服务器上查已装版本：docker exec geo-pg psql -U postgres -c "SELECT extversion FROM pg_extension WHERE extname='vector'"
+#    再改成对应的具体版本 tag（如 pgvector/pgvector:0.8.0-pg16），迁移到新机器时用同一个 tag。
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: geo-pg
+    restart: always
+    ports:
+      - "127.0.0.1:5432:5432"   # 只绑本机；出现 0.0.0.0:5432 立刻停容器改配置
+    volumes:
+      - /www/geo-data/pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: "${PG_PASSWORD}"
+      POSTGRES_DB: geo
+      TZ: Asia/Shanghai
+    shm_size: 1gb               # 必须有：Docker 默认 64MB，并行查询会报 could not resize shared memory segment
+    command:
+      - -c
+      - shared_buffers=3GB
+      - -c
+      - effective_cache_size=8GB
+      - -c
+      - work_mem=32MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - max_connections=100
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - timezone=Asia/Shanghai
+      - -c
+      - log_timezone=Asia/Shanghai
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d geo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

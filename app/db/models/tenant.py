@@ -1,0 +1,109 @@
+"""① 租户与账号（《数据库设计》§4 ①）。"""
+
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Identity, Integer, SmallInteger, Text
+from sqlalchemy.dialects.postgresql import INET, JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.models.base import Base, created_at_column, id_column
+
+
+class Workspace(Base):
+    __tablename__ = "workspace"
+
+    id: Mapped[int] = id_column()
+    name: Mapped[str] = mapped_column(Text)
+    slug: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default="trial")
+    monthly_quota: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = created_at_column()
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AppUser(Base):
+    __tablename__ = "app_user"
+
+    id: Mapped[int] = id_column()
+    email: Mapped[str] = mapped_column(Text)  # 库里是 CITEXT，比较时大小写不敏感
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    display_name: Mapped[str] = mapped_column(Text)
+    user_type: Mapped[str] = mapped_column(Text)  # internal / client
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    mfa_secret_enc: Mapped[str | None] = mapped_column(Text)
+    failed_attempts: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = created_at_column()
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UserWorkspaceRole(Base):
+    """workspace_id 为 NULL 表示全局角色（owner）。"""
+
+    __tablename__ = "user_workspace_role"
+
+    id: Mapped[int] = id_column()
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("app_user.id"))
+    workspace_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("workspace.id"))
+    role: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class Invitation(Base):
+    __tablename__ = "invitation"
+
+    id: Mapped[int] = id_column()
+    email: Mapped[str] = mapped_column(Text)
+    workspace_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("workspace.id"))
+    role: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[str] = mapped_column(Text)
+    invited_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("app_user.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class UserSession(Base):
+    __tablename__ = "user_session"
+
+    id: Mapped[int] = id_column()
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("app_user.id"))
+    refresh_token_hash: Mapped[str] = mapped_column(Text)
+    ip: Mapped[str | None] = mapped_column(INET)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class MfaRecoveryCode(Base):
+    __tablename__ = "mfa_recovery_code"
+
+    id: Mapped[int] = id_column()
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("app_user.id"))
+    code_hash: Mapped[str] = mapped_column(Text)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class AuditLog(Base):
+    """append-only：geo_app 对父表与各月分区都没有 UPDATE / DELETE 权限。"""
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    log_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    occurred_at: Mapped[datetime] = created_at_column()
+    user_id: Mapped[int | None] = mapped_column(BigInteger)
+    user_email: Mapped[str | None] = mapped_column(Text)
+    workspace_id: Mapped[int | None] = mapped_column(BigInteger)
+    action: Mapped[str] = mapped_column(Text)
+    object_type: Mapped[str | None] = mapped_column(Text)
+    object_id: Mapped[str | None] = mapped_column(Text)
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    ip: Mapped[str | None] = mapped_column(INET)
+    user_agent: Mapped[str | None] = mapped_column(Text)
