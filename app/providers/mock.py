@@ -155,6 +155,10 @@ class MockProvider:
         value = payload.get("taskId")
         return value if isinstance(value, str) and value.startswith("mock-") else None
 
+    def screenshot_url_from_raw(self, raw: dict[str, Any]) -> str | None:
+        value = raw.get("screenshot")
+        return value if isinstance(value, str) else None
+
     def download_screenshot(self, url: str, *, max_bytes: int) -> tuple[bytes, str]:
         if not url.startswith("mock://"):
             raise ValueError(f"MockProvider 只认 mock:// 截图地址：{url}")
@@ -222,5 +226,10 @@ class MockProvider:
             share_url=f"https://share.example.com/{subtask_ref}",
             cost=MOCK_PRICES[item.mode],
             completed_at=datetime.now(UTC),
-            raw={"mock": True, "subtask": subtask_ref, "seed": seed},
+            raw={
+                "mock": True,
+                "subtask": subtask_ref,
+                "seed": seed,
+                "screenshot": f"mock://screenshot/{subtask_ref}.png" if batch.screenshot else None,
+            },
         )

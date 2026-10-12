@@ -536,7 +536,7 @@ CREATE TABLE provider_task (
   tier                  TEXT NOT NULL CHECK (tier IN ('core','important','longtail','control')),
   batch_seq             INTEGER NOT NULL,
   status                TEXT NOT NULL DEFAULT 'pending' CHECK (status IN
-                        ('pending','submitted','processing','completed',
+                        ('pending','submitting','submitted','processing','completed',
                          'partial_completed','failed','timeout','dead')),
   question_count        INTEGER,
   platform_count        INTEGER,
@@ -571,9 +571,11 @@ CREATE INDEX ix_ptask_ws_date ON provider_task(workspace_id, run_date DESC);
 ```
 
 - **必须含 `brand_id`**：一个 workspace 可以有多个品牌，`monitor_config` 按 `(brand_id, tier)` 配置。不带 `brand_id` 时，同一客户两个品牌同日同 tier 的第 1 批会生成同一个 ID，后提交的那个被 `uq_consumer_task` 当成重复**静默丢弃**
-- **`batch_seq` 必须可复现**：按 `(mode, region_code, question_id)` 升序排序后每 50 题切一批，`mode` 或 `region_code` 变化处强制切批（API 要求 region 单值）。同一天重复入队，切出的批次与序号完全一致，幂等才成立
+- **`batch_seq` 必须可复现**：按 `(mode, region_code, 平台集合)` 分组，组内按 `question_id` 升序每 50 题切一批，组按分组键排序后顺序编号（API 要求 region 单值）。同一天重复入队，切出的批次与序号完全一致，幂等才成立
 - **手动补跑追加 `-m{n}`**（`n` 为当天该品牌该 tier 第几次手动触发）：否则与当天的定时任务撞 ID，补跑请求会被当成重复拒绝
 - **重试沿用原 ID**（含提交超时后的重试）——这正是幂等要拦住的场景，绝不能为重试生成新 ID
+- **提交前先认领**：`UPDATE ... SET status='submitting' WHERE id=:id AND status='pending'`，只有一个进程能认领成功。入队后的立即投递与 3 分钟轮询可能同时拿到同一个 pending 任务，不认领就会重复提交、重复扣费。认领后进程崩溃留下的 `submitting` 超过 5 分钟由轮询重置为 pending 并标记 `submit_timeout`，下次先按 consumerTaskId 查再决定是否重提
+- **切批分组键含平台集合**：不支持深度思考的平台会把深度题降级为 search，同一题的平台可能分属两种模式，因此分组键是 (模式, 地域, 平台集合)，组内按 question_id 每 50 题一批
 
 **实际监测模式的判定**（入队切批与成本预估必须用同一个函数）：
 

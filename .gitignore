@@ -10,3 +10,4 @@ logs/
 *.dump.age
 web/node_modules/
 web/dist/
+.storage/

@@ -17,7 +17,7 @@ from app.config import get_settings  # noqa: E402
 
 settings = get_settings()
 
-celery = Celery("geo", broker=settings.redis_url, include=["app.tasks.jobs"])
+celery = Celery("geo", broker=settings.redis_url, include=["app.tasks.jobs", "app.tasks.monitor"])
 celery.conf.update(
     task_ignore_result=True,
     task_acks_late=True,  # Worker 中途崩溃时任务回到队列；任务本身须幂等
@@ -26,4 +26,7 @@ celery.conf.update(
     broker_connection_retry_on_startup=True,
     timezone="Asia/Shanghai",
     enable_utc=True,
+    # 测试环境同步执行：投递即在当前进程里跑完，不需要 Redis 与 Worker
+    task_always_eager=settings.env == "test",
+    task_eager_propagates=True,
 )

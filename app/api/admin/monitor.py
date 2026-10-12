@@ -15,7 +15,7 @@ from sqlalchemy import select
 from app.api.admin.common import brand_or_404
 from app.api.deps import WorkspaceAccess, client_meta, require
 from app.core.errors import Unprocessable
-from app.core.timeutil import utcnow
+from app.core.timeutil import biz_date, utcnow
 from app.db.models import MonitorConfig, PlatformDict
 from app.providers import get_provider
 from app.services import audit, cost
@@ -165,3 +165,36 @@ def estimate_cost(body: EstimateIn, access: CanEdit, brand_id: BrandId) -> Estim
         ),
         default_price_used=sorted(f"{p}/{m}" for p, m in book.used_default) if can_see_cost else [],
     )
+
+
+# ---- 手动补跑（H-08）：不看频率是否到期，consumer_task_id 追加 -m{n} -------------------
+
+run_router = APIRouter(prefix="/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor", tags=["monitor"])
+
+
+class RunNowIn(BaseModel):
+    tier: Literal["core", "important", "longtail", "control"]
+
+
+class RunNowOut(BaseModel):
+    created_tasks: int
+    skipped_by_quota: bool
+
+
+@run_router.post("/run-now", status_code=202)
+def run_now(body: RunNowIn, request: Request, access: CanEdit, brand_id: BrandId) -> RunNowOut:
+    """会产生费用：要求修改监测配置的权限，并写审计日志。"""
+    from app.services.monitoring import scheduling
+    from app.tasks import monitor as monitor_tasks
+
+    brand_or_404(access, brand_id)
+    result = scheduling.enqueue(body.tier, biz_date(), manual=True, workspace_id=access.workspace_id, brand_id=brand_id)
+    ip, ua = client_meta(request)
+    audit.record(
+        audit.Action.MONITOR_RUN_NOW, access.user.actor(ip, ua), workspace_id=access.workspace_id,
+        object_type="brand", object_id=brand_id,
+        detail={"tier": body.tier, "tasks": result.created_task_ids, "skipped_by_quota": result.skipped_by_quota},
+    )  # fmt: skip
+    for task_id in result.created_task_ids:
+        monitor_tasks.submit_task.delay(task_id)
+    return RunNowOut(created_tasks=len(result.created_task_ids), skipped_by_quota=bool(result.skipped_by_quota))

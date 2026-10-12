@@ -63,7 +63,7 @@ CREATE TABLE provider_task (
   tier                  TEXT NOT NULL CHECK (tier IN ('core','important','longtail','control')),
   batch_seq             INTEGER NOT NULL,
   status                TEXT NOT NULL DEFAULT 'pending' CHECK (status IN
-                        ('pending','submitted','processing','completed',
+                        ('pending','submitting','submitted','processing','completed',
                          'partial_completed','failed','timeout','dead')),
   question_count        INTEGER,
   platform_count        INTEGER,

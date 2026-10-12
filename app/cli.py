@@ -57,7 +57,69 @@ def cmd_create_partitions(args: argparse.Namespace) -> None:
     print(f"已确保本月及未来 {args.months} 个月的分区存在")
 
 
+def cmd_enqueue(args: argparse.Namespace) -> None:
+    """计划任务：flock 防重入 → 入队 → 投递提交，立即退出（《部署与运维方案》§8）。"""
+    from datetime import date
+
+    from app.core.timeutil import biz_date
+    from app.services.monitoring import scheduling
+    from app.tasks import monitor
+
+    run_date = date.fromisoformat(args.run_date) if args.run_date else biz_date()
+    result = scheduling.enqueue(args.tier, run_date, manual=args.manual, brand_id=args.brand)
+    if result.locked_out:
+        print(f"{args.tier} / {run_date} 已有入队进程在运行，本次跳过")
+        return
+    for task_id in result.created_task_ids:
+        monitor.submit_task.delay(task_id)
+    print(
+        f"{args.tier} / {run_date}：新建 {len(result.created_task_ids)} 个任务，"
+        f"已存在跳过 {result.skipped_existing} 个，配额拦截 {len(result.skipped_by_quota)} 个"
+    )
+
+
+def cmd_poll(_: argparse.Namespace) -> None:
+    """每 3 分钟：投递一次轮询周期（主路径，非兜底）。"""
+    from app.tasks import monitor
+
+    monitor.poll_cycle.delay()
+    print("已投递轮询周期")
+
+
+def cmd_retry_task(args: argparse.Namespace) -> None:
+    from app.services.monitoring import polling
+    from app.tasks import monitor
+
+    action = polling.retry_task(args.id)
+    if action == "repoll":
+        monitor.poll.delay(args.id)
+    elif action == "resubmit":
+        monitor.submit_task.delay(args.id)
+    print({"repoll": "已重新轮询拉取（不会重复提交）", "resubmit": "已沿用原 consumerTaskId 重新提交",
+           "already_completed": "任务已完成，无需重试"}[action])  # fmt: skip
+
+
+def cmd_resume_submission(_: argparse.Namespace) -> None:
+    from app.services import settings_store
+
+    paused = settings_store.get(settings_store.SUBMISSION_PAUSED)
+    settings_store.delete(settings_store.SUBMISSION_PAUSED)
+    print(f"已恢复提交（之前的暂停原因：{paused['reason']}）" if paused else "当前没有暂停")
+
+
+def cmd_sweep_screenshots(_: argparse.Namespace) -> None:
+    from app.services.monitoring import screenshots
+
+    r = screenshots.sweep()
+    print(f"截图转存：成功 {r.transferred}，失败 {r.failed}，超过 7 天未转存 {r.stale_backlog}")
+
+
 COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
+    "enqueue": (cmd_enqueue, "按 tier 入队今天到期的检测（计划任务调用，外层加 flock）"),
+    "poll": (cmd_poll, "投递一次轮询周期（每 3 分钟）"),
+    "retry-task": (cmd_retry_task, "重试一个检测任务：已提交的重新轮询，未提交的沿用原 ID 重提"),
+    "resume-submission": (cmd_resume_submission, "解除提交暂停（鉴权失效修复后手动执行）"),
+    "sweep-screenshots": (cmd_sweep_screenshots, "补传未转存的截图，并检查堆积"),
     "create-owner": (cmd_create_owner, "产生第一个 owner 账号的邀请（仅在尚无 owner 时可用）"),
     "reset-mfa": (cmd_reset_mfa, "重置某用户的 MFA（需要服务器 SSH，见《运维手册》§3.13）"),
     "sweep-jobs": (cmd_sweep_jobs, "把心跳超时的异步任务标为失败"),
@@ -74,6 +136,13 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--email", required=True)
         if name == "create-partitions":
             p.add_argument("--months", type=int, default=3)
+        if name == "enqueue":
+            p.add_argument("--tier", required=True, choices=["core", "important", "longtail", "control"])
+            p.add_argument("--run-date", help="YYYY-MM-DD，默认今天（北京时间）")
+            p.add_argument("--manual", action="store_true", help="手动补跑：不看频率，ID 追加 -m{n}")
+            p.add_argument("--brand", type=int, help="只跑这个品牌（配合 --manual）")
+        if name == "retry-task":
+            p.add_argument("--id", type=int, required=True)
     return parser
 
 
@@ -87,8 +156,9 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging("cli")
     init_sentry(settings.sentry_dsn, environment=settings.env, component="cli")
     func, _ = COMMANDS[args.command]
+    job = f"{args.command}-{args.tier}" if args.command == "enqueue" else args.command
     try:
-        with heartbeat(args.command):
+        with heartbeat(job):
             func(args)
     except AppError as exc:
         print(f"失败：{exc.message}", file=sys.stderr)

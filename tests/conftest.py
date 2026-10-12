@@ -5,6 +5,7 @@ CI 里指向 pgvector 服务容器。
 """
 
 import os
+import tempfile
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -54,6 +55,10 @@ os.environ.update(
         "MFA_ENCRYPTION_KEY": Fernet.generate_key().decode(),
         "COOKIE_SECURE": "false",
         "DB_POOL_PROFILE": "api",
+        "STORAGE_BACKEND": "local",
+        "LOCAL_STORAGE_DIR": os.path.join(tempfile.gettempdir(), f"geo-test-storage-{os.getpid()}"),
+        "CALLBACK_SECRET": "cb-secret-" + "s" * 32,
+        "PUBLIC_BASE_URL": "https://geo.example.com",
     }
 )
 

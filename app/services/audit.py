@@ -35,6 +35,7 @@ class Action(StrEnum):
     RECOVERY_CODE_USED = "recovery_code_used"
     RECOVERY_CODES_REGENERATED = "recovery_codes_regenerated"
     SESSIONS_REVOKED = "sessions_revoked"
+    MONITOR_RUN_NOW = "monitor_run_now"
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,10 @@
 - 跨租户的后台流程显式使用 system_session()；app/api/ 下禁止出现（CI 检查）
 """
 
+import json
 from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
 from functools import lru_cache
 from typing import Any
 
@@ -33,12 +36,26 @@ _POOL_KWARGS: dict[DbPoolProfile, dict[str, Any]] = {
 }
 
 
+def _json_default(value: Any) -> Any:
+    """供应商响应用 Decimal 解析以保证金额精确；写入 JSONB 时转回数字，日期转 ISO 字符串。"""
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, date | datetime):
+        return value.isoformat()
+    raise TypeError(f"无法序列化为 JSON：{type(value).__name__}")
+
+
+def json_dumps(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, default=_json_default)
+
+
 @lru_cache
 def get_engine() -> Engine:
     settings = get_settings()
     return create_engine(
         settings.database_url.get_secret_value(),
         pool_pre_ping=True,
+        json_serializer=json_dumps,
         **_POOL_KWARGS[settings.db_pool_profile],
     )
 

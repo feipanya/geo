@@ -279,6 +279,10 @@ class GeoProvider(Protocol):
         """从回调请求体里取出 provider_task_id；认不出返回 None。"""
         ...
 
+    def screenshot_url_from_raw(self, raw: dict[str, Any]) -> str | None:
+        """从入库的 raw_response 里取回截图临时地址（转存是独立的可重试任务，只能从原始响应里找）。"""
+        ...
+
     def download_screenshot(self, url: str, *, max_bytes: int) -> tuple[bytes, str]:
         """返回 (图片字节, content-type)。超过 max_bytes 抛 ValueError。"""
         ...

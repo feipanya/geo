@@ -17,3 +17,5 @@ cryptography==50.0.2
 structlog==26.1.0
 sentry-sdk==2.72.0
 httpx==0.28.1
+# 截图存 OSS：走 OSS 的 S3 兼容接口。oss2 与其依赖 crcmod 没有 arm64 预编译包，不满足 I-08
+boto3==1.43.111
