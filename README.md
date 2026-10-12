@@ -1,4 +1,29 @@
 # geo
 geo 运营
 
-GEO（生成式引擎优化）检测与运营系统。设计文档在 [`开发文档/`](开发文档/)，从 [总索引](开发文档/GEO系统-00-总索引.md) 开始读。
+GEO（生成式引擎优化）检测与运营系统。设计文档在 [`开发文档/`](开发文档/)，从 [总索引](开发文档/GEO系统-00-总索引.md) 开始读；写代码前先看 [开发执行方案](开发文档/GEO系统-06-开发执行方案.md)。
+
+## 本地开发
+
+需要 Python 3.12、PostgreSQL 16 + pgvector、Redis。
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env            # 按注释填值，chmod 600 .env
+.venv/bin/alembic upgrade head  # 用 MIGRATION_DATABASE_URL（迁移角色）建表、建 geo_app 角色
+.venv/bin/python -m app.cli create-owner --email 你的邮箱   # 产生第一个 owner 的邀请 token
+.venv/bin/uvicorn app.main:app --reload                       # 接口文档：http://127.0.0.1:8000/api/docs
+```
+
+## 检查与测试
+
+```bash
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+.venv/bin/python scripts/check_code_rules.py     # 架构纪律
+.venv/bin/python scripts/check_doc_sql_sync.py   # 迁移与《数据库设计》一致
+TEST_PG_ADMIN_URL=postgresql+psycopg://postgres:密码@127.0.0.1:5432/postgres .venv/bin/pytest
+```
+
+测试会新建 `geo_test` 库并迁移到 head，应用以 `geo_app` 身份连接，与生产一致。CI 跑同样的步骤（`.github/workflows/ci.yml`）。
+
+部署前钩子：`python scripts/idor_test.py`（权限自检 + 越权测试，失败即中止发布）。

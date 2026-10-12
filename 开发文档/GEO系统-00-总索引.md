@@ -82,14 +82,17 @@
 - [x] Docker 29.8.0 安装完成
 - [x] pgvector 镜像 arm64 验证通过
 
-**进行中**
-- [ ] 起 PostgreSQL 容器并完成五项验证（部署方案 §4.4）
+- [x] **M0 代码部分**（2026-10-12）：项目骨架、Alembic 001–011、RLS 与作用域会话、认证（含 MFA 恢复）、审计日志、异步任务、备份脚本、外部心跳、越权测试、CI；49 个测试全部通过
+- [x] gevent + psycopg 3 协作性压测通过
+
+**进行中（需要在服务器上操作）**
+- [ ] 起 PostgreSQL 容器并完成五项验证（部署方案 §4.4，compose 文件见 `deploy/docker-compose.yml`）
+- [ ] Redis 安全配置、备份 bucket 与 ossutil、心跳服务、宝塔计划任务
+- [ ] 用离线私钥完成第一次恢复演练
 
 **下一步**
-- [ ] 按《开发执行方案》§6 的 M0 清单推进
-- [ ] Alembic 初始迁移（数据库设计 §8 的 11 步；全部 DDL 已在 PG16 + pgvector 上实测跑通）
-- [ ] 项目骨架（FastAPI + Celery + Vue）
-- [ ] M1 数据管道（风险最高，2–3 周）
+- [ ] M1 数据管道（风险最高，2–3 周）：Provider 适配层与 MockProvider 先行
+- [ ] 前端 Vue 骨架随 M2 一起建（M0 不需要界面）
 
 ---
 

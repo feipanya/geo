@@ -84,7 +84,7 @@
 - 反例：`with session.begin(): resp = httpx.post(...)`——一次跨境调用 1–30 秒，20 个连接瞬间被占满，其余 80 个协程全部卡在等连接上，表现为"Worker 活着但吞吐掉到个位数"
 - `pool_timeout=10`、`pool_pre_ping=True`：拿不到连接就报错进重试，不要无限等
 - 给 `geo_app` 设兜底：`ALTER ROLE geo_app SET idle_in_transaction_session_timeout = '60s';`——忘了提交的事务 60 秒后被数据库强制断开，不会无限占连接
-- **gevent 下数据库驱动必须是协作式的**，否则一次查询会阻塞整个进程的 100 个协程。psycopg2 需要 psycogreen 打补丁；本方案用的 psycopg 3 在 gevent 下是否协作，**须在 M0 压测确认**（需求 I-03）
+- **gevent 下数据库驱动必须是协作式的**，否则一次查询会阻塞整个进程的 100 个协程。**已验证**（2026-10-12）：psycopg 3.3 在 gevent monkey patch 下是协作式的——100 协程共用 20 个连接执行 `pg_sleep(0.5)`，耗时 3.07 秒（阻塞式需 50 秒），库内并发峰值 19。部署到 ARM 服务器后用 `scripts/bench_gevent_db.py` 复测一次（需求 I-03）
 
 ---
 
@@ -403,23 +403,21 @@ location /hook/mlzs/ {
 /www/backup/      # 加密后的 pg_dump 输出，上传后清理
 ```
 
-```bash
-#!/usr/bin/env bash
-# scripts/backup.sh
-set -euo pipefail   # ⚠️ 必须有 pipefail：否则 pg_dump 失败、age 成功，会把半截备份当成功
-docker exec geo-pg pg_dump -U postgres -Fc geo \
-  | age -r "$BACKUP_AGE_RECIPIENT" > /www/backup/geo_$(date +%F).dump.age
-/www/wwwroot/geo/venv/bin/python -m app.cli upload-backup   # 上传成功后删除本地文件
-```
+宝塔计划任务每天 05:00 执行 `bash /www/wwwroot/geo/scripts/backup.sh`，脚本做四件事：
 
-宝塔计划任务每天跑此脚本，OSS 保留 30 天。`.env` 和 Nginx 配置同样加密后一并上传（里面全是密钥）。
+1. `pg_dump -Fc` 经 age 公钥加密写入 `/www/backup/`（先写 `.partial`，完整写完才改名；`set -euo pipefail`）
+2. `.env`、`/www/geo-data/` 下的配置、Nginx 站点配置打包后同样加密（里面全是密钥）
+3. 用 **ossutil** 上传到备份专用 bucket，成功后删除本地文件
+4. 开始 / 成功 / 失败分别向外部心跳报到（§13.1）
+
+上传用阿里云官方的 ossutil（有 arm64 版本），而不是应用代码：备份凭证只存在 ossutil 自己的配置里，应用进程不持有。OSS 侧保留 30 天由 bucket 规则负责（§11.1）。脚本的正常与失败路径已用桩命令实测（2026-10-12）。
 
 ### 11.1 备份加密与防删
 
 备份里有全部客户数据、密码哈希、加密后的 MFA 密钥。两个要防的场景：**OSS 被拖库**、**服务器被入侵后连备份一起删掉**。
 
 - **加密**：用 age 公钥加密（`apt install age`）。**服务器上只有公钥**，私钥离线保存两份（密码管理器 + 离线介质）。服务器或 OSS 任一泄露都拿不到明文。私钥丢了 = 所有备份作废，所以每月恢复演练必须真的用私钥解一次
-- **防删**：备份单独一个 bucket、单独一个 RAM 子账号，权限**只有 `oss:PutObject`**——服务器能写不能读、不能删
+- **防删**：备份单独一个 bucket、单独一个 RAM 子账号（只配置给服务器上的 ossutil），权限**只有 `oss:PutObject`**——服务器能写不能读、不能删。首次部署时实测一次上传：若该版本 ossutil 还需要别的只读权限，按报错最小化补充，不要直接给整桶读写
 - **不可篡改**：备份 bucket 开启**合规保留策略（WORM）30 天**（按控制台提示完成锁定，未锁定的策略不生效）。保留期内任何人（包括主账号）都删不掉、改不了
 - **过期清理**交给 bucket 生命周期规则（31 天后删除），服务器上的脚本不需要、也不应该有删除权限
 

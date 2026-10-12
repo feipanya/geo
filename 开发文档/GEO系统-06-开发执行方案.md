@@ -16,8 +16,8 @@ geo/
 ├── app/
 │   ├── main.py                  # FastAPI 入口
 │   ├── config.py                # pydantic-settings；启动时校验必需密钥，缺失直接退出（A-14）
-│   ├── cli.py                   # python -m app.cli enqueue / poll / retry-task / reconcile / upload-backup /
-│   │                            #   create-owner / reset-mfa / sync-prompts ...
+│   ├── cli.py                   # python -m app.cli create-owner / reset-mfa / sweep-jobs / create-partitions
+│   │                            #   （M1 起：enqueue / poll / retry-task / reconcile / sync-prompts ...）
 │   ├── api/
 │   │   ├── deps.py              # get_current_user / get_scoped_session
 │   │   ├── auth/                # /api/auth/*
@@ -41,13 +41,21 @@ geo/
 │   ├── tasks/                   # Celery 任务：薄壳，只调 services
 │   └── core/                    # money.py / timeutil.py / urlnorm.py / logging.py / errors.py
 ├── migrations/                  # Alembic，按《数据库设计》§8 编号
+│   ├── sql/                     # 每个迁移的 up / down SQL；DDL 块与《数据库设计》逐字一致
+│   └── versions/                # 001–011，只负责执行对应 SQL 文件
 ├── scripts/
 │   ├── check_privileges.sql     # 《数据库设计》§5.1 权限自检
-│   └── idor_test.py             # 越权测试（A-10）
+│   ├── check_doc_sql_sync.py    # 迁移 SQL 与《数据库设计》一致性检查（CI）
+│   ├── check_code_rules.py      # 架构纪律静态检查（CI）
+│   ├── idor_test.py             # 部署前钩子：权限自检 + 越权测试（A-10）
+│   ├── backup.sh                # 每日加密备份 + 上传（A-13）
+│   └── bench_gevent_db.py       # gevent + 数据库驱动协作性压测（I-03）
+├── deploy/docker-compose.yml    # 服务器上的 PostgreSQL
 ├── tests/
 │   ├── fixtures/molizhishu/     # 录制的真实响应（脱敏）
 │   ├── unit/
-│   └── integration/
+│   ├── integration/             # 真实 PostgreSQL，应用以 geo_app 身份连接
+│   └── security/                # 越权测试：从 OpenAPI 自动枚举全部路由
 ├── web/                         # Vue 3 SPA，类型由 openapi-typescript 生成
 └── .env.example                 # 列全部配置项，不含真值
 ```
@@ -67,7 +75,7 @@ cli ──▶ services
 
 ### 1.3 数据库会话与租户作用域
 
-1. **endpoint 拿不到裸 session**。只能通过 `Depends(get_scoped_session)`：先校验当前用户对路径里 `workspace_id` 的角色（无权限返回 404），再开事务并注入租户上下文
+1. **endpoint 拿不到裸 session**。只能通过 `Depends(require(Perm.X))`（内部是 `workspace_access`，见 `app/api/deps.py`）：先校验当前用户对路径里 `workspace_id` 的角色（无权限返回 404），再开事务并注入租户上下文
 2. **注入用 `set_config(..., true)`，不用拼 `SET LOCAL` 字符串**——`SET LOCAL` 不能带绑定参数，字符串拼接就是注入点。`true` 表示仅在当前事务内有效，效果等同 `SET LOCAL`：
 
    ```python
@@ -149,11 +157,23 @@ cli ──▶ services
 | geo_app 持有分区子表权限 | 直查子分区绕过 RLS、可删审计日志 | 只用 `create_monthly_partitions()` 建分区；部署前跑权限自检 |
 | 忘建下月分区 | 当天所有写入失败 | 每月 25 日任务 + critical 告警 + 一次建 3 个月 |
 | 外部调用期间持有事务 | 连接池耗尽，Worker 吞吐掉到个位数 | 短事务读 → 释放 → 调 API → 短事务写 |
-| gevent 下驱动阻塞 | 一个慢查询卡住 100 个协程 | M0 压测确认驱动在 gevent 下协作（I-03） |
+| gevent 下驱动阻塞 | 一个慢查询卡住 100 个协程 | 已验证 psycopg 3.3 + gevent 是协作式的（100 协程 / 20 连接 3.07 秒，阻塞式需 50 秒）；ARM 上用 `scripts/bench_gevent_db.py` 复测 |
 | JSONB 不建 GIN | 按字段查 `raw_response` 全表扫描 | DDL 已含，新增 JSONB 查询前先看执行计划 |
 | 单列外键引用租户表 | 外键检查绕过 RLS，可挂到别的客户的数据上 | 复合外键 `(x_id, workspace_id)`；自检 ④ 兜底（《数据库设计》§3.4） |
 | 视图不加 `security_invoker` | 视图以 owner 身份读底表，RLS 失效，读出其他客户数据 | 所有视图 `WITH (security_invoker = true)` |
 | 备份脚本没有 `pipefail` | `pg_dump` 失败、`age` 成功，半截备份被当成功（已实测产出 200 字节空文件） | `set -euo pipefail` |
+| 迁移 SQL 用 SQLAlchemy `text()` 执行 | `:name` 被当成绑定参数、带参执行又会解析 `format('%I')` 的 `%` | 迁移用底层驱动原样执行整个 SQL 文件（`migrations/helpers.py`） |
+
+### 框架与工具（M0 实际踩到）
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| FastAPI 带 `yield` 的依赖默认 `scope="request"` | 提交发生在**响应发出之后**，提交失败时客户端已收到 200 | 事务会话依赖一律 `Depends(..., scope="function")`（`app/api/deps.py`） |
+| FastAPI 0.143 的 `app.routes` 不再展开子路由 | 遍历路由的越权测试拿到空列表，**全部断言空转通过** | 从 `app.openapi()` 枚举，且枚举为空时直接失败（`tests/security/test_idor.py`） |
+| 在 `helpers.py` 里 import `migrations.env` | Alembic 用别的模块名加载 env.py，import 会再跑一遍迁移，两条连接在 `alembic_version` 上死锁 | 共享配置放 `helpers.py`，由 env.py 引用 |
+| 客户端地址不是合法 IP（Unix socket、畸形代理头、测试客户端） | 写入 `INET` 列报错，整个登录请求失败 | `client_meta()` 校验 IP，非法记 NULL |
+| 新版 ruff 会格式化 Markdown 里的代码块 | 文档示例被改写、对齐注释丢失 | `pyproject.toml` 中排除 `开发文档/` |
+| 安全测试只跑"通过" | 无法区分"真的安全"和"测试没测到" | 关键安全测试要做一次反向验证：故意破坏权限检查，确认测试会失败（M0 已对越权测试做过） |
 
 ### 跨境与前端
 
@@ -422,18 +442,21 @@ result = llm.run(task_type="attribution", variables={...},
 
 ### M0 清单（按顺序）
 
-- [ ] PostgreSQL 容器起好并完成五项验证（《部署与运维方案》§4.4）
-- [ ] Redis 按《部署与运维方案》§7 配置（`127.0.0.1`、密码、DB 0 `noeviction`）
-- [ ] 项目骨架：FastAPI + Celery（gevent）+ 配置校验 + 结构化日志 + Sentry
-- [ ] Alembic 001–011 空库跑通 → 权限自检通过 → 可完整回滚（A-02）
-- [ ] `geo_app` 设 `idle_in_transaction_session_timeout = '60s'`
-- [ ] 认证：登录 / 刷新 / 登出 / 邀请 / owner 强制 MFA + 恢复码 / 失败锁定（A-04 – A-07）；`create-owner` 引导首个账号、`reset-mfa` 可用（§1.5）
-- [ ] `get_scoped_session` + 租户上下文注入 + RLS；越权测试脚本进 CI（A-08 – A-10）
-- [ ] 审计日志写入覆盖登录、权限、配置变更（A-11）
-- [ ] 备份计划任务（加密 + 只写子账号 + WORM）+ **用离线私钥完成一次恢复演练**（A-13，《运维手册》§5.2）
-- [ ] 外部心跳接入全部计划任务，停掉一个验证能收到告警（A-15）
-- [ ] `async_job` 与清扫任务就位（A-16）
-- [ ] gevent 100 并发压测：数据库驱动不阻塞、连接数不超预算（I-03）
+> 2026-10-12：代码部分已完成并通过测试（49 个测试，含迁移往返、权限自检、越权测试的反向验证）；
+> 标「服务器」的项需要在甲骨文服务器上操作。
+
+- [ ] **服务器**：PostgreSQL 容器起好并完成五项验证（《部署与运维方案》§4.4；compose 文件见 `deploy/docker-compose.yml`）
+- [ ] **服务器**：Redis 按《部署与运维方案》§7 配置（`127.0.0.1`、密码、DB 0 `noeviction`）
+- [x] 项目骨架：FastAPI + Celery（gevent）+ 配置校验 + 结构化日志 + Sentry
+- [x] Alembic 001–011 空库跑通 → 权限自检通过 → 可完整回滚（A-02）；迁移与《数据库设计》一致性进 CI
+- [x] `geo_app` 设 `idle_in_transaction_session_timeout = '60s'`（001 迁移内）
+- [x] 认证：登录 / 刷新 / 登出 / 邀请 / owner 强制 MFA + 恢复码 / 失败锁定（A-04 – A-07）；`create-owner` 引导首个账号、`reset-mfa` 可用（§1.5）
+- [x] 作用域会话 + 租户上下文注入 + RLS；越权测试进 CI（A-08 – A-10）
+- [x] 审计日志写入覆盖登录、登出、失败、锁定、邀请、MFA、强制下线、客户数据访问（A-11）
+- [x] 备份脚本（加密 + 上传 + 心跳）已实测；**服务器**：配置备份 bucket（只写子账号 + WORM）、宝塔计划任务，并**用离线私钥完成一次恢复演练**（A-13，《运维手册》§5.2）
+- [x] 外部心跳已接入 CLI 与备份脚本；**服务器**：在心跳服务里建好各任务并停掉一个验证告警（A-15）
+- [x] `async_job` 与清扫任务就位（A-16）
+- [x] gevent 100 并发压测：驱动协作、连接数在预算内（I-03）；**服务器**：ARM 上复测一次
 
 ---
 
@@ -452,7 +475,6 @@ result = llm.run(task_type="attribution", variables={...},
 
 - [ ] 首次接入后录制真实响应，补全 §3.2 字段映射表中各列表的子字段
 - [ ] 向供应商确认 `consumerTaskId` 去重 / 查询能力（决定 §3.5 的最终方案）
-- [ ] M0 压测后把 gevent + 数据库驱动的结论写回本文 §2
 
 ---
 
