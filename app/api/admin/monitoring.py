@@ -12,7 +12,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.admin.common import brand_or_404
+from app.api.admin.common import (
+    TIER_LABELS,
+    brand_or_404,
+    csv_param,
+    platform_names,
+    resolve_window,
+    tier_param,
+)
 from app.api.deps import WorkspaceAccess, require
 from app.core.errors import NotFound, Unprocessable
 from app.core.storage import get_storage
@@ -23,7 +30,6 @@ from app.db.models import (
     AnswerReference,
     AnswerVideo,
     Correction,
-    PlatformDict,
     Question,
     RawAnswer,
 )
@@ -113,30 +119,6 @@ def group_metrics(key: str, label: str, c: Counts) -> GroupMetrics:
     )  # fmt: skip
 
 
-def _csv(value: str | None, allowed: tuple[str, ...] | None = None) -> tuple[str, ...] | None:
-    if not value:
-        return None
-    items = tuple(dict.fromkeys(v.strip() for v in value.split(",") if v.strip()))
-    if allowed is not None and (bad := [v for v in items if v not in allowed]):
-        raise Unprocessable(f"不支持的取值：{', '.join(bad)}")
-    return items or None
-
-
-def platform_names(s: Session) -> dict[str, str]:
-    return dict(s.execute(select(PlatformDict.code, PlatformDict.name)).all())
-
-
-def resolve_window(s: Session, brand_id: int, end: date | None, days: int) -> tuple[date, date, date | None]:
-    """默认截止到该品牌最近有数据的一天；还没有数据时截止到今天。"""
-    latest = metrics.latest_run_date(s, brand_id)
-    if end is None:
-        end = latest or biz_date()
-    return end - timedelta(days=days - 1), end, latest
-
-
-TIER_LABELS = {"core": "核心层", "important": "重要层", "longtail": "长尾层", "control": "对照组"}
-
-
 # ---- D-04 指标看板 -------------------------------------------------------------
 
 
@@ -172,8 +154,8 @@ def dashboard(
     s = access.session
     brand_or_404(access, brand_id)
     start, end, latest = resolve_window(s, brand_id, end, days)
-    tier_filter = _csv(tiers, tuple(TIER_LABELS)) or metrics.CUSTOMER_TIERS
-    f = Filters(brand_id, start, end, tier_filter, _csv(platforms))
+    tier_filter = tier_param(tiers)
+    f = Filters(brand_id, start, end, tier_filter, csv_param(platforms))
     prev_f = f.shifted(days)
     cur, prev = metrics.total(s, f), metrics.total(s, prev_f)
     th = metrics.thresholds(access.workspace_id)
@@ -240,8 +222,8 @@ def trends(
     s = access.session
     brand_or_404(access, brand_id)
     start, end, latest = resolve_window(s, brand_id, end, days)
-    f = Filters(brand_id, start - timedelta(days=6), end, _csv(tiers, tuple(TIER_LABELS)) or metrics.CUSTOMER_TIERS,
-                _csv(platforms))  # fmt: skip
+    f = Filters(brand_id, start - timedelta(days=6), end, tier_param(tiers),
+                csv_param(platforms))  # fmt: skip
     daily = {k[0]: c for k, c in metrics.aggregate(s, f, ["run_date"]).items()}
     span = [start + timedelta(days=i) for i in range(days)]
     roll = metrics.rolling(daily, span)
@@ -346,9 +328,9 @@ def list_answers(
         .outerjoin(refs, (refs.c.answer_id == AE.id) & (refs.c.run_date == AE.run_date))
         .where(AE.brand_id == brand_id, AE.run_date.between(start, end))
     )  # fmt: skip
-    if p := _csv(platforms):
+    if p := csv_param(platforms):
         q = q.where(AE.platform_code.in_(p))
-    if t := _csv(tiers, tuple(TIER_LABELS)):
+    if t := csv_param(tiers, tuple(TIER_LABELS)):
         q = q.where(Question.tier.in_(t))
     if question_id is not None:
         q = q.where(AE.question_id == question_id)
@@ -631,7 +613,7 @@ def correction_queue(
             Question.tier != "control",
         )
     )
-    if p := _csv(platforms):
+    if p := csv_param(platforms):
         q = q.where(RawAnswer.platform_code.in_(p))
     unreviewed = s.scalar(select(func.count()).select_from(q.subquery())) or 0
     names = platform_names(s)

@@ -5,19 +5,22 @@ MVP 阶段文章在系统外发布：登记 URL、发布时间、目标问题后
 系统内发布（F-14）上线后由发布流程自动写 article_url，不走这里。
 """
 
-from datetime import datetime
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app.api.admin.common import brand_or_404, flush_or_conflict
+from app.api.admin.common import brand_or_404, flush_or_conflict, platform_names, resolve_window
+from app.api.admin.monitoring import WindowOut
 from app.api.deps import WorkspaceAccess, require
 from app.core.errors import NotFound, Unprocessable
-from app.core.timeutil import utcnow
+from app.core.timeutil import BIZ_TZ, utcnow
 from app.core.urlnorm import SHORT_LINK_HOSTS, host_of, normalize_url
 from app.db.models import Article, ArticleUrl, Question
+from app.services import analysis, metrics
 from app.services.monitoring import sources
 from app.services.permissions import Perm
 
@@ -160,3 +163,189 @@ def list_tracked(access: WorkspaceAccess, brand_id: int) -> list[ArticleUrl]:
             .order_by(ArticleUrl.published_at.desc().nulls_last(), ArticleUrl.id.desc())
         )
     )
+
+
+# ---- E-11 作品引用追踪 -----------------------------------------------------------
+
+
+class CitationStats(BaseModel):
+    referenced: int  # 被搜到（出现在信源列表里）的回答数
+    cited: int  # 被引用（is_cited）的回答数
+    cited_with_mention: int  # 被引用且品牌被提及
+    valid_answers: int  # 同期该品牌有效回答数（§9.2「文章被引率」的分母）
+    citation_rate: float | None  # cited / valid_answers，即「今日引用 2/3,767 次」的口径
+
+
+class Milestones(BaseModel):
+    """收录滞后期四时点（《技术方案》§10）：发文 → 首次被搜到 → 首次被引用 → 首次带来提及。"""
+
+    published_at: datetime | None
+    first_referenced: date | None
+    first_cited: date | None
+    first_mention: date | None
+    days_to_referenced: int | None
+    days_to_cited: int | None
+    days_to_mention: int | None
+
+
+class TrackedArticleRow(TrackedArticleOut):
+    stats: CitationStats
+    milestones: Milestones
+    daily_cited: list[int]  # 窗口内每天被引用次数，列表页画迷你趋势
+
+
+class TrackedListOut(BaseModel):
+    window: WindowOut
+    valid_answers: int
+    items: list[TrackedArticleRow]
+
+
+def _milestones(au: ArticleUrl, history: list) -> Milestones:
+    ref = min((r.run_date for r in history), default=None)
+    cited = min((r.run_date for r in history if r.is_cited), default=None)
+    mention = min((r.run_date for r in history if r.is_cited and r.mentioned), default=None)
+    pub = au.published_at.astimezone(BIZ_TZ).date() if au.published_at else None
+
+    def lag(d: date | None) -> int | None:
+        return None if d is None or pub is None else (d - pub).days
+
+    return Milestones(
+        published_at=au.published_at, first_referenced=ref, first_cited=cited, first_mention=mention,
+        days_to_referenced=lag(ref), days_to_cited=lag(cited), days_to_mention=lag(mention),
+    )  # fmt: skip
+
+
+def _stats(rows: list, valid: int) -> CitationStats:
+    answers = {(r.answer_id, r.run_date): r for r in rows}
+    cited = [r for r in answers.values() if r.is_cited]
+    return CitationStats(
+        referenced=len(answers), cited=len(cited), cited_with_mention=sum(1 for r in cited if r.mentioned),
+        valid_answers=valid, citation_rate=metrics.ratio(len(cited), valid),
+    )  # fmt: skip
+
+
+@router.get("/articles")
+def list_tracked_articles(
+    access: CanView,
+    brand_id: BrandId,
+    end: date | None = None,
+    days: int = Query(default=30, ge=1, le=180),
+) -> TrackedListOut:
+    s = access.session
+    brand_or_404(access, brand_id)
+    start, end, _ = resolve_window(s, brand_id, end, days)
+    valid = metrics.total(s, metrics.Filters(brand_id, start, end)).n
+    window_rows = analysis.article_reference_rows(s, brand_id, start, end, metrics.CUSTOMER_TIERS)
+    history_rows = analysis.article_reference_rows(s, brand_id, None, None, metrics.CUSTOMER_TIERS)
+    by_article: dict[int, list] = defaultdict(list)
+    for r in window_rows:
+        by_article[r.article_url_id].append(r)
+    history: dict[int, list] = defaultdict(list)
+    for r in history_rows:
+        history[r.article_url_id].append(r)
+    span = [start + timedelta(days=i) for i in range(days)]
+    items = []
+    for au in list_tracked(access, brand_id):
+        rows = by_article.get(au.id, [])
+        cited_days = Counter(r.run_date for r in {(r.answer_id, r.run_date): r for r in rows}.values() if r.is_cited)
+        items.append(TrackedArticleRow(
+            **tracked_out(access, au).model_dump(), stats=_stats(rows, valid),
+            milestones=_milestones(au, history.get(au.id, [])), daily_cited=[cited_days.get(d, 0) for d in span],
+        ))  # fmt: skip
+    return TrackedListOut(window=WindowOut(start=start, end=end), valid_answers=valid, items=items)
+
+
+class DailyPoint(BaseModel):
+    run_date: date
+    referenced: int
+    cited: int
+    valid_answers: int
+
+
+class PlatformCitation(BaseModel):
+    platform_code: str
+    platform_name: str
+    referenced: int
+    cited: int
+    cited_with_mention: int
+
+
+class CitingAnswer(BaseModel):
+    answer_id: int
+    run_date: date
+    platform_code: str
+    question: str
+    is_cited: bool
+    mentioned: bool
+
+
+class TrackedArticleDetail(BaseModel):
+    article: TrackedArticleOut
+    window: WindowOut
+    stats: CitationStats
+    milestones: Milestones
+    daily: list[DailyPoint]
+    by_platform: list[PlatformCitation]
+    quadrants: dict[str, int]  # 目标问题的回答里，这篇文章落在哪个象限（没设目标问题时按全部回答）
+    quadrant_scope: str
+    recent: list[CitingAnswer]
+
+
+@router.get("/articles/{article_url_id}")
+def get_tracked_article(
+    access: CanView,
+    brand_id: BrandId,
+    article_url_id: ArticleUrlId,
+    end: date | None = None,
+    days: int = Query(default=30, ge=1, le=180),
+) -> TrackedArticleDetail:
+    s = access.session
+    brand_or_404(access, brand_id)
+    au = _tracked_or_404(access, brand_id, article_url_id)
+    start, end, _ = resolve_window(s, brand_id, end, days)
+    f = metrics.Filters(brand_id, start, end)
+    rows = analysis.article_reference_rows(s, brand_id, start, end, f.tiers, article_url_id=au.id)
+    history = analysis.article_reference_rows(s, brand_id, None, None, f.tiers, article_url_id=au.id)
+    answers = {(r.answer_id, r.run_date): r for r in rows}
+    daily_valid = {k[0]: c.n for k, c in metrics.aggregate(s, f, ["run_date"]).items()}
+    names = platform_names(s)
+    per_day: dict[date, list] = defaultdict(list)
+    per_platform: dict[str, list] = defaultdict(list)
+    for r in answers.values():
+        per_day[r.run_date].append(r)
+        per_platform[r.platform_code].append(r)
+    article = access.session.get(Article, au.article_id) if au.article_id else None
+    target = article.target_question_id if article else None
+    scope_f = metrics.Filters(brand_id, start, end, question_id=target)
+    scope_total = metrics.total(s, scope_f).n
+    scoped = [r for r in answers.values() if target is None or r.question_id == target]
+    cited = [r for r in scoped if r.is_cited]
+    quadrants = {
+        "ideal": sum(1 for r in cited if r.mentioned),
+        "cited_no_brand": sum(1 for r in cited if not r.mentioned),
+        "found_not_cited": len(scoped) - len(cited),
+        "not_found": max(scope_total - len(scoped), 0),
+    }
+    texts = dict(s.execute(select(Question.id, Question.text).where(Question.brand_id == brand_id)).all())
+    recent = sorted(answers.values(), key=lambda r: (r.run_date, r.answer_id), reverse=True)[:20]
+    return TrackedArticleDetail(
+        article=tracked_out(access, au), window=WindowOut(start=start, end=end),
+        stats=_stats(rows, metrics.total(s, f).n), milestones=_milestones(au, history),
+        daily=[
+            DailyPoint(run_date=d, referenced=len(per_day.get(d, [])),
+                       cited=sum(1 for r in per_day.get(d, []) if r.is_cited), valid_answers=daily_valid.get(d, 0))
+            for d in (start + timedelta(days=i) for i in range(days))
+        ],
+        by_platform=[
+            PlatformCitation(platform_code=p, platform_name=names.get(p, p), referenced=len(rs),
+                             cited=sum(1 for r in rs if r.is_cited),
+                             cited_with_mention=sum(1 for r in rs if r.is_cited and r.mentioned))
+            for p, rs in sorted(per_platform.items())
+        ],
+        quadrants=quadrants, quadrant_scope="target_question" if target else "all_questions",
+        recent=[
+            CitingAnswer(answer_id=r.answer_id, run_date=r.run_date, platform_code=r.platform_code,
+                         question=texts.get(r.question_id, ""), is_cited=r.is_cited, mentioned=r.mentioned)
+            for r in recent
+        ],
+    )  # fmt: skip
