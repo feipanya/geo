@@ -4,6 +4,7 @@
 > 前端类型用 `openapi-typescript` 从 OpenAPI 生成，避免手写字段对不上。
 > 更新于 2026-10-10（文件签名 URL；MFA 恢复码；异步任务落表；回调日志要求）。
 > 更新于 2026-10-13（M2 已实现的端点按实际路径修正，标「M2」；与原清单不同的地方逐条说明）。
+> 更新于 2026-10-13（M3 开工：运营中心、竞品与信源、候选池、效果归因、系统管理各端点的计划路径，标「M3」）。
 
 ---
 
@@ -96,7 +97,7 @@
 | GET | `/api/admin/overview/cross-workspace` | **跨客户总览**（M2）：各客户 × 品牌近 N 日指标 + 显著性环比 + 配额 + 待办数 + 健康状态，**异动 TOP5、待办、成本概览在同一个响应里**（一页一次请求，2026-10-13 确认） |
 | GET | `/api/admin/overview/anomalies` | 今日异动 TOP N —— M2 并入 cross-workspace，单独端点暂不提供 |
 | GET | `/api/admin/overview/todos` | 跨客户待办聚合 —— 同上 |
-| GET | `/api/admin/workspaces/{ws}/overview` | 单客户概览 + 七步引导完成状态（M3） |
+| GET | `/api/admin/workspaces/{ws}/overview` | 单客户概览 + 七步引导完成状态（M3）：核心词数、问题数、本月监测次数、各品牌当前提及率与平均排名；七步各自的完成判定在后端算 |
 | GET | `/api/admin/workspaces` | 当前用户可访问的客户及其品牌，供客户切换器（M2） |
 | GET | `/api/admin/status-bar` | 全局条：今日任务进度 · API 余额与提交暂停（仅 owner）· 近 24 小时告警（M2） |
 | GET | `/api/admin/dicts/platforms` | 已启用的平台字典，监测配置页用（M2） |
@@ -116,7 +117,8 @@
 | GET/POST/DELETE | `.../brands/{id}/aliases` |
 | GET/POST/PATCH/DELETE | `.../brands/{id}/products` |
 | GET/POST/PATCH/DELETE | `.../brands/{id}/competitors` |
-| POST | `.../brands/{id}/competitors/{cid}/confirm` — 确认自动发现的竞品 |
+| GET | `.../brands/{id}/competitors/discovered` — ★ 竞品自动发现（M3）：`allRankings` 里出现过、还没登记的品牌，按出现次数排 |
+| POST | `.../brands/{id}/competitors/discovered/resolve` — `{name, decision: confirm \| ignore}`（M3） |
 | GET/POST/DELETE | `.../brands/{id}/owned-domains` — ★ 自有域名清单 |
 | GET/PUT | `.../brands/{id}/guideline` — 品牌口径与禁用语 |
 | GET/POST/DELETE | `.../brands/{id}/kb-documents` |
@@ -138,8 +140,10 @@
 | GET/POST/PATCH/DELETE | `.../brands/{id}/questions` |
 | POST | `.../questions/batch-tier` — 批量改 tier |
 | POST | `.../questions/dedupe` — 相似度去重建议 |
-| GET | `.../brands/{id}/question-candidates` — ★ recommendedQuestions 候选池 |
-| POST | `.../question-candidates/{cid}/adopt` · `/reject` |
+| GET | `.../brands/{id}/question-candidates` — ★ recommendedQuestions 候选池（M3：去重、计频次、记来源平台） |
+| POST | `.../brands/{id}/question-candidates/{candidate_id}/adopt` · `/reject`（M3：采纳即建问题，`source='recommended'`，层级默认长尾） |
+
+> 竞品自动发现原计划是入库时预先写「待确认」的竞品行，再 `POST .../competitors/{cid}/confirm`。实现时改为现算（M3）：待确认队列 = 排名里出现过、竞品表里还没有同名记录的品牌。确认即建竞品（`is_auto_found`），忽略即建一条已删除的标记行，之后不再出现。这样入库路径不用为「同名竞品并发插入」加锁，忽略过的品牌也不会被反复推荐。
 
 ---
 
@@ -177,9 +181,10 @@
 | GET | `.../brands/{id}/monitor/trends` | 趋势（M2）：四种指标的日值与 7 日滚动值一次返回，**含数据断层标记** |
 | GET | `.../brands/{id}/monitor/corrections/queue` | 人工校正随机抽检队列（M2，见下） |
 | GET | `.../brands/{id}/monitor/corrections/accuracy` | 按平台 × 字段的供应商判定准确率（M2） |
-| GET | `.../monitor/competitors` | 竞品排名 + 正负面关键词标签 |
-| GET | `.../monitor/sources` | 信源分析 |
-| GET | `.../monitor/videos` | 视频统计 + 结论式提示 |
+| GET | `.../brands/{id}/monitor/competitors` | 竞品排名 + 正负面关键词标签（M3）：本品按有效值（校正优先），竞品按 `allRankings`；负面词带「生成应对内容」入口 |
+| GET | `.../monitor/sources` | 信源分析 —— 并入 `tracking/platform-weights`（M3） |
+| GET | `.../brands/{id}/monitor/videos` | 视频统计 + 结论式提示（M3）：结论按规则生成，如「豆包 96% 的视频引用来自抖音」 |
+| GET | `.../brands/{id}/monitor/corrections/accuracy-trend` | 校正准确率趋势，按平台 × 周（M3，E-15） |
 | POST | `.../brands/{id}/monitor/answers/{answer_id}/correct` | 人工校正（M2）：`{field, value, note}`；提交与原判定相同的值 = 确认无误，计入准确率 |
 
 > 人工校正原计划放在 `/api/system/corrections/*`（仅 owner）。实现时改到品牌下（2026-10-13 确认）：reviewer、operator 也有校正权限（`correct_answer`），按客户作用域走 RLS 更稳妥。跨客户的校正队列等有需要再加。
@@ -204,10 +209,13 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `.../operation/daily?run_date=` | 问题列表 + 环比 + 状态标记 |
-| GET | `.../operation/daily/{question_id}` | 展开详情：摘要 / 竞品归因 / 建议 / 证据链 |
-| POST | `.../operation/suggestions/{sid}/act` | **一键执行建议** → 创建文章任务 |
-| POST | `.../operation/negative-keywords/{kw}/to-article` | **★ 负面词一键转内容任务** |
+| GET | `.../brands/{id}/operation/daily?run_date=` | 问题列表 + 环比 + 状态标记（M3） |
+| GET | `.../brands/{id}/operation/daily/{question_id}?run_date=` | 展开详情：摘要 / 竞品归因 / 建议 / 证据链（M3） |
+| POST | `.../brands/{id}/operation/actions` | **一键执行建议**（M3）：`{run_date, question_id, key}` → 建内容任务，返回 `article_id`；重复点击返回已有任务 |
+| POST | `.../brands/{id}/operation/negative-keywords/to-task` | **★ 负面词一键转内容任务**（M3）：`{keyword, days}`，带上负面词、相关问题、被引用的负面信源 |
+| POST | `.../brands/{id}/operation/attributions/regenerate` | 重新生成某天的归因（M3，异步，返回 `task_id`；会产生大模型费用） |
+
+> 与原清单的差别（M3）：规则建议是打开时现算的，不落库，所以没有建议 id——一键执行传 `key`（每条建议在响应里带），后端按同一规则重算出这条建议再执行，不信任前端传来的动作与参数。负面词放进请求体，避免中文与特殊字符进路径。一键动作的产物是「内容任务」（`article` 的 `draft` 行、正文为空），M4 在其上生成正文（《开发执行方案》§6 M3 口径 1）。
 
 **`daily/{question_id}` 响应**：
 
@@ -217,8 +225,9 @@
   "competitor_reason": "竞品 A 被推荐主因是被引用了 3 篇对比评测…",
   "gap_analysis": "本品在豆包平台无任何信源覆盖",
   "suggestions": [
-    {"id":1,"type":"cited_no_brand","text":"强化品牌与观点绑定",
-     "action":"generate_rewrite","payload":{"article_id":123}}
+    {"key":"cited_no_brand","source":"rule","type":"cited_no_brand","text":"强化品牌与观点绑定",
+     "action":"generate_rewrite","payload":{"article_url_ids":[123],"platforms":["doubao"]},
+     "task_id":null}
   ],
   "evidence": {"screenshot_url":"…","share_url":"…","answer_id":456,
                "detected_at":"…","model":"doubao"}
@@ -238,8 +247,12 @@
 | POST | `.../brands/{id}/tracking/articles` | **外部已发布文章登记**（F-18，M2）：URL、标题、发布时间（必须带时区）、目标问题 |
 | GET/PATCH/DELETE | `.../brands/{id}/tracking/articles/{article_url_id}` | 详情（引用趋势、按平台、目标问题上的四象限、滞后期、最近引用）/ 改标题等 / 取消追踪（M2） |
 | GET | `.../brands/{id}/tracking/quadrants` | 四象限汇总（M2）：整体 / 按平台 / 按问题 |
-| GET | `.../tracking/platform-weights` | **★ 信源平台权重表** |
-| GET | `.../tracking/before-after/{article_url_id}` | 效果归因（含对照组基线） |
+| GET | `.../brands/{id}/tracking/platform-weights` | **★ 信源平台权重表**（M3）：AI 平台 × 信源域名的被引次数 / 出现次数，带三色归属 |
+| GET | `.../brands/{id}/tracking/lag-stats` | 收录滞后期按平台汇总（M3，E-12）：发文 → 首次被搜到 / 被引用 / 带来提及的天数中位数与样本数 |
+| GET | `.../brands/{id}/tracking/before-after/{article_url_id}` | 效果归因（M3，E-13）：发文前 7 天 vs 后 14 天，扣除对照组基线，标注置信度与理由 |
+| POST | `.../brands/{id}/search-keywords/to-task` | 缺口一键建选题（M3）：`{keyword}` → 内容任务（原计划 M4 随文章生成上线，改为先建任务） |
+| GET | `.../brands/{id}/content-tasks` | 内容任务列表（M3）：一键动作产生的待生成任务 |
+| DELETE | `.../brands/{id}/content-tasks/{article_id}` | 取消内容任务（M3，软删除） |
 | POST | `.../articles/generate` | 生成文章（异步） |
 | GET/PATCH | `.../articles/{id}` | |
 | POST | `.../articles/{id}/submit-review` | 提交审核 |
@@ -270,14 +283,14 @@
 |---|---|
 | 客户与套餐 | `GET/POST /api/system/workspaces`<br>`GET/PATCH /api/system/workspaces/{ws_id}`<br>`POST /api/system/workspaces/{ws_id}/status`（状态机流转，非法流转 409 并给出可去的状态）<br>`GET /api/system/workspaces/expiring`（到期提醒；M2 先进总览待办）<br>（M2 已实现前三项。路径参数叫 `ws_id`：`workspace_id` 是 `/api/admin` 下按客户作用域的约定，越权测试按它枚举） |
 | 用户与权限 | `GET/POST /api/system/users`<br>`PATCH /api/system/users/{id}`<br>`POST /api/system/users/{id}/roles`<br>`POST /api/system/users/{id}/sessions/revoke`（强制下线）<br>`POST /api/system/invitations` |
-| 成本与配额 | `GET /api/system/cost/summary`（按客户拆分 + **服务费占比**）<br>`GET /api/system/cost/records`<br>`GET /api/system/balance`<br>`GET /api/system/reconciliation` |
-| 数据源 | `GET/PATCH /api/system/providers`<br>`POST /api/system/providers/{p}/measure-price` **★ 单价实测**<br>`GET/PUT /api/system/price-table` |
-| Prompt 与模型 | `GET/POST /api/system/prompts`<br>`POST /api/system/prompts/{id}/activate`<br>`GET/PUT /api/system/llm-routes`<br>`GET /api/system/llm-usage` |
-| 告警规则 | `GET/POST/PATCH /api/system/alert-rules`<br>`GET /api/system/alert-logs` |
-| 任务与队列 | `GET /api/system/tasks`（今日执行概况）<br>`GET /api/system/tasks/failed`<br>`POST /api/system/tasks/{id}/retry` **★**<br>`GET /api/system/queue/stats`<br>`GET /api/system/tasks/pending-timeout` **★ 跨境回调丢失信号** |
-| 人工校正 | `GET /api/system/corrections/queue`<br>`POST /api/system/corrections`<br>`GET /api/system/corrections/accuracy`（准确率趋势） |
+| 成本与配额 | `GET /api/system/cost/summary`（M3：按客户拆分监测与大模型成本 + **服务费占比**，标出亏钱客户）<br>`GET /api/system/cost/records`<br>`GET /api/system/balance`<br>`GET /api/system/reconciliation` |
+| 数据源 | `GET /api/system/providers`（M3：当前 Provider、能力矩阵、近 7 日成功率、限流）<br>`POST /api/system/providers/measure-price` **★ 单价实测**（M3，异步）<br>`GET/PUT /api/system/price-table`（M3）<br>`GET/POST/DELETE /api/system/metric-breaks`（M3：手工登记口径变更，趋势图标断层，D-07 / H-12） |
+| Prompt 与模型 | `GET/POST /api/system/prompts`<br>`POST /api/system/prompts/{id}/activate`<br>`GET/PUT /api/system/llm-routes`（M3 先只读，在线修改随 M4 的 H-14）<br>`GET /api/system/llm-usage`（M3：按任务 × 模型的调用、token、成本、失败数） |
+| 告警规则 | `GET/POST/PATCH/DELETE /api/system/alert-rules`（M3：全局规则 + 按客户覆盖，阈值按规则类型校验）<br>`GET /api/system/alert-logs`（M3） |
+| 任务与队列 | `GET /api/system/tasks`（M3：今日执行概况，按客户 × 平台）<br>`GET /api/system/tasks/failed`（M3）<br>`POST /api/system/tasks/{provider_task_id}/retry` **★**（M3）· `POST /api/system/tasks/retry-batch`<br>`POST /api/system/tasks/enqueue`（M3：某客户某层立即跑一次）<br>`GET /api/system/queue/stats`（M3）<br>`GET /api/system/tasks/pending-timeout` **★ 跨境回调丢失信号**（M3） |
+| 人工校正 | `GET /api/system/corrections/queue`（M3：跨客户随机抽检队列，校正仍走品牌下的端点）<br>准确率趋势见 §5 `monitor/corrections/accuracy-trend` |
 | 审计日志 | `GET /api/system/audit-logs`（按用户/客户/时间/操作搜索）<br>`GET /api/system/audit-logs/export` |
-| 数据与运维 | `GET /api/system/partitions`<br>`POST /api/system/partitions/create`<br>`GET /api/system/backups`<br>`GET /api/system/health`<br>`GET/PUT /api/system/settings`<br>`GET /api/system/dicts/{platform\|region}` |
+| 数据与运维 | `GET /api/system/partitions`<br>`POST /api/system/partitions/create`<br>`GET /api/system/backups`<br>`GET /api/system/health`（M3：磁盘、内存、数据库连接、Redis 与队列、最近一次备份与心跳）<br>`GET/PUT /api/system/settings`<br>`GET/POST/PATCH /api/system/dicts/platforms` · `/regions`，`GET/PUT /api/system/dicts/industries`（M3，H-19） |
 
 ---
 

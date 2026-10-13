@@ -5,6 +5,7 @@
 > 更新于 2026-10-10。第一轮：修正 `geo_app` 授权与分区子表权限、`consumer_task_id` 格式、`kb_chunk` 向量索引时机、分区函数的迁移位置与 `::DATE` 调用；新增 §5.1 权限自检、`raw_answer` 子任务唯一索引。
 > 第二轮：租户表复合外键（§3.4）、补齐枚举 CHECK、实际监测模式判定规则、`answer_effective` 校正有效值视图、MFA 恢复码与密钥加密、新增 `direction_analysis` / `report` / `async_job` 表、自检 ④。
 > 本文全部 DDL 已在 PostgreSQL 16 + pgvector 上按 §8 迁移顺序完整跑通，§5.1 自检通过。
+> 更新于 2026-10-13（M3：新增 §4 ⑨ 迁移 012——归因结果的状态与结构化输出、候选池来源平台、本地模型补算标记、路由参数、内容任务去重索引）。
 
 ---
 
@@ -1133,6 +1134,46 @@ CREATE INDEX ix_job_ws ON async_job(workspace_id, created_at DESC);
 CREATE INDEX ix_job_active ON async_job(status, heartbeat_at) WHERE status IN ('queued','running');
 ```
 
+### ⑨ M3 增量（迁移 012）
+
+M3 不新增表，只给已有表补列、补约束（上面 ①–⑧ 的建表语句保持与 002–009 逐字一致，增量统一写在这里）：
+
+```sql
+-- 归因结果（E-06）：调用状态与结构化输出。规则摘要不落库，打开运营中心时现算
+ALTER TABLE attribution_analysis
+  ADD COLUMN status     TEXT NOT NULL DEFAULT 'succeeded'
+                        CHECK (status IN ('succeeded','failed','skipped')),
+  ADD COLUMN gap_type   TEXT CHECK (gap_type IN
+                        ('no_content','weak_content','no_brand_binding','mixed')),
+  ADD COLUMN confidence TEXT CHECK (confidence IN ('high','medium','low')),
+  ADD COLUMN detail     JSONB,                     -- 完整结构化输出：platform_specific、evidence_refs 等
+  ADD COLUMN error      TEXT,
+  ADD COLUMN updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ADD CONSTRAINT fk_attribution_question FOREIGN KEY (question_id, workspace_id)
+      REFERENCES question(id, workspace_id) ON DELETE CASCADE;
+
+-- 推荐追问候选池（B-20）：记录出现过的全部平台
+ALTER TABLE question_candidate ADD COLUMN platforms TEXT[] NOT NULL DEFAULT '{}';
+
+-- 能力降级（B-04）：本地大模型补算了哪些判定字段，NULL = 全部来自 Provider
+ALTER TABLE raw_answer ADD COLUMN llm_filled TEXT[];
+
+-- 路由的模型专属参数，如 Claude 的 effort
+ALTER TABLE llm_route_config ADD COLUMN options JSONB;
+
+-- 运营中心「重新生成归因」走异步任务
+ALTER TABLE async_job DROP CONSTRAINT async_job_job_type_check;
+ALTER TABLE async_job ADD CONSTRAINT async_job_job_type_check CHECK (job_type IN
+  ('article_generate','report_generate','keyword_expand','direction_analyze',
+   'price_measure','export','monitor_run_now','task_retry','attribution_generate'));
+
+-- 内容任务（一键动作建的 draft 文章）去重：同一建议 / 负面词 / 缺口词只保留一条未完成的任务
+CREATE UNIQUE INDEX uq_article_task_key ON article (workspace_id, (source_ref->>'task_key'))
+  WHERE deleted_at IS NULL AND status = 'draft' AND source_ref ? 'task_key';
+```
+
+迁移 012 同时写入默认数据（不在上面的代码块里，与 011 的种子数据同样处理）：`llm_route_config` 三条默认路由与 `system_setting.llm_prices`（《开发执行方案》§4.1），均 `ON CONFLICT DO NOTHING`，不覆盖线上已改过的配置。
+
 ---
 
 ## 5. 行级安全（RLS）
@@ -1334,7 +1375,8 @@ ORDER BY submitted_at LIMIT 200;
 | 008 | content | ⑦ 域 |
 | 009 | system | ⑧ 域 |
 | 010 | partitions_and_rls | **分区函数 + 初始分区**（§6，须在全部分区父表建完后）；所有租户表的 RLS；结束前跑 §5.1 权限自检，不通过则迁移失败 |
-| 011 | seed_dict | 平台字典、默认告警规则、初始 prompt |
+| 011 | seed_dict | 平台字典、默认告警规则（初始 prompt 改由 `python -m app.cli sync-prompts` 从 `app/prompts/` 导入） |
+| 012 | m3_analysis_llm | §4 ⑨：归因结果列、候选池来源平台、`raw_answer.llm_filled`、路由参数、异步任务类型、内容任务去重索引；默认路由与 LLM 单价 |
 
 > **分区表必须在 005 一次建对**（`PARTITION BY` 不能后加），这是整套迁移里唯一不可逆的决定。
 >

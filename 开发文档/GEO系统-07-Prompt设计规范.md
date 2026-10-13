@@ -4,6 +4,7 @@
 > ⚠️ **本文档的 prompt 是 v1 初版结构，内容需要 Edward 用实际业务经验校准。**
 > 我能搭结构、定约束，但"什么样的中文内容容易被 AI 引用、什么样的表达有 AI 味"，你的判断比我准。
 > 更新于 2026-09-09。
+> 更新于 2026-10-13（M3：§2.2 补充 front matter 的必填与截断声明；§3.1 归因改为按问题合并当天各平台的回答；§3.2 建议的输入加入规则建议、动作白名单与校验、输出包一层对象；新增 §3.9 能力降级补算。三份 v1 文件见 `app/prompts/v1/`）。
 
 ---
 
@@ -47,6 +48,7 @@ output: markdown
 - 变量用 `{{var_name}}`，渲染前校验必填变量非空
 - **长文本变量要截断并标注**（如 `{{rag_chunks}}` 超限时截断并注明"以下为部分资料"）
 - 空值变量整段省略，不要留下 `{{}}` 或"无"
+- 实现（M3，`app/llm/prompts.py`）：front matter 里 `required` 列必填变量（为空即拒绝调用），`truncate` 给长文本变量的字数上限（超出截断并注明「以下为部分内容」）；某一行引用的变量为空时，**整行**省略
 
 ### 2.3 输出约束
 
@@ -67,6 +69,7 @@ output: markdown
 ### 3.1 竞品归因分析 ⭐（运营中心核心）
 
 **输入**：本品与竞品的 `mentionContext`、`citationList`、`reasoningProcess.content`、`allRankings`
+**粒度（M3 实现）**：每个核心层问题每天一次调用，把当天各平台的回答合在一起给模型（每个平台一段），信源跨平台统一编号；各平台都把本品排第一的问题不调用（《开发执行方案》§6 M3 口径 3）
 **模型档位**：中高端（需要长输入理解 + 推理）
 **输出**：JSON
 
@@ -76,20 +79,18 @@ output: markdown
 反推它为什么推荐某个品牌。
 
 # 任务
-分析下面这次 AI 回答，判断：
+分析下面这个问题当天在各 AI 平台的回答，判断：
 1. 竞品被推荐的真实原因
 2. 本品与竞品的差距在哪
 3. 差距是内容缺失、内容说服力不足，还是品牌露出问题
 
 # 输入
 【提问】{{question}}
-【平台】{{platform}}
 【本品】{{brand_name}}（别名：{{brand_aliases}}）
-【本品被提及情况】位置：{{mention_position}}；上下文：{{mention_context}}
-【全部品牌排名】{{all_rankings}}
-【回答原文】{{answer_text}}
-【模型推理过程】{{reasoning_text}}
-【被引用的信源】{{citations}}
+【已登记的竞品】{{competitors}}
+【各平台回答】{{platform_answers}}
+   ← 每个平台一段：平台与模式、本品位置与上下文、全部品牌排名、回答原文、模型推理过程（仅深度思考模式）
+【被引用的信源】{{citations}}            ← 跨平台统一编号 [1]…[n]，注明平台与归属（我的 / 竞品 / 第三方）
 【搜到但未引用的信源】{{uncited_references}}
 
 # 分析要求
@@ -113,6 +114,8 @@ output: markdown
 ```
 
 > **`confidence` 字段很重要**：推理链缺失（非深度思考模式）时应返回 `low`，前端据此提示"此结论仅基于回答正文推断"。**不要让不确定的归因看起来很确定。**
+>
+> 实现（M3）：当天各平台都没有推理过程时，系统不管模型怎么答，一律把 `confidence` 记为 `low`；`evidence_refs` 里不在信源编号范围内的丢弃；`platform_specific` 是一段文字，说清哪个平台有什么特殊倾向。
 
 ### 3.2 优化建议生成
 
@@ -129,9 +132,10 @@ output: markdown
 
 # 输入
 【归因结论】{{attribution}}
-【四象限诊断】{{quadrant}}
+【四象限诊断】{{quadrant}}            ← 按平台：我的内容被引用 / 被搜到未引用 / 没被搜到，以及本品是否被提及
 【模型实际检索词】{{search_keywords}}
-【本品已有内容】{{existing_articles}}
+【本品已有内容】{{existing_articles}}  ← 已登记文章，带编号；payload 里只能引用这些编号
+【规则已给出的建议】{{rule_suggestions}}  ← 你的建议用来补充或改写这些，不要原样重复
 
 # 约束
 - **每条建议必须对应一个具体动作**，不接受"提升内容质量""加强品牌建设"这类无法执行的表述
@@ -140,16 +144,20 @@ output: markdown
 - 若诊断显示已是理想态，返回空数组，不要硬凑建议
 
 # 输出格式（JSON）
-[
-  {
-    "type": "cited_no_brand | weak_content | no_content | wrong_platform | negative_coverage",
-    "text": "建议正文，50字内，说清做什么和为什么",
-    "action": "generate_rewrite | generate_enhanced | create_new | change_platform | adjust_title",
-    "payload": {"article_id": 123, "target_keywords": ["..."], "target_platform": "..."},
-    "expected_impact": "high | medium | low"
-  }
-]
+{
+  "suggestions": [
+    {
+      "type": "cited_no_brand | weak_content | no_content | wrong_platform | negative_coverage",
+      "text": "建议正文，50字内，说清做什么和为什么",
+      "action": "generate_rewrite | generate_enhanced | create_new | change_platform | adjust_title",
+      "payload": {"article_url_id": 123, "target_keywords": ["..."], "target_platform": "..."},
+      "expected_impact": "high | medium | low"
+    }
+  ]
+}
 ```
+
+> 实现（M3）：输出包一层 `{"suggestions": [...]}`——结构化输出的顶层必须是对象。系统逐条校验：`type`、`action` 不在枚举里的丢弃；`article_url_id` 不是该品牌已登记文章的去掉该字段；`target_platform` 不是已启用平台的去掉该字段；超过 3 条只取前 3 条。与某条规则建议同类型的，用模型的文字替换规则文字（规则原文保留为理由），其余追加在规则建议之后。每条建议的一键动作都是建内容任务（《开发执行方案》§6 M3 口径 1）。
 
 ### 3.3 文章生成 ⭐⭐（核心业务，最需要你校准）
 
@@ -287,6 +295,32 @@ output: markdown
 - 对照组基线必须在效果结论里体现
 
 > ⚠️ **AI 生成的报告不要直接发客户**，人工过一遍。归因错一次，信任就没了。
+
+### 3.9 能力降级补算（B-04，M3）
+
+**触发**：Provider 的 `capabilities()` 声明不提供提及位置或情感时，入库后用本地模型补算（自建采集器是主要场景；模力指数这两项都提供）
+**模型档位**：便宜
+**输出**：JSON
+
+```markdown
+# 任务
+判断下面这段 AI 回答是否提到了品牌「{{brand_name}}」（别名：{{brand_aliases}}），以及提到时的位置和情感。
+
+# 输入
+【提问】{{question}}
+【回答原文】{{answer_text}}
+
+# 规则
+- 只有回答里明确出现品牌名或别名才算提及；同音、近似、泛指品类都不算
+- 位置 = 本品在回答里是第几个被推荐或介绍的品牌（从 1 开始）；回答没有列举多个品牌时，提及即为 1
+- 情感只看回答对本品的态度：正面推荐 positive，指出问题或劝退 negative，客观罗列 neutral
+- 没有提及时，三项都为 null
+
+# 输出格式（JSON）
+{"mention_position": 1, "mention_context": "提到本品的那句话原文", "sentiment": "positive | negative | neutral"}
+```
+
+> 补算结果写回 `raw_answer` 的判定列，`llm_filled` 记下补了哪几个字段；问答详情标注「本地模型补算」，趋势图在开始补算的日期标断层（口径不同于供应商判定）。人工校正照样优先于补算值。
 
 ---
 

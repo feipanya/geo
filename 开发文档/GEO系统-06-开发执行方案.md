@@ -6,6 +6,7 @@
 > 更新于 2026-10-10（第二轮：引用写入规则、异步任务、MFA 引导与恢复、指标计算、新增踩坑项、MVP 里程碑）。
 > 更新于 2026-10-12（M1 代码完成：§1.1 按实际结构修正、§2 新增 M1 踩坑、§3.3 / §3.6 按实现修正、§6 M1 清单、§8 待办）。
 > 更新于 2026-10-13（M2 代码完成：§1.1 补前端与新模块、§2 新增 M2 踩坑、§5 前端检查、§6 M2 清单、§8 待办）。
+> 更新于 2026-10-13（M3 开工：§4.1 大模型选型、密钥与默认路由落定，§4.2 补 `answer_fill`、归因按问题合并各平台，§6 M3 拆分与三个口径）。
 
 ---
 
@@ -426,13 +427,31 @@ result = llm.run(task_type="attribution", variables={...},
 
 **路由不受境内外限制**：客户资料均为网上公开资料（2026-10-10 决策），各任务按效果和成本选模型即可。这条决策成立的前提是知识库只收录公开资料，见《管理端功能设计》§3.1。
 
-**LLM 单价**（建议）：`price_table` 只服务监测 API（`mode` 有 CHECK 约束），LLM 按 token 计价，单价放 `system_setting.llm_prices`（按 provider/model 的输入、输出单价），改价不改代码。
+**LLM 单价**：`price_table` 只服务监测 API（`mode` 有 CHECK 约束），LLM 按 token 计价，单价放 `system_setting.llm_prices`（按 provider/model 的每百万 token 输入、输出单价与币种，外币按 `fx` 汇率折成人民币），改价不改代码。迁移 012 写入默认值，**汇率部署时按当日实际修正**。
+
+#### 选型、密钥与默认路由（2026-10-13 决策）
+
+- **两类适配器**（`app/llm/adapters/`）：Claude 走官方 SDK（`anthropic`，锁定发布满两周的 1.9.0）；国内模型走 OpenAI 兼容接口（用已有的 httpx，不加依赖）。兼容接口的地址与密钥都从配置读（`LLM_OPENAI_COMPAT`，JSON：`{"deepseek": {"base_url": "…", "api_key": "…"}}`），**代码里不写死任何厂商地址**
+- **Mock 先行**：开发与 CI 用确定性的 Mock 适配器（按任务生成合法输出，可注入超时、无效 JSON、拒答），与 `MockProvider` 同样的思路。`LLM_BACKEND` 非生产默认 `mock`，**生产必须是 `live`**——Mock 的假分析绝不能写进生产的业务表
+- **默认路由**（迁移 012 写入 `llm_route_config`，改路由只改配置）：
+
+  | `task_type` | 主模型 | 备用模型 | 参数 |
+  |---|---|---|---|
+  | `attribution` | `anthropic` / `claude-opus-5-5` | `claude-sonnet-5-5` | `effort: medium`，`max_tokens` 16000 |
+  | `suggestion` | `anthropic` / `claude-sonnet-5-5` | `claude-haiku-5-5` | `effort: medium`，`max_tokens` 8000 |
+  | `answer_fill` | `anthropic` / `claude-haiku-5-5` | — | `effort: low`，`max_tokens` 4000 |
+
+  先用 Claude 的原因：开发环境的网络策略拦截了国内大模型接口，只有 Anthropic 能直连，交付前能真实跑通整条链路。M4 的文章生成按《Prompt 设计规范》§3.3 仍可路由到国产强模型
+- **拒答兜底**：Opus / Sonnet 的请求带服务端 `fallbacks: "default"`（beta `server-side-fallback-2026-07-01`），Haiku 不支持不带；整条链仍拒答（`stop_reason = refusal`）按本次调用失败处理，走网关的备用路由
+- **结构化输出**：分析类任务的输出 Schema 是 `app/llm/schemas/` 里的 pydantic 模型。Claude 用 `output_config.format`（生成 JSON Schema 时去掉不支持的长度、数值约束，对象一律 `additionalProperties: false`）；兼容接口用 `response_format: json_object`。两边返回后都在本地用 pydantic 再校验一次，不合格按上面第 5 步处理
+- **密钥**：`ANTHROPIC_API_KEY` 与 `LLM_OPENAI_COMPAT` 只放服务器 `.env`（600），不进仓库、不进日志；部署后跑一次 `python -m app.cli llm-smoke` 冒烟（每个已配置路由各调用一次，打印模型、耗时、token 与成本）
+- **成本量级**（粗估，5 个客户、核心层 20 题 × 每天、每次输入约 6k token、输出含思考约 2k token，约 3,000 次归因 / 月）：归因用 Opus 约 $190 / 月，用 Sonnet 约 $95 / 月；建议与补算用 Sonnet / Haiku 是零头。上线后按 `llm_call_log` 的真实 token 数校准，觉得贵就把归因路由改到 Sonnet
 
 ### 4.2 任务清单
 
 | `task_type` | 触发时机 | 模型档位 | 输出 | 写入 |
 |---|---|---|---|---|
-| `attribution` | 每日检测完成后**批量预生成**（仅核心层） | 中高端 | JSON | `attribution_analysis` |
+| `attribution` | 每日检测完成后**批量预生成**（仅核心层；每题每天一次，合并当天各平台回答；全平台排第一的跳过） | 中高端 | JSON | `attribution_analysis` |
 | `suggestion` | 紧接 attribution | 中端 | JSON | `attribution_analysis.suggestions` |
 | `article_gen` | 用户触发，异步 `task_id` | 国产强模型 | Markdown | `article` |
 | `ai_detect` | 文章生成后、提交审核前**自动跑完** | 便宜 | JSON | `article.ai_score` |
@@ -440,6 +459,7 @@ result = llm.run(task_type="attribution", variables={...},
 | `classify` | 新问题入库时 | 便宜 | JSON | `question.tier` 建议（人工确认后生效） |
 | `direction` | 用户触发，异步 | 带联网搜索 | JSON | `direction_analysis`（每次存新版本） |
 | `report` | 用户触发，异步 | 中端 | Markdown | `report`（`draft`，人工审阅后才 `published`） |
+| `answer_fill` | 入库后，Provider 声明不支持提及 / 情感时（B-04） | 便宜 | JSON | `raw_answer` 判定列，`llm_filled` 记补算了哪些字段 |
 
 **为什么归因要预生成**：运营中心打开时不能等 LLM（E-06）。检测结果全部入库后，由一个汇总任务为当天每个核心层问题生成归因，写入 `attribution_analysis`（`UNIQUE(workspace_id, run_date, question_id)` 保证重跑不重复）。非深度思考模式下没有推理链，归因 `confidence` 应为 `low`（《Prompt 设计规范》§3.1）。
 
@@ -544,6 +564,42 @@ result = llm.run(task_type="attribution", variables={...},
 - [x] E-14 人工校正：详情页改判、随机抽检队列、按平台 × 字段的准确率；「确认无误」也计入准确率
 - [x] 前端：登录（MFA / 恢复码 / owner 首次绑定）、全局条、上述全部页面、知识库与问题配置基础表单
 - [ ] **服务器**：Nginx 托管 `web/dist` 并配好缓存与安全头（《部署与运维方案》§10.1）
+
+### M3 拆分与口径
+
+> 2026-10-13 开工。按是否依赖大模型分批，每批单独提交、推送，CI 全绿再进下一批。不依赖大模型的批次先做；网关先用 Mock 跑通，真实调用部署后在服务器上冒烟（§4.1）。
+
+**三个口径（2026-10-13 确认）**
+
+1. **一键动作 = 建「内容任务」**。文章生成在 M4，M3 的「生成改写版 / 强化版 / 应对内容 / 新内容」先建一条内容任务：`article` 行，`status='draft'`、正文为空，带 `source_type`、`source_ref`（诊断结论、平台、负面词、相关信源）、`target_question_id`、`target_keywords`。M4 直接在这条任务上生成正文。「查看检索词」这类动作直接跳转并带好筛选条件。同一建议重复点击返回已有任务，不重复建
+2. **建议 = 规则兜底 + 大模型补强**。规则按《管理端功能设计》§4.3 的诊断表生成，每条都对应一个系统能执行的动作，零成本、始终存在；大模型（`suggestion`）只能改写文字或补充建议，动作必须在允许清单里（《Prompt 设计规范》§3.2），不在清单里的丢弃。大模型没配置或调用失败时，运营中心照样可用
+3. **归因的粒度**。只做核心层，每个问题每天一次调用，把当天各平台的回答合在一起分析；当天所有平台都把本品排第一的问题跳过（记 `skipped`，省钱）。检测完成后自动预生成，重跑幂等（`UNIQUE(workspace_id, run_date, question_id)`）
+
+| 批次 | 需求 | 依赖大模型 |
+|---|---|---|
+| 1 监测分析补全 | D-08、D-09、E-04、E-10、B-20、E-12、E-13、D-07 | 否 |
+| 2 运营中心（规则部分） | E-05、E-07、E-08、E-09、D-02、D-03；E-03 的「一键建选题」改为建内容任务，随本批上线 | 否 |
+| 3 大模型网关 | §4.1 全部、C-09 | Mock 先行 |
+| 4 大模型功能 | E-06 归因、建议补强、B-04 能力降级 | 是 |
+| 5 系统管理（仅 owner） | H-07 – H-12、H-18、H-19、C-08 | 否 |
+| 6 补齐 MVP 简化项 | E-02（词云、改写模式）、E-14（快捷键、跨客户队列）、E-15、D-11 | 否 |
+| 7 收尾 | 文档回写、界面逐页验收、关键防线反向验证 | — |
+
+### M3 清单
+
+- [ ] 迁移 012：归因状态与结构化结果、候选池来源平台、`raw_answer.llm_filled`、路由参数、异步任务类型、默认路由与 LLM 单价（《数据库设计》§4 ⑨）
+- [ ] D-08 竞品排名 + 正负面关键词标签；D-09 视频统计 + 结论式提示
+- [ ] E-04 信源平台权重表（AI 平台 × 信源域名，引用率带 x/n）
+- [ ] E-10 竞品自动发现（`allRankings` 里没登记过的品牌）+ 确认 / 忽略；确认后重算历史排名的竞品标记
+- [ ] B-20 推荐追问回流候选池（入库时回流、历史回填命令、采纳 / 拒绝）
+- [ ] E-12 收录滞后期按平台汇总；E-13 Before/After + 对照组基线扣除 + 置信度标注
+- [ ] D-07 断层标注补「口径变更」（owner 手工登记）与「本地模型补算」两类
+- [ ] E-05 运营中心每日列表与规则摘要；E-08 证据链；E-07 每条建议带一键动作（内容任务或跳转）；E-09 负面词一键转内容任务；内容任务列表
+- [ ] D-02 异动一键跳运营中心；D-03 客户概览 + 七步引导
+- [ ] 大模型网关（§4.1）+ Mock + `sync-prompts` / `llm-smoke`；C-09 LLM 成本进成本中心
+- [ ] E-06 归因预生成 + 大模型补强建议；B-04 能力降级（Mock 的「能力缺失」模式验证）
+- [ ] H-07 / H-08 / H-09 任务与队列界面；H-10 告警规则与记录 + 指标类告警每日评估；H-11 数据源与能力矩阵、单价表、单价实测入口；H-12 切换断层提示；H-18 系统健康；H-19 字典维护；C-08 成本 / 服务费占比
+- [ ] E-02 词云与改写模式分析；E-14 快捷键与跨客户校正队列；E-15 准确率趋势；D-11 图表导出 PNG
 
 ---
 
