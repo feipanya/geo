@@ -3,6 +3,7 @@
 > FastAPI 实现，运行时以自动生成的 OpenAPI 为准；本文档定义**约定与端点清单**，用于开发前的范围确认。
 > 前端类型用 `openapi-typescript` 从 OpenAPI 生成，避免手写字段对不上。
 > 更新于 2026-10-10（文件签名 URL；MFA 恢复码；异步任务落表；回调日志要求）。
+> 更新于 2026-10-13（M2 已实现的端点按实际路径修正，标「M2」；与原清单不同的地方逐条说明）。
 
 ---
 
@@ -92,10 +93,15 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/admin/overview/cross-workspace` | **跨客户总览**：各客户昨日指标 + 环比 + 配额 + 待办数（后端算好，前端不算） |
-| GET | `/api/admin/overview/anomalies` | 今日异动 TOP N |
-| GET | `/api/admin/overview/todos` | 跨客户待办聚合 |
-| GET | `/api/admin/workspaces/{ws}/overview` | 单客户概览 + 七步引导完成状态 |
+| GET | `/api/admin/overview/cross-workspace` | **跨客户总览**（M2）：各客户 × 品牌近 N 日指标 + 显著性环比 + 配额 + 待办数 + 健康状态，**异动 TOP5、待办、成本概览在同一个响应里**（一页一次请求） |
+| GET | `/api/admin/overview/anomalies` | 今日异动 TOP N —— M2 并入 cross-workspace，单独端点暂不提供 |
+| GET | `/api/admin/overview/todos` | 跨客户待办聚合 —— 同上 |
+| GET | `/api/admin/workspaces/{ws}/overview` | 单客户概览 + 七步引导完成状态（M3） |
+| GET | `/api/admin/workspaces` | 当前用户可访问的客户及其品牌，供客户切换器（M2） |
+| GET | `/api/admin/status-bar` | 全局条：今日任务进度 · API 余额与提交暂停（仅 owner）· 近 24 小时告警（M2） |
+| GET | `/api/admin/dicts/platforms` | 已启用的平台字典，监测配置页用（M2） |
+
+以上跨客户接口只给内部账号（客户账号 403）。看了哪些客户的数据照样按 用户 × 客户 × 天 记审计。
 
 ---
 
@@ -165,14 +171,18 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `.../monitor/dashboard` | 指标看板（提及率、平均排名、Top1/3/10、情感） |
-| GET | `.../monitor/answers` | 问答明细列表 |
-| GET | `.../monitor/answers/{id}` | 单条详情 + **信源三色标记** |
-| GET | `.../monitor/trends` | 趋势（提及率/排名/位置/情感），**含数据断层标记** |
+| GET | `.../brands/{id}/monitor/dashboard` | 指标看板（M2）：提及率、平均排名、Top1/3/10、负面率、情感；每个比率带分子分母与显著性环比；按平台 / 层级拆分；对照组基线 |
+| GET | `.../brands/{id}/monitor/answers` | 问答明细列表（M2）：`days` 或 `start`/`end`，按平台、层级、问题、是否提及、四象限筛选 |
+| GET | `.../brands/{id}/monitor/answers/{answer_id}` | 单条详情 + **信源三色标记**（M2） |
+| GET | `.../brands/{id}/monitor/trends` | 趋势（M2）：四种指标的日值与 7 日滚动值一次返回，**含数据断层标记** |
+| GET | `.../brands/{id}/monitor/corrections/queue` | 人工校正随机抽检队列（M2，见下） |
+| GET | `.../brands/{id}/monitor/corrections/accuracy` | 按平台 × 字段的供应商判定准确率（M2） |
 | GET | `.../monitor/competitors` | 竞品排名 + 正负面关键词标签 |
 | GET | `.../monitor/sources` | 信源分析 |
 | GET | `.../monitor/videos` | 视频统计 + 结论式提示 |
-| POST | `.../monitor/answers/{id}/correct` | 人工校正 |
+| POST | `.../brands/{id}/monitor/answers/{answer_id}/correct` | 人工校正（M2）：`{field, value, note}`；提交与原判定相同的值 = 确认无误，计入准确率 |
+
+> 人工校正原计划放在 `/api/system/corrections/*`（仅 owner）。实现时改到品牌下：reviewer、operator 也有校正权限（`correct_answer`），按客户作用域走 RLS 更稳妥。跨客户的校正队列等有需要再加。
 
 **`answers/{id}` 的信源部分**（三色标记在后端算，前端只渲染）：
 
@@ -221,12 +231,13 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `.../search-keywords/graph` | **★ 检索词图谱**：词频、平台改写差异 |
-| GET | `.../search-keywords/gaps` | **★ 内容缺口**（高频但无覆盖） |
-| POST | `.../search-keywords/{kw}/to-article` | 缺口一键建选题 |
-| GET | `.../tracking/articles` | 作品引用追踪列表 |
-| GET | `.../tracking/articles/{id}` | 引用趋势、四象限、滞后期 |
-| GET | `.../tracking/quadrants` | 四象限汇总 |
+| GET | `.../brands/{id}/search-keywords/graph` | **★ 检索词图谱**（M2）：词频排行 + 同一问题在各平台的改写词 |
+| GET | `.../brands/{id}/search-keywords/gaps` | **★ 内容缺口**（M2）：高频但信源里从没出现过我的内容、也没有文章以它为目标的检索词 |
+| POST | `.../search-keywords/{kw}/to-article` | 缺口一键建选题（M4，随文章生成上线） |
+| GET | `.../brands/{id}/tracking/articles` | 作品引用追踪列表（M2）：被搜到 / 被引用 / 被引率 / 收录滞后期 / 每日被引 |
+| POST | `.../brands/{id}/tracking/articles` | **外部已发布文章登记**（F-18，M2）：URL、标题、发布时间（必须带时区）、目标问题 |
+| GET/PATCH/DELETE | `.../brands/{id}/tracking/articles/{article_url_id}` | 详情（引用趋势、按平台、目标问题上的四象限、滞后期、最近引用）/ 改标题等 / 取消追踪（M2） |
+| GET | `.../brands/{id}/tracking/quadrants` | 四象限汇总（M2）：整体 / 按平台 / 按问题 |
 | GET | `.../tracking/platform-weights` | **★ 信源平台权重表** |
 | GET | `.../tracking/before-after/{article_url_id}` | 效果归因（含对照组基线） |
 | POST | `.../articles/generate` | 生成文章（异步） |
@@ -257,7 +268,7 @@
 
 | 模块 | 端点 |
 |---|---|
-| 客户与套餐 | `GET/POST /api/system/workspaces`<br>`PATCH /api/system/workspaces/{id}`<br>`POST /api/system/workspaces/{id}/status`（状态机流转）<br>`GET /api/system/workspaces/expiring`（到期提醒） |
+| 客户与套餐 | `GET/POST /api/system/workspaces`<br>`GET/PATCH /api/system/workspaces/{ws_id}`<br>`POST /api/system/workspaces/{ws_id}/status`（状态机流转，非法流转 409 并给出可去的状态）<br>`GET /api/system/workspaces/expiring`（到期提醒；M2 先进总览待办）<br>（M2 已实现前三项。路径参数叫 `ws_id`：`workspace_id` 是 `/api/admin` 下按客户作用域的约定，越权测试按它枚举） |
 | 用户与权限 | `GET/POST /api/system/users`<br>`PATCH /api/system/users/{id}`<br>`POST /api/system/users/{id}/roles`<br>`POST /api/system/users/{id}/sessions/revoke`（强制下线）<br>`POST /api/system/invitations` |
 | 成本与配额 | `GET /api/system/cost/summary`（按客户拆分 + **服务费占比**）<br>`GET /api/system/cost/records`<br>`GET /api/system/balance`<br>`GET /api/system/reconciliation` |
 | 数据源 | `GET/PATCH /api/system/providers`<br>`POST /api/system/providers/{p}/measure-price` **★ 单价实测**<br>`GET/PUT /api/system/price-table` |

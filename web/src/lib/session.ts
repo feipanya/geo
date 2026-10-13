@@ -22,8 +22,13 @@ export async function bootstrap(): Promise<boolean> {
 }
 
 export async function loadContext(): Promise<void> {
-  session.me = await unwrap(api.GET("/api/auth/me"));
-  session.workspaces = session.me.user_type === "internal" ? await unwrap(api.GET("/api/admin/workspaces")) : [];
+  // 两个请求并行：跨境每个来回约 200ms，首屏少等一轮（I-01）。客户账号拿不到客户列表（403），按空处理
+  const [me, workspaces] = await Promise.all([
+    unwrap(api.GET("/api/auth/me")),
+    unwrap(api.GET("/api/admin/workspaces")).catch(() => [] as WorkspaceBrief[]),
+  ]);
+  session.me = me;
+  session.workspaces = me.user_type === "internal" ? workspaces : [];
   session.ready = true;
 }
 

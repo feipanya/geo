@@ -5,6 +5,7 @@
 > ⚠️ **本文于 2026-10-10 依据其余 9 份文档重建**（原稿未进仓库）。凡标「建议」的是新提出、尚未拍板的做法；标「待核对」的要等接入真实 API 后确认。若手上有原稿，以原稿为准合并。
 > 更新于 2026-10-10（第二轮：引用写入规则、异步任务、MFA 引导与恢复、指标计算、新增踩坑项、MVP 里程碑）。
 > 更新于 2026-10-12（M1 代码完成：§1.1 按实际结构修正、§2 新增 M1 踩坑、§3.3 / §3.6 按实现修正、§6 M1 清单、§8 待办）。
+> 更新于 2026-10-13（M2 代码完成：§1.1 补前端与新模块、§2 新增 M2 踩坑、§5 前端检查、§6 M2 清单、§8 待办）。
 
 ---
 
@@ -38,7 +39,8 @@ geo/
 │   │   └── schemas/             # 各分析类任务的输出 Schema
 │   ├── prompts/v1/*.md          # Prompt 基线文件（进版本库，见 §4.4）
 │   ├── services/                # 业务逻辑：monitoring/（规则、切批、入队、提交、轮询、入库、截图、回调）
-│   │                            #   / cost / finance（余额、对账、单价实测）/ alerts / diagnosis / article ...
+│   │                            #   / cost / finance（余额、对账、单价实测）/ alerts / metrics（§9 指标口径的唯一实现）
+│   │                            #   / analysis（四象限、检索词、作品引用）/ overview（跨客户总览）/ workspaces ...
 │   ├── tasks/                   # Celery 任务：薄壳，只调 services
 │   └── core/                    # money / timeutil / urlnorm / logging / errors / ratelimit（令牌桶）
 │                                #   / storage（OSS 走 S3 兼容接口，开发用本地目录）/ heartbeat
@@ -49,6 +51,8 @@ geo/
 │   ├── check_privileges.sql     # 《数据库设计》§5.1 权限自检
 │   ├── check_doc_sql_sync.py    # 迁移 SQL 与《数据库设计》一致性检查（CI）
 │   ├── check_code_rules.py      # 架构纪律静态检查（CI）
+│   ├── export_openapi.py        # 导出 OpenAPI 给前端生成类型（CI 校验生成物是否最新）
+│   ├── seed_demo.py             # 本地联调的演示数据（两个客户、三周 Mock 数据，走真实管道；生产拒绝执行）
 │   ├── idor_test.py             # 部署前钩子：权限自检 + 越权测试（A-10）
 │   ├── backup.sh                # 每日加密备份 + 上传（A-13）
 │   └── bench_gevent_db.py       # gevent + 数据库驱动协作性压测（I-03）
@@ -58,7 +62,9 @@ geo/
 │   ├── unit/
 │   ├── integration/             # 真实 PostgreSQL，应用以 geo_app 身份连接
 │   └── security/                # 越权测试：从 OpenAPI 自动枚举全部路由
-├── web/                         # Vue 3 SPA，类型由 openapi-typescript 生成
+├── web/                         # Vue 3 + Vite + TypeScript SPA（构建产物 dist/ 由 Nginx 托管）
+│   ├── openapi.json             # 后端接口快照；src/api/schema.d.ts 由它生成，不手写字段
+│   └── src/                     # api/（带自动续期的客户端）· lib/（登录态、加载态）· components/（图表、状态）· views/
 └── .env.example                 # 列全部配置项，不含真值
 ```
 
@@ -189,6 +195,19 @@ cli ──▶ services
 | `.env` 里留空的可选项（`GEO_PROVIDER=`、`CALLBACK_SECRET=`） | pydantic-settings 默认把空值当空字符串，枚举与最小长度校验失败，**照模板复制的 `.env` 启动不了** | `env_ignore_empty=True`：留空 = 未配置、取默认值；有单测直接解析 `.env.example` |
 | 心跳地址只从进程环境变量读 | 宝塔计划任务不带环境变量，`Settings` 也不会把 `.env` 里没声明的键导出，**外部心跳永远不报到**，心跳服务天天误报或干脆没人发现任务没跑 | `app/core/heartbeat.py` 先读环境变量、再读 `.env`；有单测 |
 | 截图 key 列用 `NULL` 同时表示「待转存」和「供应商没给截图」 | 没截图的结果被清扫任务反复扫描，堆积告警误报 | `NULL` = 待转存，`''` = 本条没有截图，其余为 OSS key，见 §3.6 |
+
+### M2 实际踩到
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| 指标直接读 `raw_answer` 的判定列 | 人工校正不回流，看板一直展示已知错误的判定 | 一律读 `answer_effective` 视图；它没有 ORM 模型，用 `table()` 描述列（`services/metrics.py`）。测试里校正一条，看板分子立刻加一 |
+| 汇总时对比率求平均 | 样本量不同的两天等权，结果偏向小样本（如 90% 与 10% 平均成 50%，实际是 18%） | 一律先加计数再算比率，`Counts` 只存计数（有单测） |
+| 看板默认窗口截到「今天」 | 数据日期晚于今天的测试数据（及时区边界上的数据）整窗为空 | 默认截到该品牌最近有数据的一天，接口同时返回 `latest_run_date` |
+| 自有域名、竞品域名、登记文章变了不重算 | 三色与四象限停在旧清单上，客户刚登记的文章永远「没被搜到」 | 同一事务里 `sources.reclassify` 重算该品牌历史信源 |
+| Vue 可选布尔 prop 缺省时被当成 `false` | 用 `!== false` 判断默认显示，结果筛选项全部消失 | `withDefaults` 显式给默认值 |
+| 路由还没解析完首个地址就挂载 | 首帧拿不到 `route.meta`，登录页被渲染成后台外壳并发出未登录请求 | 先 `router.isReady()` 再 `mount` |
+| TypeScript 7（原生重写版） | `openapi-typescript` 只认 TypeScript 5，类型生成失败 | 锁定 TypeScript 5.9.3；新增前端依赖同样只选发布满两周的版本 |
+| 在仓库目录里启动 Redis 再 `git add -A` | Redis 快照 `dump.rdb` 被提交进仓库 | 已加入 `.gitignore`；本地 Redis 用 `--dir` 指到仓库外 |
 
 ### 跨境与前端
 
@@ -449,6 +468,8 @@ result = llm.run(task_type="attribution", variables={...},
 | 迁移测试 | 空库 `upgrade head` → 权限自检 → `downgrade base` → 再 `upgrade head`（A-02） | 改迁移时 |
 | 越权测试 | `scripts/idor_test.py`：客户 A 的 token 遍历全部端点访问 B 的资源（A-10） | 每次部署前，失败即阻断 |
 | CI 静态规则 | 供应商字段名不出 `providers/molizhishu/`；禁 `date.today()`；金额不用 float；`client` 不 import `admin`；`system_session` 不出现在 `api/` | 每次提交 |
+| 前端 | 重新导出 OpenAPI 并生成类型，与仓库里的不一致即失败（改了接口忘了重新生成）；`vue-tsc` 类型检查；生产构建 | 每次提交 |
+| 界面验收 | `scripts/seed_demo.py` 造数据，Playwright 逐页截图（明暗两套、手机宽度），检查控制台错误、失败请求、横向溢出；生产构建在 CSP 下再走一遍 | 改界面时 |
 
 **部署前钩子**：`scripts/check_privileges.sql` → `scripts/idor_test.py`，任一失败中止发布（《运维手册》§4.1）。
 
@@ -506,6 +527,24 @@ result = llm.run(task_type="attribution", variables={...},
 - [ ] **服务器**：首次部署实测 OSS 上传与签名 URL（《部署与运维方案》§9）
 - [ ] 真实客户跑满两周，逐条通过《功能需求清单》§J 的 M1 门槛
 
+### M2 清单
+
+> 2026-10-13：代码部分完成（后端 130 个测试；前端类型检查与构建进 CI；用演示数据在浏览器里逐页验收过，明暗两套与手机宽度均无报错、无横向溢出）。
+> 演示数据下各聚合接口服务端耗时 15–86 ms；跨客户总览约每个客户 40 ms，15 个客户约 0.6 秒。前端主包 44 KB（gzip），每页 1–4 KB。
+
+- [x] H-01 / H-02 客户列表、状态机（试用 → 正式 → 暂停 → 已终止 → 已归档，非法流转 409）、单页新建（套餐、配额、服务费、服务期），变更全部写审计
+- [x] B-19 信源三色：登记文章链接 → 自有域名（可限定账号路径）→ 竞品域名 → 第三方；清单一变就重算历史
+- [x] F-18 外部已发布文章登记（拒绝短链与无时区的发布时间，规范化后去重），登记即进入引用追踪
+- [x] D-04 指标看板：每个比率带分子分母与显著性环比，按平台 / 层级拆分，对照组单列为基线，完成率 < 90% 标不完整
+- [x] D-05 问答明细：筛选（平台、层级、是否提及、四象限）+ 详情（原文高亮、信源三色与象限、证据链、截图签名链接）
+- [x] D-06 趋势：四种指标一次返回、7 日滚动为主线、标注不完整日期与换 Provider 的断层
+- [x] D-01 跨客户总览：健康状态（绿 / 黄 / 红及原因）、显著异动 TOP5、待办、成本概览（只给 owner）
+- [x] D-12 空态 / 加载态：骨架、3 秒慢网提示、错误重试、刷新保留旧内容
+- [x] E-01 四象限（整体 / 平台 / 问题）、E-02 检索词频排行与平台改写对比、E-03 覆盖缺口清单、E-11 作品引用追踪（被引率、收录滞后期、按平台、目标问题象限）
+- [x] E-14 人工校正：详情页改判、随机抽检队列、按平台 × 字段的准确率；「确认无误」也计入准确率
+- [x] 前端：登录（MFA / 恢复码 / owner 首次绑定）、全局条、上述全部页面、知识库与问题配置基础表单
+- [ ] **服务器**：Nginx 托管 `web/dist` 并配好缓存与安全头（《部署与运维方案》§10.1）
+
 ---
 
 ## 7. 开发约定
@@ -525,6 +564,8 @@ result = llm.run(task_type="attribution", variables={...},
 - [ ] 首次接入后录制真实响应，补全 §3.2 字段映射表中各列表的子字段
 - [ ] 向供应商确认 `consumerTaskId` 去重 / 查询能力（决定 §3.5 的最终方案）
 - [ ] 核对余额不足的错误码、对账汇总接口的口径（按任务日期还是扣费时间，影响跨零点任务的对账差异）
+- [ ] M2 有意简化、后续补齐：缺口「一键建选题」与负面词「生成应对内容」等 M4 文章生成；检索词聚合表 `search_keyword_stat`、`diagnosis`、`source_platform_weight` 目前现算，数据量上来、查询变慢再启用；人工校正快捷键；跨客户的校正队列（目前按品牌）；服务期到期的主动告警（目前进总览待办）
+- [ ] 负面率标红阈值默认 20%（`alert_rule.negative_spike.threshold.max_rate` 可覆盖），接真实数据后按客户行业校准
 
 ---
 

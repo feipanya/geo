@@ -391,6 +391,40 @@ location /hook/mlzs/ {
 - **轮换**：应用同时接受新旧两个密钥 → 在模力指数后台改回调地址 → 确认新地址收到回调后移除旧密钥
 - 若供应商支持请求头签名（待确认事项 #5），改用签名校验，路径不再带密钥
 
+### 10.1 前端托管（I-02：无 Node 常驻进程）
+
+构建在开发机或 CI 上做（`cd web && npm ci && npm run build`），只把 `web/dist/` 传到服务器；ARM 服务器上直接构建也可以（§4.3）。
+
+```nginx
+# server 块（与上面的 /hook/ 同一个 server）
+root /www/wwwroot/geo/web/dist;
+
+gzip on;
+gzip_types text/css application/javascript application/json image/svg+xml;
+
+# 文件名带内容哈希，可以长缓存；index.html 不缓存，发版后立即生效
+location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+}
+location / {
+    try_files $uri $uri/ /index.html;          # history 路由：刷新任意页面都回到 SPA
+    add_header Cache-Control "no-cache";
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'";
+    add_header X-Content-Type-Options nosniff;
+    add_header Referrer-Policy strict-origin-when-cross-origin;
+}
+location /api/ {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+- 首屏体积：主包约 44 KB（gzip），每个页面 1–4 KB，按路由懒加载；一个页面一到两个聚合请求（I-01）
+- 刷新页面时用 HttpOnly Cookie 换 Access Token，Cookie 限定 `/api/auth` 路径、`SameSite=Strict`，前端和接口必须同域
+- `style-src 'unsafe-inline'`：组件用了行内 style 属性（图表的宽度与颜色），脚本仍然只允许同源
+
 ---
 
 ## 11. 目录与备份

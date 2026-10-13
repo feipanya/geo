@@ -15,6 +15,22 @@ cp .env.example .env            # 按注释填值，chmod 600 .env
 .venv/bin/uvicorn app.main:app --reload                       # 接口文档：http://127.0.0.1:8000/api/docs
 ```
 
+前端（Node 22）：
+
+```bash
+cd web && npm ci
+npm run dev        # http://localhost:5173，/api 代理到 127.0.0.1:8000
+npm run build      # 类型检查 + 生产构建，产物在 web/dist（由 Nginx 托管）
+```
+
+改了后端接口后重新生成前端类型（CI 会检查是否最新）：
+
+```bash
+.venv/bin/python scripts/export_openapi.py web/openapi.json && (cd web && npm run gen:api)
+```
+
+想要有数据可看：`.venv/bin/python scripts/seed_demo.py --password '<owner 密码>'` 造两个客户、三周 Mock 检测数据（只在非生产、Mock 数据源下可用），会打印 owner 的登录邮箱与 MFA 密钥。
+
 ## 检查与测试
 
 ```bash
