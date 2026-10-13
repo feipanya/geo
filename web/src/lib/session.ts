@@ -1,0 +1,66 @@
+// 登录态与全局上下文（当前用户、可访问的客户与品牌）。不用状态库：几项全局状态，一个 reactive 足够。
+import { reactive } from "vue";
+import { api, refreshAccessToken, setAccessToken, unwrap, type Schemas } from "../api/client";
+
+type Me = Schemas["MeOut"];
+type WorkspaceBrief = Schemas["WorkspaceBrief"];
+
+export const session = reactive({
+  me: null as Me | null,
+  workspaces: [] as WorkspaceBrief[],
+  ready: false,
+});
+
+export async function bootstrap(): Promise<boolean> {
+  // 刷新页面后内存里的 token 没了，用 Cookie 换一个；换不到就是未登录
+  if (!(await refreshAccessToken())) {
+    session.ready = true;
+    return false;
+  }
+  await loadContext();
+  return true;
+}
+
+export async function loadContext(): Promise<void> {
+  session.me = await unwrap(api.GET("/api/auth/me"));
+  session.workspaces = session.me.user_type === "internal" ? await unwrap(api.GET("/api/admin/workspaces")) : [];
+  session.ready = true;
+}
+
+export async function signedIn(accessToken: string): Promise<void> {
+  setAccessToken(accessToken);
+  await loadContext();
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await api.POST("/api/auth/logout");
+  } finally {
+    setAccessToken(null);
+    session.me = null;
+    session.workspaces = [];
+  }
+}
+
+export function workspaceById(id: number): WorkspaceBrief | undefined {
+  return session.workspaces.find((w) => w.id === id);
+}
+
+const LAST_KEY = "geo.last";
+
+export function rememberContext(ws: number, brand: number): void {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify({ ws, brand }));
+  } catch {
+    /* 隐私模式等情况下存不了，无所谓 */
+  }
+}
+
+export function lastContext(): { ws: number; brand: number } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null");
+    return v && typeof v.ws === "number" && typeof v.brand === "number" ? v : null;
+  } catch {
+    return null;
+  }
+}

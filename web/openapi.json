@@ -1,0 +1,9464 @@
+{
+ "components": {
+  "schemas": {
+   "AcceptInvitationIn": {
+    "properties": {
+     "display_name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "password": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 200,
+      "minLength": 10,
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "password"
+    ],
+    "title": "AcceptInvitationIn",
+    "type": "object"
+   },
+   "AccuracyRow": {
+    "properties": {
+     "accuracy": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accuracy"
+     },
+     "changed": {
+      "title": "Changed",
+      "type": "integer"
+     },
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "reviewed": {
+      "title": "Reviewed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "platform_code",
+     "platform_name",
+     "field",
+     "reviewed",
+     "changed",
+     "accuracy"
+    ],
+    "title": "AccuracyRow",
+    "type": "object"
+   },
+   "AlertOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "level": {
+      "title": "Level",
+      "type": "string"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "triggered_at": {
+      "format": "date-time",
+      "title": "Triggered At",
+      "type": "string"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
+     }
+    },
+    "required": [
+     "id",
+     "level",
+     "title",
+     "message",
+     "workspace_id",
+     "triggered_at"
+    ],
+    "title": "AlertOut",
+    "type": "object"
+   },
+   "AliasIn": {
+    "properties": {
+     "alias": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Alias",
+      "type": "string"
+     },
+     "is_primary": {
+      "default": false,
+      "title": "Is Primary",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "alias"
+    ],
+    "title": "AliasIn",
+    "type": "object"
+   },
+   "AliasOut": {
+    "properties": {
+     "alias": {
+      "title": "Alias",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_primary": {
+      "title": "Is Primary",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "alias",
+     "is_primary"
+    ],
+    "title": "AliasOut",
+    "type": "object"
+   },
+   "AnomalyOut": {
+    "properties": {
+     "brand_id": {
+      "title": "Brand Id",
+      "type": "integer"
+     },
+     "brand_name": {
+      "title": "Brand Name",
+      "type": "string"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "question_id": {
+      "title": "Question Id",
+      "type": "integer"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "workspace_name",
+     "brand_id",
+     "brand_name",
+     "question_id",
+     "question",
+     "mention_rate"
+    ],
+    "title": "AnomalyOut",
+    "type": "object"
+   },
+   "AnswerDetail": {
+    "properties": {
+     "answer_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer Text"
+     },
+     "api_mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Api Mention Position"
+     },
+     "api_sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Api Sentiment"
+     },
+     "corrections": {
+      "items": {
+       "$ref": "#/components/schemas/CorrectionOut"
+      },
+      "title": "Corrections",
+      "type": "array"
+     },
+     "evidence": {
+      "$ref": "#/components/schemas/EvidenceOut"
+     },
+     "highlight_competitors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Highlight Competitors",
+      "type": "array"
+     },
+     "highlight_own": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Highlight Own",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_corrected": {
+      "title": "Is Corrected",
+      "type": "boolean"
+     },
+     "keyword_evals": {
+      "items": {
+       "$ref": "#/components/schemas/KeywordEvalOut"
+      },
+      "title": "Keyword Evals",
+      "type": "array"
+     },
+     "mention_context": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Context"
+     },
+     "mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Position"
+     },
+     "mode": {
+      "title": "Mode",
+      "type": "string"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "quadrant": {
+      "title": "Quadrant",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "question_id": {
+      "title": "Question Id",
+      "type": "integer"
+     },
+     "rankings": {
+      "items": {
+       "$ref": "#/components/schemas/RankingOut"
+      },
+      "title": "Rankings",
+      "type": "array"
+     },
+     "reasoning_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reasoning Text"
+     },
+     "recommended_questions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Recommended Questions",
+      "type": "array"
+     },
+     "references": {
+      "items": {
+       "$ref": "#/components/schemas/ReferenceOut"
+      },
+      "title": "References",
+      "type": "array"
+     },
+     "region_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Code"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "search_keywords": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Search Keywords",
+      "type": "array"
+     },
+     "sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentiment"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "string"
+     },
+     "videos": {
+      "items": {
+       "$ref": "#/components/schemas/VideoOut"
+      },
+      "title": "Videos",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "run_date",
+     "question_id",
+     "question",
+     "tier",
+     "platform_code",
+     "platform_name",
+     "mode",
+     "region_code",
+     "answer_text",
+     "reasoning_text",
+     "mention_position",
+     "sentiment",
+     "api_mention_position",
+     "api_sentiment",
+     "is_corrected",
+     "mention_context",
+     "search_keywords",
+     "recommended_questions",
+     "quadrant",
+     "highlight_own",
+     "highlight_competitors",
+     "references",
+     "rankings",
+     "keyword_evals",
+     "videos",
+     "corrections",
+     "evidence"
+    ],
+    "title": "AnswerDetail",
+    "type": "object"
+   },
+   "AnswerItem": {
+    "properties": {
+     "has_screenshot": {
+      "title": "Has Screenshot",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_corrected": {
+      "title": "Is Corrected",
+      "type": "boolean"
+     },
+     "mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Position"
+     },
+     "mode": {
+      "title": "Mode",
+      "type": "string"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "quadrant": {
+      "title": "Quadrant",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "question_id": {
+      "title": "Question Id",
+      "type": "integer"
+     },
+     "refs": {
+      "$ref": "#/components/schemas/RefCounts"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentiment"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "run_date",
+     "question_id",
+     "question",
+     "tier",
+     "platform_code",
+     "platform_name",
+     "mode",
+     "mention_position",
+     "sentiment",
+     "is_corrected",
+     "quadrant",
+     "refs",
+     "has_screenshot"
+    ],
+    "title": "AnswerItem",
+    "type": "object"
+   },
+   "AnswerPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AnswerItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "window",
+     "items",
+     "total",
+     "page",
+     "page_size"
+    ],
+    "title": "AnswerPage",
+    "type": "object"
+   },
+   "AvgRankOut": {
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "previous": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous"
+     },
+     "previous_n": {
+      "title": "Previous N",
+      "type": "integer"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value",
+     "n",
+     "previous",
+     "previous_n"
+    ],
+    "title": "AvgRankOut",
+    "type": "object"
+   },
+   "BatchTierIn": {
+    "properties": {
+     "question_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "title": "Question Ids",
+      "type": "array"
+     },
+     "tier": {
+      "enum": [
+       "core",
+       "important",
+       "longtail",
+       "control"
+      ],
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question_ids",
+     "tier"
+    ],
+    "title": "BatchTierIn",
+    "type": "object"
+   },
+   "BrandBrief": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "BrandBrief",
+    "type": "object"
+   },
+   "BrandIn": {
+    "properties": {
+     "company": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "domain": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Domain"
+     },
+     "intro": {
+      "anyOf": [
+       {
+        "maxLength": 5000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intro"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "BrandIn",
+    "type": "object"
+   },
+   "BrandOut": {
+    "properties": {
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "domain": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Domain"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "intro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intro"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "domain",
+     "company",
+     "intro",
+     "is_active"
+    ],
+    "title": "BrandOut",
+    "type": "object"
+   },
+   "BrandPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/BrandOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "page_size"
+    ],
+    "title": "BrandPage",
+    "type": "object"
+   },
+   "ChangePasswordIn": {
+    "properties": {
+     "new_password": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "New Password",
+      "type": "string"
+     },
+     "old_password": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Old Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "old_password",
+     "new_password"
+    ],
+    "title": "ChangePasswordIn",
+    "type": "object"
+   },
+   "CitationStats": {
+    "properties": {
+     "citation_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Citation Rate"
+     },
+     "cited": {
+      "title": "Cited",
+      "type": "integer"
+     },
+     "cited_with_mention": {
+      "title": "Cited With Mention",
+      "type": "integer"
+     },
+     "referenced": {
+      "title": "Referenced",
+      "type": "integer"
+     },
+     "valid_answers": {
+      "title": "Valid Answers",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "referenced",
+     "cited",
+     "cited_with_mention",
+     "valid_answers",
+     "citation_rate"
+    ],
+    "title": "CitationStats",
+    "type": "object"
+   },
+   "CitingAnswer": {
+    "properties": {
+     "answer_id": {
+      "title": "Answer Id",
+      "type": "integer"
+     },
+     "is_cited": {
+      "title": "Is Cited",
+      "type": "boolean"
+     },
+     "mentioned": {
+      "title": "Mentioned",
+      "type": "boolean"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "answer_id",
+     "run_date",
+     "platform_code",
+     "question",
+     "is_cited",
+     "mentioned"
+    ],
+    "title": "CitingAnswer",
+    "type": "object"
+   },
+   "CompetitorIn": {
+    "properties": {
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Aliases",
+      "type": "array"
+     },
+     "domains": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Domains",
+      "type": "array"
+     },
+     "intro": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intro"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "CompetitorIn",
+    "type": "object"
+   },
+   "CompetitorOut": {
+    "properties": {
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Aliases",
+      "type": "array"
+     },
+     "domains": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Domains",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "intro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intro"
+     },
+     "is_auto_found": {
+      "title": "Is Auto Found",
+      "type": "boolean"
+     },
+     "is_confirmed": {
+      "title": "Is Confirmed",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "intro",
+     "domains",
+     "aliases",
+     "is_auto_found",
+     "is_confirmed"
+    ],
+    "title": "CompetitorOut",
+    "type": "object"
+   },
+   "CompetitorPatch": {
+    "properties": {
+     "aliases": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aliases"
+     },
+     "domains": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Domains"
+     },
+     "intro": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Intro"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "title": "CompetitorPatch",
+    "type": "object"
+   },
+   "CorrectionIn": {
+    "properties": {
+     "field": {
+      "enum": [
+       "mention_position",
+       "sentiment"
+      ],
+      "title": "Field",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "mention_position：1–100 或 null（改判未提及）；sentiment：三选一或 null",
+      "title": "Value"
+     }
+    },
+    "required": [
+     "field",
+     "value"
+    ],
+    "title": "CorrectionIn",
+    "type": "object"
+   },
+   "CorrectionOut": {
+    "properties": {
+     "corrected_by": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Corrected By"
+     },
+     "corrected_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Corrected Value"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "original_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Original Value"
+     }
+    },
+    "required": [
+     "field",
+     "original_value",
+     "corrected_value",
+     "note",
+     "corrected_by",
+     "created_at"
+    ],
+    "title": "CorrectionOut",
+    "type": "object"
+   },
+   "CorrectionResult": {
+    "properties": {
+     "answer_id": {
+      "title": "Answer Id",
+      "type": "integer"
+     },
+     "is_corrected": {
+      "title": "Is Corrected",
+      "type": "boolean"
+     },
+     "mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Position"
+     },
+     "sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentiment"
+     }
+    },
+    "required": [
+     "answer_id",
+     "mention_position",
+     "sentiment",
+     "is_corrected"
+    ],
+    "title": "CorrectionResult",
+    "type": "object"
+   },
+   "CostOverview": {
+    "properties": {
+     "by_workspace": {
+      "items": {
+       "$ref": "#/components/schemas/CostShare"
+      },
+      "title": "By Workspace",
+      "type": "array"
+     },
+     "month_total": {
+      "title": "Month Total",
+      "type": "string"
+     },
+     "projected_month_total": {
+      "title": "Projected Month Total",
+      "type": "string"
+     }
+    },
+    "required": [
+     "month_total",
+     "projected_month_total",
+     "by_workspace"
+    ],
+    "title": "CostOverview",
+    "type": "object"
+   },
+   "CostShare": {
+    "properties": {
+     "amount": {
+      "title": "Amount",
+      "type": "string"
+     },
+     "cost_to_fee": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost To Fee"
+     },
+     "service_fee": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Fee"
+     },
+     "share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "workspace_name",
+     "amount",
+     "share",
+     "service_fee",
+     "cost_to_fee"
+    ],
+    "title": "CostShare",
+    "type": "object"
+   },
+   "CountOut": {
+    "properties": {
+     "updated": {
+      "title": "Updated",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "updated"
+    ],
+    "title": "CountOut",
+    "type": "object"
+   },
+   "CrossWorkspaceOut": {
+    "properties": {
+     "anomalies": {
+      "items": {
+       "$ref": "#/components/schemas/AnomalyOut"
+      },
+      "title": "Anomalies",
+      "type": "array"
+     },
+     "cost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CostOverview"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/OverviewRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "thresholds": {
+      "additionalProperties": true,
+      "title": "Thresholds",
+      "type": "object"
+     },
+     "todos": {
+      "items": {
+       "$ref": "#/components/schemas/TodoOut"
+      },
+      "title": "Todos",
+      "type": "array"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "window",
+     "rows",
+     "anomalies",
+     "todos",
+     "cost",
+     "thresholds"
+    ],
+    "title": "CrossWorkspaceOut",
+    "type": "object"
+   },
+   "DailyPoint": {
+    "properties": {
+     "cited": {
+      "title": "Cited",
+      "type": "integer"
+     },
+     "referenced": {
+      "title": "Referenced",
+      "type": "integer"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "valid_answers": {
+      "title": "Valid Answers",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "run_date",
+     "referenced",
+     "cited",
+     "valid_answers"
+    ],
+    "title": "DailyPoint",
+    "type": "object"
+   },
+   "DashboardOut": {
+    "properties": {
+     "avg_rank": {
+      "$ref": "#/components/schemas/AvgRankOut"
+     },
+     "brand_id": {
+      "title": "Brand Id",
+      "type": "integer"
+     },
+     "by_platform": {
+      "items": {
+       "$ref": "#/components/schemas/GroupMetrics"
+      },
+      "title": "By Platform",
+      "type": "array"
+     },
+     "by_tier": {
+      "items": {
+       "$ref": "#/components/schemas/GroupMetrics"
+      },
+      "title": "By Tier",
+      "type": "array"
+     },
+     "control_baseline": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GroupMetrics"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "latest_run_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Run Date"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "previous_sample": {
+      "$ref": "#/components/schemas/SampleOut"
+     },
+     "previous_window": {
+      "$ref": "#/components/schemas/WindowOut"
+     },
+     "sample": {
+      "$ref": "#/components/schemas/SampleOut"
+     },
+     "sentiment": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/RateOut"
+      },
+      "title": "Sentiment",
+      "type": "object"
+     },
+     "thresholds": {
+      "additionalProperties": true,
+      "title": "Thresholds",
+      "type": "object"
+     },
+     "top10_rate": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "top1_rate": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "brand_id",
+     "latest_run_date",
+     "window",
+     "previous_window",
+     "sample",
+     "previous_sample",
+     "mention_rate",
+     "top1_rate",
+     "top3_rate",
+     "top10_rate",
+     "negative_rate",
+     "avg_rank",
+     "sentiment",
+     "by_platform",
+     "by_tier",
+     "control_baseline",
+     "thresholds"
+    ],
+    "title": "DashboardOut",
+    "type": "object"
+   },
+   "EstimateIn": {
+    "properties": {
+     "configs": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/MonitorConfigIn"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "未保存的配置；不传则用已保存的",
+      "title": "Configs"
+     }
+    },
+    "title": "EstimateIn",
+    "type": "object"
+   },
+   "EstimateOut": {
+    "properties": {
+     "breakdown": {
+      "items": {
+       "$ref": "#/components/schemas/TierBreakdown"
+      },
+      "title": "Breakdown",
+      "type": "array"
+     },
+     "default_price_used": {
+      "description": "这些 平台/模式 还没有实测单价，按基础价估算",
+      "items": {
+       "type": "string"
+      },
+      "title": "Default Price Used",
+      "type": "array"
+     },
+     "monthly_calls": {
+      "title": "Monthly Calls",
+      "type": "integer"
+     },
+     "monthly_cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Cost"
+     },
+     "quota": {
+      "$ref": "#/components/schemas/QuotaOut"
+     }
+    },
+    "required": [
+     "monthly_calls",
+     "monthly_cost",
+     "breakdown",
+     "quota",
+     "default_price_used"
+    ],
+    "title": "EstimateOut",
+    "type": "object"
+   },
+   "EvidenceOut": {
+    "properties": {
+     "completed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completed At"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     },
+     "provider_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Version"
+     },
+     "screenshot_status": {
+      "enum": [
+       "ready",
+       "pending",
+       "none"
+      ],
+      "title": "Screenshot Status",
+      "type": "string"
+     },
+     "screenshot_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Screenshot Url"
+     },
+     "share_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share Url"
+     }
+    },
+    "required": [
+     "screenshot_url",
+     "screenshot_status",
+     "share_url",
+     "provider",
+     "provider_version",
+     "completed_at"
+    ],
+    "title": "EvidenceOut",
+    "type": "object"
+   },
+   "ExternalArticleIn": {
+    "properties": {
+     "platform_type": {
+      "anyOf": [
+       {
+        "enum": [
+         "official_site",
+         "wechat_mp",
+         "zhihu",
+         "baijiahao",
+         "bilibili",
+         "toutiao",
+         "other"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform Type"
+     },
+     "published_at": {
+      "description": "发布时间，滞后期与 Before/After 的起点，补不回来，务必填准",
+      "format": "date-time",
+      "title": "Published At",
+      "type": "string"
+     },
+     "target_question_id": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Question Id"
+     },
+     "title": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "maxLength": 2000,
+      "minLength": 8,
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "title",
+     "published_at"
+    ],
+    "title": "ExternalArticleIn",
+    "type": "object"
+   },
+   "ExternalArticlePatch": {
+    "properties": {
+     "platform_type": {
+      "anyOf": [
+       {
+        "enum": [
+         "official_site",
+         "wechat_mp",
+         "zhihu",
+         "baijiahao",
+         "bilibili",
+         "toutiao",
+         "other"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform Type"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "target_question_id": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Question Id"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "title": "ExternalArticlePatch",
+    "type": "object"
+   },
+   "GroupMetrics": {
+    "properties": {
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "sample": {
+      "$ref": "#/components/schemas/SampleOut"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "sample",
+     "mention_rate",
+     "avg_rank",
+     "top3_rate",
+     "negative_rate"
+    ],
+    "title": "GroupMetrics",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "ImportIn": {
+    "properties": {
+     "csv": {
+      "description": "表头：text[,tier,use_reasoning,region_code]",
+      "maxLength": 2000000,
+      "minLength": 1,
+      "title": "Csv",
+      "type": "string"
+     }
+    },
+    "required": [
+     "csv"
+    ],
+    "title": "ImportIn",
+    "type": "object"
+   },
+   "ImportOut": {
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "skipped_duplicates": {
+      "title": "Skipped Duplicates",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "created",
+     "skipped_duplicates"
+    ],
+    "title": "ImportOut",
+    "type": "object"
+   },
+   "InvitationIn": {
+    "properties": {
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     },
+     "role": {
+      "$ref": "#/components/schemas/Role"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
+     }
+    },
+    "required": [
+     "email",
+     "role"
+    ],
+    "title": "InvitationIn",
+    "type": "object"
+   },
+   "InvitationOut": {
+    "properties": {
+     "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "expires_at"
+    ],
+    "title": "InvitationOut",
+    "type": "object"
+   },
+   "KeywordEvalOut": {
+    "properties": {
+     "context": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Context"
+     },
+     "keyword": {
+      "title": "Keyword",
+      "type": "string"
+     },
+     "nature": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nature"
+     }
+    },
+    "required": [
+     "keyword",
+     "nature",
+     "context"
+    ],
+    "title": "KeywordEvalOut",
+    "type": "object"
+   },
+   "KeywordGap": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "keyword": {
+      "title": "Keyword",
+      "type": "string"
+     },
+     "occurrence": {
+      "title": "Occurrence",
+      "type": "integer"
+     },
+     "platforms": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Platforms",
+      "type": "array"
+     },
+     "questions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Questions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "keyword",
+     "occurrence",
+     "answers",
+     "platforms",
+     "questions"
+    ],
+    "title": "KeywordGap",
+    "type": "object"
+   },
+   "KeywordGapsOut": {
+    "properties": {
+     "covered_count": {
+      "title": "Covered Count",
+      "type": "integer"
+     },
+     "gaps": {
+      "items": {
+       "$ref": "#/components/schemas/KeywordGap"
+      },
+      "title": "Gaps",
+      "type": "array"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "window",
+     "rule",
+     "gaps",
+     "covered_count"
+    ],
+    "title": "KeywordGapsOut",
+    "type": "object"
+   },
+   "KeywordGraphOut": {
+    "properties": {
+     "keywords": {
+      "items": {
+       "$ref": "#/components/schemas/KeywordStat"
+      },
+      "title": "Keywords",
+      "type": "array"
+     },
+     "platforms": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Platforms",
+      "type": "object"
+     },
+     "rewrites": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionRewrite"
+      },
+      "title": "Rewrites",
+      "type": "array"
+     },
+     "total_answers": {
+      "title": "Total Answers",
+      "type": "integer"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "window",
+     "platforms",
+     "total_answers",
+     "keywords",
+     "rewrites"
+    ],
+    "title": "KeywordGraphOut",
+    "type": "object"
+   },
+   "KeywordStat": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "by_platform": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "By Platform",
+      "type": "object"
+     },
+     "keyword": {
+      "title": "Keyword",
+      "type": "string"
+     },
+     "occurrence": {
+      "title": "Occurrence",
+      "type": "integer"
+     },
+     "questions": {
+      "title": "Questions",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "keyword",
+     "occurrence",
+     "answers",
+     "questions",
+     "by_platform"
+    ],
+    "title": "KeywordStat",
+    "type": "object"
+   },
+   "LoginIn": {
+    "properties": {
+     "email": {
+      "format": "email",
+      "title": "Email",
+      "type": "string"
+     },
+     "mfa_code": {
+      "anyOf": [
+       {
+        "maxLength": 10,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mfa Code"
+     },
+     "password": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string"
+     },
+     "recovery_code": {
+      "anyOf": [
+       {
+        "maxLength": 20,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recovery Code"
+     }
+    },
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginIn",
+    "type": "object"
+   },
+   "MeOut": {
+    "properties": {
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_owner": {
+      "title": "Is Owner",
+      "type": "boolean"
+     },
+     "user_type": {
+      "title": "User Type",
+      "type": "string"
+     },
+     "workspaces": {
+      "items": {
+       "$ref": "#/components/schemas/WorkspaceRoleOut"
+      },
+      "title": "Workspaces",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "email",
+     "display_name",
+     "user_type",
+     "is_owner",
+     "workspaces"
+    ],
+    "title": "MeOut",
+    "type": "object"
+   },
+   "MfaSetupIn": {
+    "properties": {
+     "setup_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Setup Token"
+     }
+    },
+    "title": "MfaSetupIn",
+    "type": "object"
+   },
+   "MfaSetupOut": {
+    "properties": {
+     "otpauth_uri": {
+      "title": "Otpauth Uri",
+      "type": "string"
+     },
+     "secret": {
+      "title": "Secret",
+      "type": "string"
+     }
+    },
+    "required": [
+     "secret",
+     "otpauth_uri"
+    ],
+    "title": "MfaSetupOut",
+    "type": "object"
+   },
+   "MfaVerifyIn": {
+    "properties": {
+     "code": {
+      "maxLength": 10,
+      "minLength": 6,
+      "title": "Code",
+      "type": "string"
+     },
+     "setup_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Setup Token"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "title": "MfaVerifyIn",
+    "type": "object"
+   },
+   "MfaVerifyOut": {
+    "properties": {
+     "access_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Access Token"
+     },
+     "expires_in": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires In"
+     },
+     "recovery_codes": {
+      "description": "只展示这一次，请存进密码管理器",
+      "items": {
+       "type": "string"
+      },
+      "title": "Recovery Codes",
+      "type": "array"
+     },
+     "token_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Token Type"
+     }
+    },
+    "required": [
+     "recovery_codes"
+    ],
+    "title": "MfaVerifyOut",
+    "type": "object"
+   },
+   "Milestones": {
+    "description": "收录滞后期四时点（《技术方案》§10）：发文 → 首次被搜到 → 首次被引用 → 首次带来提及。",
+    "properties": {
+     "days_to_cited": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Cited"
+     },
+     "days_to_mention": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Mention"
+     },
+     "days_to_referenced": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Referenced"
+     },
+     "first_cited": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Cited"
+     },
+     "first_mention": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Mention"
+     },
+     "first_referenced": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Referenced"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     }
+    },
+    "required": [
+     "published_at",
+     "first_referenced",
+     "first_cited",
+     "first_mention",
+     "days_to_referenced",
+     "days_to_cited",
+     "days_to_mention"
+    ],
+    "title": "Milestones",
+    "type": "object"
+   },
+   "MonitorConfigIn": {
+    "properties": {
+     "dual_device": {
+      "default": false,
+      "title": "Dual Device",
+      "type": "boolean"
+     },
+     "frequency_detail": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frequency Detail"
+     },
+     "frequency_type": {
+      "enum": [
+       "daily",
+       "weekly",
+       "monthly"
+      ],
+      "title": "Frequency Type",
+      "type": "string"
+     },
+     "is_active": {
+      "default": true,
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "mode": {
+      "default": "search",
+      "enum": [
+       "search",
+       "reasoning_search"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "platform_codes": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Platform Codes",
+      "type": "array"
+     },
+     "screenshot": {
+      "default": 1,
+      "enum": [
+       0,
+       1,
+       2
+      ],
+      "title": "Screenshot",
+      "type": "integer"
+     },
+     "tier": {
+      "enum": [
+       "core",
+       "important",
+       "longtail",
+       "control"
+      ],
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tier",
+     "platform_codes",
+     "frequency_type"
+    ],
+    "title": "MonitorConfigIn",
+    "type": "object"
+   },
+   "MonitorConfigOut": {
+    "properties": {
+     "dual_device": {
+      "default": false,
+      "title": "Dual Device",
+      "type": "boolean"
+     },
+     "frequency_detail": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frequency Detail"
+     },
+     "frequency_type": {
+      "enum": [
+       "daily",
+       "weekly",
+       "monthly"
+      ],
+      "title": "Frequency Type",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_active": {
+      "default": true,
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "mode": {
+      "default": "search",
+      "enum": [
+       "search",
+       "reasoning_search"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "platform_codes": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Platform Codes",
+      "type": "array"
+     },
+     "screenshot": {
+      "default": 1,
+      "enum": [
+       0,
+       1,
+       2
+      ],
+      "title": "Screenshot",
+      "type": "integer"
+     },
+     "tier": {
+      "enum": [
+       "core",
+       "important",
+       "longtail",
+       "control"
+      ],
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tier",
+     "platform_codes",
+     "frequency_type",
+     "id"
+    ],
+    "title": "MonitorConfigOut",
+    "type": "object"
+   },
+   "OverviewRow": {
+    "properties": {
+     "avg_rank": {
+      "$ref": "#/components/schemas/AvgRankOut"
+     },
+     "brand_id": {
+      "title": "Brand Id",
+      "type": "integer"
+     },
+     "brand_name": {
+      "title": "Brand Name",
+      "type": "string"
+     },
+     "health": {
+      "title": "Health",
+      "type": "string"
+     },
+     "health_reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Health Reasons",
+      "type": "array"
+     },
+     "latest_run_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Run Date"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "month_calls": {
+      "title": "Month Calls",
+      "type": "integer"
+     },
+     "month_cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Month Cost"
+     },
+     "monthly_quota": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Quota"
+     },
+     "negative_alert": {
+      "title": "Negative Alert",
+      "type": "boolean"
+     },
+     "sample": {
+      "$ref": "#/components/schemas/SampleOut"
+     },
+     "sentiment": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/RateOut"
+      },
+      "title": "Sentiment",
+      "type": "object"
+     },
+     "todo_count": {
+      "title": "Todo Count",
+      "type": "integer"
+     },
+     "top10_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "top1_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     },
+     "workspace_status": {
+      "title": "Workspace Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "workspace_name",
+     "workspace_status",
+     "brand_id",
+     "brand_name",
+     "health",
+     "health_reasons",
+     "latest_run_date",
+     "sample",
+     "mention_rate",
+     "avg_rank",
+     "top1_rate",
+     "top3_rate",
+     "top10_rate",
+     "sentiment",
+     "negative_alert",
+     "month_calls",
+     "monthly_quota",
+     "month_cost",
+     "todo_count"
+    ],
+    "title": "OverviewRow",
+    "type": "object"
+   },
+   "OwnedDomainIn": {
+    "properties": {
+     "account_name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Name"
+     },
+     "domain": {
+      "description": "域名或任意一个该站点的链接",
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Domain",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "platform_type": {
+      "enum": [
+       "official_site",
+       "wechat_mp",
+       "zhihu",
+       "baijiahao",
+       "bilibili",
+       "toutiao",
+       "other"
+      ],
+      "title": "Platform Type",
+      "type": "string"
+     },
+     "url_prefix": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "可选：限定到账号路径",
+      "title": "Url Prefix"
+     }
+    },
+    "required": [
+     "domain",
+     "platform_type"
+    ],
+    "title": "OwnedDomainIn",
+    "type": "object"
+   },
+   "OwnedDomainOut": {
+    "properties": {
+     "account_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Name"
+     },
+     "domain": {
+      "title": "Domain",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "platform_type": {
+      "title": "Platform Type",
+      "type": "string"
+     },
+     "url_prefix": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url Prefix"
+     }
+    },
+    "required": [
+     "id",
+     "domain",
+     "platform_type",
+     "url_prefix",
+     "account_name",
+     "note"
+    ],
+    "title": "OwnedDomainOut",
+    "type": "object"
+   },
+   "PlatformCitation": {
+    "properties": {
+     "cited": {
+      "title": "Cited",
+      "type": "integer"
+     },
+     "cited_with_mention": {
+      "title": "Cited With Mention",
+      "type": "integer"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "referenced": {
+      "title": "Referenced",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "platform_code",
+     "platform_name",
+     "referenced",
+     "cited",
+     "cited_with_mention"
+    ],
+    "title": "PlatformCitation",
+    "type": "object"
+   },
+   "PlatformOut": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "is_mobile": {
+      "title": "Is Mobile",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "supports_reasoning": {
+      "title": "Supports Reasoning",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "code",
+     "name",
+     "is_mobile",
+     "supports_reasoning"
+    ],
+    "title": "PlatformOut",
+    "type": "object"
+   },
+   "QuadrantCell": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "meaning": {
+      "title": "Meaning",
+      "type": "string"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "quadrant": {
+      "title": "Quadrant",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "x": {
+      "title": "X",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "quadrant",
+     "label",
+     "meaning",
+     "action",
+     "x",
+     "n",
+     "value"
+    ],
+    "title": "QuadrantCell",
+    "type": "object"
+   },
+   "QuadrantRow": {
+    "properties": {
+     "cells": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Cells",
+      "type": "object"
+     },
+     "dominant": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dominant"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "n",
+     "cells",
+     "dominant"
+    ],
+    "title": "QuadrantRow",
+    "type": "object"
+   },
+   "QuadrantsOut": {
+    "properties": {
+     "by_platform": {
+      "items": {
+       "$ref": "#/components/schemas/QuadrantRow"
+      },
+      "title": "By Platform",
+      "type": "array"
+     },
+     "by_question": {
+      "items": {
+       "$ref": "#/components/schemas/QuadrantRow"
+      },
+      "title": "By Question",
+      "type": "array"
+     },
+     "overall": {
+      "items": {
+       "$ref": "#/components/schemas/QuadrantCell"
+      },
+      "title": "Overall",
+      "type": "array"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "window",
+     "overall",
+     "by_platform",
+     "by_question"
+    ],
+    "title": "QuadrantsOut",
+    "type": "object"
+   },
+   "QuestionIn": {
+    "properties": {
+     "region_code": {
+      "anyOf": [
+       {
+        "maxLength": 20,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Code"
+     },
+     "text": {
+      "maxLength": 500,
+      "minLength": 2,
+      "title": "Text",
+      "type": "string"
+     },
+     "tier": {
+      "default": "longtail",
+      "enum": [
+       "core",
+       "important",
+       "longtail",
+       "control"
+      ],
+      "title": "Tier",
+      "type": "string"
+     },
+     "use_reasoning": {
+      "default": false,
+      "title": "Use Reasoning",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "QuestionIn",
+    "type": "object"
+   },
+   "QuestionOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "region_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Code"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "string"
+     },
+     "use_reasoning": {
+      "title": "Use Reasoning",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "text",
+     "tier",
+     "use_reasoning",
+     "region_code",
+     "source",
+     "is_active"
+    ],
+    "title": "QuestionOut",
+    "type": "object"
+   },
+   "QuestionPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total",
+     "page",
+     "page_size"
+    ],
+    "title": "QuestionPage",
+    "type": "object"
+   },
+   "QuestionPatch": {
+    "properties": {
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     },
+     "region_code": {
+      "anyOf": [
+       {
+        "maxLength": 20,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Code"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "minLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     },
+     "tier": {
+      "anyOf": [
+       {
+        "enum": [
+         "core",
+         "important",
+         "longtail",
+         "control"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tier"
+     },
+     "use_reasoning": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Use Reasoning"
+     }
+    },
+    "title": "QuestionPatch",
+    "type": "object"
+   },
+   "QuestionRewrite": {
+    "properties": {
+     "by_platform": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "By Platform",
+      "type": "object"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "question_id": {
+      "title": "Question Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "question_id",
+     "question",
+     "by_platform"
+    ],
+    "title": "QuestionRewrite",
+    "type": "object"
+   },
+   "QueueItem": {
+    "properties": {
+     "answer_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer Text"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "mention_context": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Context"
+     },
+     "mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Position"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentiment"
+     }
+    },
+    "required": [
+     "id",
+     "run_date",
+     "question",
+     "platform_code",
+     "platform_name",
+     "answer_text",
+     "mention_context",
+     "mention_position",
+     "sentiment"
+    ],
+    "title": "QueueItem",
+    "type": "object"
+   },
+   "QueueOut": {
+    "properties": {
+     "highlight_competitors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Highlight Competitors",
+      "type": "array"
+     },
+     "highlight_own": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Highlight Own",
+      "type": "array"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/QueueItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "unreviewed_total": {
+      "title": "Unreviewed Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "highlight_own",
+     "highlight_competitors",
+     "unreviewed_total"
+    ],
+    "title": "QueueOut",
+    "type": "object"
+   },
+   "QuotaOut": {
+    "properties": {
+     "limit": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Limit"
+     },
+     "used": {
+      "title": "Used",
+      "type": "integer"
+     },
+     "will_exceed": {
+      "title": "Will Exceed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "limit",
+     "used",
+     "will_exceed"
+    ],
+    "title": "QuotaOut",
+    "type": "object"
+   },
+   "RankingOut": {
+    "properties": {
+     "brand_name": {
+      "title": "Brand Name",
+      "type": "string"
+     },
+     "is_known_competitor": {
+      "title": "Is Known Competitor",
+      "type": "boolean"
+     },
+     "is_own": {
+      "title": "Is Own",
+      "type": "boolean"
+     },
+     "rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rank"
+     }
+    },
+    "required": [
+     "brand_name",
+     "rank",
+     "is_own",
+     "is_known_competitor"
+    ],
+    "title": "RankingOut",
+    "type": "object"
+   },
+   "RateCompare": {
+    "properties": {
+     "change_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pp"
+     },
+     "direction": {
+      "anyOf": [
+       {
+        "enum": [
+         "up",
+         "down"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Direction"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "previous": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "reason": {
+      "enum": [
+       "significant",
+       "within_noise",
+       "insufficient_samples",
+       "no_data"
+      ],
+      "title": "Reason",
+      "type": "string"
+     },
+     "significant": {
+      "title": "Significant",
+      "type": "boolean"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "x": {
+      "title": "X",
+      "type": "integer"
+     },
+     "z": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Z"
+     }
+    },
+    "required": [
+     "value",
+     "x",
+     "n",
+     "previous",
+     "change_pp",
+     "z",
+     "significant",
+     "direction",
+     "reason"
+    ],
+    "title": "RateCompare",
+    "type": "object"
+   },
+   "RateOut": {
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "x": {
+      "title": "X",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "value",
+     "x",
+     "n"
+    ],
+    "title": "RateOut",
+    "type": "object"
+   },
+   "RecoveryCodesOut": {
+    "properties": {
+     "recovery_codes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Recovery Codes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "recovery_codes"
+    ],
+    "title": "RecoveryCodesOut",
+    "type": "object"
+   },
+   "RefCounts": {
+    "properties": {
+     "cited": {
+      "title": "Cited",
+      "type": "integer"
+     },
+     "competitor": {
+      "title": "Competitor",
+      "type": "integer"
+     },
+     "own": {
+      "title": "Own",
+      "type": "integer"
+     },
+     "own_cited": {
+      "title": "Own Cited",
+      "type": "integer"
+     },
+     "third": {
+      "title": "Third",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "cited",
+     "own",
+     "own_cited",
+     "competitor",
+     "third"
+    ],
+    "title": "RefCounts",
+    "type": "object"
+   },
+   "ReferenceOut": {
+    "properties": {
+     "domain": {
+      "title": "Domain",
+      "type": "string"
+     },
+     "index": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Index"
+     },
+     "is_cited": {
+      "title": "Is Cited",
+      "type": "boolean"
+     },
+     "matched_article_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Matched Article Id"
+     },
+     "owner_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Type"
+     },
+     "quadrant": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quadrant"
+     },
+     "site": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Site"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "index",
+     "title",
+     "url",
+     "domain",
+     "site",
+     "summary",
+     "is_cited",
+     "owner_type",
+     "matched_article_id",
+     "quadrant"
+    ],
+    "title": "ReferenceOut",
+    "type": "object"
+   },
+   "RegenerateCodesIn": {
+    "properties": {
+     "mfa_code": {
+      "maxLength": 10,
+      "minLength": 6,
+      "title": "Mfa Code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mfa_code"
+    ],
+    "title": "RegenerateCodesIn",
+    "type": "object"
+   },
+   "RevokeOut": {
+    "properties": {
+     "revoked": {
+      "title": "Revoked",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "revoked"
+    ],
+    "title": "RevokeOut",
+    "type": "object"
+   },
+   "Role": {
+    "enum": [
+     "owner",
+     "operator",
+     "reviewer",
+     "client"
+    ],
+    "title": "Role",
+    "type": "string"
+   },
+   "RunNowIn": {
+    "properties": {
+     "tier": {
+      "enum": [
+       "core",
+       "important",
+       "longtail",
+       "control"
+      ],
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tier"
+    ],
+    "title": "RunNowIn",
+    "type": "object"
+   },
+   "RunNowOut": {
+    "properties": {
+     "created_tasks": {
+      "title": "Created Tasks",
+      "type": "integer"
+     },
+     "skipped_by_quota": {
+      "title": "Skipped By Quota",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "created_tasks",
+     "skipped_by_quota"
+    ],
+    "title": "RunNowOut",
+    "type": "object"
+   },
+   "SampleOut": {
+    "properties": {
+     "completion": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completion"
+     },
+     "incomplete": {
+      "title": "Incomplete",
+      "type": "boolean"
+     },
+     "planned": {
+      "title": "Planned",
+      "type": "integer"
+     },
+     "valid": {
+      "title": "Valid",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "valid",
+     "planned",
+     "completion",
+     "incomplete"
+    ],
+    "title": "SampleOut",
+    "type": "object"
+   },
+   "StatusBarOut": {
+    "properties": {
+     "alerts": {
+      "items": {
+       "$ref": "#/components/schemas/AlertOut"
+      },
+      "title": "Alerts",
+      "type": "array"
+     },
+     "balance": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Balance"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "fetched": {
+      "title": "Fetched",
+      "type": "integer"
+     },
+     "planned": {
+      "title": "Planned",
+      "type": "integer"
+     },
+     "submission_paused": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submission Paused"
+     },
+     "today": {
+      "format": "date",
+      "title": "Today",
+      "type": "string"
+     }
+    },
+    "required": [
+     "today",
+     "planned",
+     "fetched",
+     "failed",
+     "balance",
+     "submission_paused",
+     "alerts"
+    ],
+    "title": "StatusBarOut",
+    "type": "object"
+   },
+   "TaskOut": {
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "job_type": {
+      "title": "Job Type",
+      "type": "string"
+     },
+     "progress": {
+      "title": "Progress",
+      "type": "string"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "task_id": {
+      "format": "uuid",
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id",
+     "job_type",
+     "status",
+     "progress",
+     "result",
+     "error"
+    ],
+    "title": "TaskOut",
+    "type": "object"
+   },
+   "TierBreakdown": {
+    "properties": {
+     "calls": {
+      "title": "Calls",
+      "type": "integer"
+     },
+     "cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost"
+     },
+     "platform_count": {
+      "title": "Platform Count",
+      "type": "integer"
+     },
+     "question_count": {
+      "title": "Question Count",
+      "type": "integer"
+     },
+     "reasoning_calls": {
+      "title": "Reasoning Calls",
+      "type": "integer"
+     },
+     "runs_per_month": {
+      "title": "Runs Per Month",
+      "type": "integer"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tier",
+     "calls",
+     "reasoning_calls",
+     "question_count",
+     "platform_count",
+     "runs_per_month",
+     "cost"
+    ],
+    "title": "TierBreakdown",
+    "type": "object"
+   },
+   "TodoOut": {
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "workspace_name",
+     "kind",
+     "count",
+     "detail"
+    ],
+    "title": "TodoOut",
+    "type": "object"
+   },
+   "TokenOut": {
+    "properties": {
+     "access_token": {
+      "title": "Access Token",
+      "type": "string"
+     },
+     "expires_in": {
+      "title": "Expires In",
+      "type": "integer"
+     },
+     "token_type": {
+      "default": "bearer",
+      "title": "Token Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "access_token",
+     "expires_in"
+    ],
+    "title": "TokenOut",
+    "type": "object"
+   },
+   "TrackedArticleDetail": {
+    "properties": {
+     "article": {
+      "$ref": "#/components/schemas/TrackedArticleOut"
+     },
+     "by_platform": {
+      "items": {
+       "$ref": "#/components/schemas/PlatformCitation"
+      },
+      "title": "By Platform",
+      "type": "array"
+     },
+     "daily": {
+      "items": {
+       "$ref": "#/components/schemas/DailyPoint"
+      },
+      "title": "Daily",
+      "type": "array"
+     },
+     "milestones": {
+      "$ref": "#/components/schemas/Milestones"
+     },
+     "quadrant_scope": {
+      "title": "Quadrant Scope",
+      "type": "string"
+     },
+     "quadrants": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Quadrants",
+      "type": "object"
+     },
+     "recent": {
+      "items": {
+       "$ref": "#/components/schemas/CitingAnswer"
+      },
+      "title": "Recent",
+      "type": "array"
+     },
+     "stats": {
+      "$ref": "#/components/schemas/CitationStats"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "article",
+     "window",
+     "stats",
+     "milestones",
+     "daily",
+     "by_platform",
+     "quadrants",
+     "quadrant_scope",
+     "recent"
+    ],
+    "title": "TrackedArticleDetail",
+    "type": "object"
+   },
+   "TrackedArticleOut": {
+    "properties": {
+     "article_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Article Id"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "link_status": {
+      "title": "Link Status",
+      "type": "string"
+     },
+     "platform_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform Type"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "target_question": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Question"
+     },
+     "target_question_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Question Id"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "url_normalized": {
+      "title": "Url Normalized",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "article_id",
+     "url",
+     "url_normalized",
+     "title",
+     "platform_type",
+     "published_at",
+     "target_question_id",
+     "target_question",
+     "link_status",
+     "source"
+    ],
+    "title": "TrackedArticleOut",
+    "type": "object"
+   },
+   "TrackedArticleRow": {
+    "properties": {
+     "article_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Article Id"
+     },
+     "daily_cited": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Daily Cited",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "link_status": {
+      "title": "Link Status",
+      "type": "string"
+     },
+     "milestones": {
+      "$ref": "#/components/schemas/Milestones"
+     },
+     "platform_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform Type"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "stats": {
+      "$ref": "#/components/schemas/CitationStats"
+     },
+     "target_question": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Question"
+     },
+     "target_question_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Question Id"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "url_normalized": {
+      "title": "Url Normalized",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "article_id",
+     "url",
+     "url_normalized",
+     "title",
+     "platform_type",
+     "published_at",
+     "target_question_id",
+     "target_question",
+     "link_status",
+     "source",
+     "stats",
+     "milestones",
+     "daily_cited"
+    ],
+    "title": "TrackedArticleRow",
+    "type": "object"
+   },
+   "TrackedListOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TrackedArticleRow"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "valid_answers": {
+      "title": "Valid Answers",
+      "type": "integer"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "window",
+     "valid_answers",
+     "items"
+    ],
+    "title": "TrackedListOut",
+    "type": "object"
+   },
+   "TrendBreak": {
+    "properties": {
+     "after": {
+      "items": {
+       "type": "string"
+      },
+      "title": "After",
+      "type": "array"
+     },
+     "before": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Before",
+      "type": "array"
+     },
+     "kind": {
+      "const": "provider_change",
+      "title": "Kind",
+      "type": "string"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_date",
+     "kind",
+     "before",
+     "after"
+    ],
+    "title": "TrendBreak",
+    "type": "object"
+   },
+   "TrendPoint": {
+    "properties": {
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "rolling_avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rolling Avg Rank"
+     },
+     "rolling_mention_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "rolling_negative_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "rolling_top3_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "sample": {
+      "$ref": "#/components/schemas/SampleOut"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/RateOut"
+     }
+    },
+    "required": [
+     "run_date",
+     "sample",
+     "mention_rate",
+     "avg_rank",
+     "top3_rate",
+     "negative_rate",
+     "rolling_mention_rate",
+     "rolling_avg_rank",
+     "rolling_top3_rate",
+     "rolling_negative_rate"
+    ],
+    "title": "TrendPoint",
+    "type": "object"
+   },
+   "TrendsOut": {
+    "properties": {
+     "brand_id": {
+      "title": "Brand Id",
+      "type": "integer"
+     },
+     "breaks": {
+      "items": {
+       "$ref": "#/components/schemas/TrendBreak"
+      },
+      "title": "Breaks",
+      "type": "array"
+     },
+     "latest_run_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Run Date"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/TrendPoint"
+      },
+      "title": "Points",
+      "type": "array"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     }
+    },
+    "required": [
+     "brand_id",
+     "latest_run_date",
+     "window",
+     "points",
+     "breaks"
+    ],
+    "title": "TrendsOut",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "VideoOut": {
+    "properties": {
+     "author": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Author"
+     },
+     "position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Position"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "video_platform": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Video Platform"
+     }
+    },
+    "required": [
+     "title",
+     "url",
+     "video_platform",
+     "author",
+     "position"
+    ],
+    "title": "VideoOut",
+    "type": "object"
+   },
+   "WindowOut": {
+    "properties": {
+     "end": {
+      "format": "date",
+      "title": "End",
+      "type": "string"
+     },
+     "start": {
+      "format": "date",
+      "title": "Start",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "WindowOut",
+    "type": "object"
+   },
+   "WorkspaceBrief": {
+    "properties": {
+     "brands": {
+      "items": {
+       "$ref": "#/components/schemas/BrandBrief"
+      },
+      "title": "Brands",
+      "type": "array"
+     },
+     "can_view_cost": {
+      "title": "Can View Cost",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "roles": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Roles",
+      "type": "array"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "status",
+     "roles",
+     "can_view_cost",
+     "brands"
+    ],
+    "title": "WorkspaceBrief",
+    "type": "object"
+   },
+   "WorkspaceIn": {
+    "properties": {
+     "contact_email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "data_retain_days": {
+      "default": 90,
+      "maximum": 3650.0,
+      "minimum": 0.0,
+      "title": "Data Retain Days",
+      "type": "integer"
+     },
+     "industry": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Industry"
+     },
+     "monthly_quota": {
+      "anyOf": [
+       {
+        "maximum": 10000000.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Quota"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "plan_name": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Name"
+     },
+     "quota_action": {
+      "default": "alert",
+      "enum": [
+       "alert",
+       "downgrade",
+       "stop"
+      ],
+      "title": "Quota Action",
+      "type": "string"
+     },
+     "service_end": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service End"
+     },
+     "service_fee": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Fee"
+     },
+     "service_start": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Start"
+     },
+     "slug": {
+      "anyOf": [
+       {
+        "maxLength": 40,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Slug"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "WorkspaceIn",
+    "type": "object"
+   },
+   "WorkspaceListItem": {
+    "properties": {
+     "account_count": {
+      "title": "Account Count",
+      "type": "integer"
+     },
+     "allowed_transitions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Transitions",
+      "type": "array"
+     },
+     "brand_count": {
+      "title": "Brand Count",
+      "type": "integer"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "data_retain_days": {
+      "title": "Data Retain Days",
+      "type": "integer"
+     },
+     "days_to_service_end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Service End"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "industry": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Industry"
+     },
+     "month_calls": {
+      "title": "Month Calls",
+      "type": "integer"
+     },
+     "month_cost": {
+      "title": "Month Cost",
+      "type": "string"
+     },
+     "monthly_quota": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Quota"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "plan_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Name"
+     },
+     "quota_action": {
+      "title": "Quota Action",
+      "type": "string"
+     },
+     "service_end": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service End"
+     },
+     "service_fee": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Fee"
+     },
+     "service_start": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Start"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "slug",
+     "status",
+     "allowed_transitions",
+     "industry",
+     "contact_name",
+     "contact_email",
+     "plan_name",
+     "monthly_quota",
+     "service_fee",
+     "service_start",
+     "service_end",
+     "days_to_service_end",
+     "quota_action",
+     "data_retain_days",
+     "note",
+     "created_at",
+     "brand_count",
+     "account_count",
+     "month_calls",
+     "month_cost"
+    ],
+    "title": "WorkspaceListItem",
+    "type": "object"
+   },
+   "WorkspaceOut": {
+    "properties": {
+     "allowed_transitions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Transitions",
+      "type": "array"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "data_retain_days": {
+      "title": "Data Retain Days",
+      "type": "integer"
+     },
+     "days_to_service_end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Service End"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "industry": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Industry"
+     },
+     "monthly_quota": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Quota"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "plan_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Name"
+     },
+     "quota_action": {
+      "title": "Quota Action",
+      "type": "string"
+     },
+     "service_end": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service End"
+     },
+     "service_fee": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Fee"
+     },
+     "service_start": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Start"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "slug",
+     "status",
+     "allowed_transitions",
+     "industry",
+     "contact_name",
+     "contact_email",
+     "plan_name",
+     "monthly_quota",
+     "service_fee",
+     "service_start",
+     "service_end",
+     "days_to_service_end",
+     "quota_action",
+     "data_retain_days",
+     "note",
+     "created_at"
+    ],
+    "title": "WorkspaceOut",
+    "type": "object"
+   },
+   "WorkspacePatch": {
+    "description": "只改传了的字段；传 null 表示清空。",
+    "properties": {
+     "contact_email": {
+      "anyOf": [
+       {
+        "format": "email",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "data_retain_days": {
+      "anyOf": [
+       {
+        "maximum": 3650.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Retain Days"
+     },
+     "industry": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Industry"
+     },
+     "monthly_quota": {
+      "anyOf": [
+       {
+        "maximum": 10000000.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Quota"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "plan_name": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Name"
+     },
+     "quota_action": {
+      "anyOf": [
+       {
+        "enum": [
+         "alert",
+         "downgrade",
+         "stop"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quota Action"
+     },
+     "service_end": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service End"
+     },
+     "service_fee": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Fee"
+     },
+     "service_start": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Start"
+     }
+    },
+    "title": "WorkspacePatch",
+    "type": "object"
+   },
+   "WorkspaceRoleOut": {
+    "properties": {
+     "roles": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Roles",
+      "type": "array"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "roles"
+    ],
+    "title": "WorkspaceRoleOut",
+    "type": "object"
+   },
+   "WorkspaceStatusIn": {
+    "properties": {
+     "reason": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "status": {
+      "enum": [
+       "trial",
+       "active",
+       "suspended",
+       "terminated",
+       "archived"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "WorkspaceStatusIn",
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "HTTPBearer": {
+    "scheme": "bearer",
+    "type": "http"
+   }
+  }
+ },
+ "info": {
+  "title": "GEO 系统",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/admin/dicts/platforms": {
+   "get": {
+    "description": "监测配置页的平台选项（已启用的平台，按排序）。",
+    "operationId": "platforms_api_admin_dicts_platforms_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PlatformOut"
+         },
+         "title": "Response Platforms Api Admin Dicts Platforms Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Platforms",
+    "tags": [
+     "overview"
+    ]
+   }
+  },
+  "/api/admin/overview/cross-workspace": {
+   "get": {
+    "description": "各客户近 N 日指标 + 显著性环比 + 配额 + 待办 + 异动 + 成本，一次请求拿全（I-01）。",
+    "operationId": "cross_workspace_api_admin_overview_cross_workspace_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 30,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CrossWorkspaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Cross Workspace",
+    "tags": [
+     "overview"
+    ]
+   }
+  },
+  "/api/admin/status-bar": {
+   "get": {
+    "description": "全局条一次拿全：今日任务进度 · API 余额 · 告警铃铛（《管理端功能设计》§1）。",
+    "operationId": "status_bar_api_admin_status_bar_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StatusBarOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Status Bar",
+    "tags": [
+     "overview"
+    ]
+   }
+  },
+  "/api/admin/tasks/{task_id}": {
+   "get": {
+    "operationId": "get_task_api_admin_tasks__task_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Task Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Task",
+    "tags": [
+     "tasks"
+    ]
+   }
+  },
+  "/api/admin/workspaces": {
+   "get": {
+    "description": "全局条的客户切换器：当前用户能访问的客户及其品牌。",
+    "operationId": "my_workspaces_api_admin_workspaces_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkspaceBrief"
+         },
+         "title": "Response My Workspaces Api Admin Workspaces Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "My Workspaces",
+    "tags": [
+     "overview"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands": {
+   "get": {
+    "operationId": "list_brands_api_admin_workspaces__workspace_id__brands_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Brands",
+    "tags": [
+     "brands"
+    ]
+   },
+   "post": {
+    "operationId": "create_brand_api_admin_workspaces__workspace_id__brands_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BrandIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Brand",
+    "tags": [
+     "brands"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}": {
+   "get": {
+    "operationId": "get_brand_api_admin_workspaces__workspace_id__brands__brand_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Brand",
+    "tags": [
+     "brands"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/aliases": {
+   "get": {
+    "operationId": "list_aliases_api_admin_workspaces__workspace_id__brands__brand_id__aliases_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AliasOut"
+         },
+         "title": "Response List Aliases Api Admin Workspaces  Workspace Id  Brands  Brand Id  Aliases Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Aliases",
+    "tags": [
+     "knowledge"
+    ]
+   },
+   "post": {
+    "operationId": "create_alias_api_admin_workspaces__workspace_id__brands__brand_id__aliases_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AliasIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AliasOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Alias",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/aliases/{alias_id}": {
+   "delete": {
+    "operationId": "delete_alias_api_admin_workspaces__workspace_id__brands__brand_id__aliases__alias_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "alias_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Alias Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Alias",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/competitors": {
+   "get": {
+    "operationId": "list_competitors_api_admin_workspaces__workspace_id__brands__brand_id__competitors_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CompetitorOut"
+         },
+         "title": "Response List Competitors Api Admin Workspaces  Workspace Id  Brands  Brand Id  Competitors Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Competitors",
+    "tags": [
+     "knowledge"
+    ]
+   },
+   "post": {
+    "operationId": "create_competitor_api_admin_workspaces__workspace_id__brands__brand_id__competitors_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompetitorIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompetitorOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Competitor",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/competitors/{competitor_id}": {
+   "delete": {
+    "operationId": "delete_competitor_api_admin_workspaces__workspace_id__brands__brand_id__competitors__competitor_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "competitor_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Competitor Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Competitor",
+    "tags": [
+     "knowledge"
+    ]
+   },
+   "patch": {
+    "operationId": "update_competitor_api_admin_workspaces__workspace_id__brands__brand_id__competitors__competitor_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "competitor_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Competitor Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompetitorPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompetitorOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Competitor",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor-configs": {
+   "get": {
+    "operationId": "list_configs_api_admin_workspaces__workspace_id__brands__brand_id__monitor_configs_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/MonitorConfigOut"
+         },
+         "title": "Response List Configs Api Admin Workspaces  Workspace Id  Brands  Brand Id  Monitor Configs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Configs",
+    "tags": [
+     "monitor"
+    ]
+   },
+   "put": {
+    "description": "按 tier 覆盖传入的配置；没传的 tier 保持不变。配置变更影响成本，写审计日志。",
+    "operationId": "upsert_configs_api_admin_workspaces__workspace_id__brands__brand_id__monitor_configs_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "items": {
+         "$ref": "#/components/schemas/MonitorConfigIn"
+        },
+        "title": "Body",
+        "type": "array"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/MonitorConfigOut"
+         },
+         "title": "Response Upsert Configs Api Admin Workspaces  Workspace Id  Brands  Brand Id  Monitor Configs Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upsert Configs",
+    "tags": [
+     "monitor"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor-configs/estimate-cost": {
+   "post": {
+    "operationId": "estimate_cost_api_admin_workspaces__workspace_id__brands__brand_id__monitor_configs_estimate_cost_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EstimateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EstimateOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Estimate Cost",
+    "tags": [
+     "monitor"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/answers": {
+   "get": {
+    "operationId": "list_answers_api_admin_workspaces__workspace_id__brands__brand_id__monitor_answers_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "start",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "description": "没给 start 时：截止日往前 days 天",
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "description": "没给 start 时：截止日往前 days 天",
+       "maximum": 92,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "platforms",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Platforms"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tiers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tiers"
+      }
+     },
+     {
+      "in": "query",
+      "name": "question_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Question Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "mentioned",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Mentioned"
+      }
+     },
+     {
+      "in": "query",
+      "name": "quadrant",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "ideal",
+          "cited_no_brand",
+          "found_not_cited",
+          "not_found"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Quadrant"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnswerPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Answers",
+    "tags": [
+     "monitoring"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/answers/{answer_id}": {
+   "get": {
+    "operationId": "get_answer_api_admin_workspaces__workspace_id__brands__brand_id__monitor_answers__answer_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "answer_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Answer Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnswerDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Answer",
+    "tags": [
+     "monitoring"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/answers/{answer_id}/correct": {
+   "post": {
+    "description": "校正值经 answer_effective 立即回流全部指标。提交与原判定相同的值 = 确认无误，计入准确率。",
+    "operationId": "correct_answer_api_admin_workspaces__workspace_id__brands__brand_id__monitor_answers__answer_id__correct_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "answer_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Answer Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CorrectionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CorrectionResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Correct Answer",
+    "tags": [
+     "monitoring"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/corrections/accuracy": {
+   "get": {
+    "description": "供应商判定准确率 = 1 − 改判数 / 抽检数，按平台 × 字段。正式接客户前要求提及判定 > 90%（§J）。",
+    "operationId": "correction_accuracy_api_admin_workspaces__workspace_id__brands__brand_id__monitor_corrections_accuracy_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 365,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AccuracyRow"
+         },
+         "title": "Response Correction Accuracy Api Admin Workspaces  Workspace Id  Brands  Brand Id  Monitor Corrections Accuracy Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Correction Accuracy",
+    "tags": [
+     "monitoring"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/corrections/queue": {
+   "get": {
+    "description": "随机抽检：从近 N 天还没人看过的回答里随机抽 size 条（每周质量抽检 SOP 用）。",
+    "operationId": "correction_queue_api_admin_workspaces__workspace_id__brands__brand_id__monitor_corrections_queue_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "platforms",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Platforms"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Correction Queue",
+    "tags": [
+     "monitoring"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/dashboard": {
+   "get": {
+    "operationId": "dashboard_api_admin_workspaces__workspace_id__brands__brand_id__monitor_dashboard_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "逗号分隔，默认核心 + 重要 + 长尾（不含对照组）",
+      "in": "query",
+      "name": "tiers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "逗号分隔，默认核心 + 重要 + 长尾（不含对照组）",
+       "title": "Tiers"
+      }
+     },
+     {
+      "description": "逗号分隔的平台代码",
+      "in": "query",
+      "name": "platforms",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "逗号分隔的平台代码",
+       "title": "Platforms"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DashboardOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Dashboard",
+    "tags": [
+     "monitoring"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/run-now": {
+   "post": {
+    "description": "会产生费用：要求修改监测配置的权限，并写审计日志。",
+    "operationId": "run_now_api_admin_workspaces__workspace_id__brands__brand_id__monitor_run_now_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunNowIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunNowOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Run Now",
+    "tags": [
+     "monitor"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/trends": {
+   "get": {
+    "description": "四种指标（提及率 / 平均排名 / Top3 / 负面率）一次返回，前端切换不再请求。",
+    "operationId": "trends_api_admin_workspaces__workspace_id__brands__brand_id__monitor_trends_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 180,
+       "minimum": 7,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tiers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tiers"
+      }
+     },
+     {
+      "in": "query",
+      "name": "platforms",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Platforms"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrendsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Trends",
+    "tags": [
+     "monitoring"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/owned-domains": {
+   "get": {
+    "operationId": "list_owned_domains_api_admin_workspaces__workspace_id__brands__brand_id__owned_domains_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/OwnedDomainOut"
+         },
+         "title": "Response List Owned Domains Api Admin Workspaces  Workspace Id  Brands  Brand Id  Owned Domains Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Owned Domains",
+    "tags": [
+     "knowledge"
+    ]
+   },
+   "post": {
+    "operationId": "create_owned_domain_api_admin_workspaces__workspace_id__brands__brand_id__owned_domains_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OwnedDomainIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnedDomainOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Owned Domain",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/owned-domains/{domain_id}": {
+   "delete": {
+    "operationId": "delete_owned_domain_api_admin_workspaces__workspace_id__brands__brand_id__owned_domains__domain_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "domain_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Domain Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Owned Domain",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/questions": {
+   "get": {
+    "operationId": "list_questions_api_admin_workspaces__workspace_id__brands__brand_id__questions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tier",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "core",
+          "important",
+          "longtail",
+          "control"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tier"
+      }
+     },
+     {
+      "in": "query",
+      "name": "active",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Active"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuestionPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Questions",
+    "tags": [
+     "questions"
+    ]
+   },
+   "post": {
+    "operationId": "create_question_api_admin_workspaces__workspace_id__brands__brand_id__questions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuestionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuestionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Question",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/questions/batch-tier": {
+   "post": {
+    "operationId": "batch_tier_api_admin_workspaces__workspace_id__brands__brand_id__questions_batch_tier_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatchTierIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CountOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Batch Tier",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/questions/import": {
+   "post": {
+    "description": "全有或全无：任何一行有误就整批拒绝并逐行列出原因，避免导入一半。",
+    "operationId": "import_questions_api_admin_workspaces__workspace_id__brands__brand_id__questions_import_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Import Questions",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/questions/{question_id}": {
+   "delete": {
+    "operationId": "delete_question_api_admin_workspaces__workspace_id__brands__brand_id__questions__question_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Question Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Question",
+    "tags": [
+     "questions"
+    ]
+   },
+   "patch": {
+    "operationId": "update_question_api_admin_workspaces__workspace_id__brands__brand_id__questions__question_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Question Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuestionPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuestionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Question",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/search-keywords/gaps": {
+   "get": {
+    "description": "高频但没有内容覆盖的检索词。「一键建选题」等 M4 有文章生成再接（MVP 只出清单）。",
+    "operationId": "keyword_gaps_api_admin_workspaces__workspace_id__brands__brand_id__search_keywords_gaps_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tiers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tiers"
+      }
+     },
+     {
+      "in": "query",
+      "name": "platforms",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Platforms"
+      }
+     },
+     {
+      "in": "query",
+      "name": "min_occurrence",
+      "required": false,
+      "schema": {
+       "default": 2,
+       "minimum": 1,
+       "title": "Min Occurrence",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeywordGapsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Keyword Gaps",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/search-keywords/graph": {
+   "get": {
+    "description": "词频排行 + 平台对比表（MVP 简化形态，词云与改写模式分析后置）。",
+    "operationId": "keyword_graph_api_admin_workspaces__workspace_id__brands__brand_id__search_keywords_graph_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tiers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tiers"
+      }
+     },
+     {
+      "in": "query",
+      "name": "platforms",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Platforms"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeywordGraphOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Keyword Graph",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/tracking/articles": {
+   "get": {
+    "operationId": "list_tracked_articles_api_admin_workspaces__workspace_id__brands__brand_id__tracking_articles_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 180,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrackedListOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Tracked Articles",
+    "tags": [
+     "tracking"
+    ]
+   },
+   "post": {
+    "description": "F-18：登记一篇在系统外发布的文章。同一链接（规范化后）在一个客户下只能登记一次。",
+    "operationId": "register_external_article_api_admin_workspaces__workspace_id__brands__brand_id__tracking_articles_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExternalArticleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrackedArticleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Register External Article",
+    "tags": [
+     "tracking"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/tracking/articles/{article_url_id}": {
+   "delete": {
+    "description": "取消追踪：删除链接；登记产生的文章记录软删除。历史信源随之重算为非自有。",
+    "operationId": "delete_external_article_api_admin_workspaces__workspace_id__brands__brand_id__tracking_articles__article_url_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "article_url_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Article Url Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete External Article",
+    "tags": [
+     "tracking"
+    ]
+   },
+   "get": {
+    "operationId": "get_tracked_article_api_admin_workspaces__workspace_id__brands__brand_id__tracking_articles__article_url_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "article_url_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Article Url Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 180,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrackedArticleDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Tracked Article",
+    "tags": [
+     "tracking"
+    ]
+   },
+   "patch": {
+    "description": "改标题、发布时间、目标问题。链接本身不能改：登记错了就删掉重登，免得追踪数据张冠李戴。",
+    "operationId": "update_external_article_api_admin_workspaces__workspace_id__brands__brand_id__tracking_articles__article_url_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "article_url_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Article Url Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExternalArticlePatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrackedArticleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update External Article",
+    "tags": [
+     "tracking"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/tracking/quadrants": {
+   "get": {
+    "operationId": "quadrants_api_admin_workspaces__workspace_id__brands__brand_id__tracking_quadrants_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tiers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tiers"
+      }
+     },
+     {
+      "in": "query",
+      "name": "platforms",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Platforms"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuadrantsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Quadrants",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
+  "/api/auth/invitation/accept": {
+   "post": {
+    "operationId": "accept_invitation_api_auth_invitation_accept_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AcceptInvitationIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept Invitation",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/login": {
+   "post": {
+    "operationId": "login_api_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Login",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/logout": {
+   "post": {
+    "operationId": "logout_api_auth_logout_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Logout",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/me": {
+   "get": {
+    "operationId": "me_api_auth_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Me",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/mfa/recovery-codes": {
+   "post": {
+    "operationId": "regenerate_recovery_codes_api_auth_mfa_recovery_codes_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegenerateCodesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecoveryCodesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Regenerate Recovery Codes",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/mfa/setup": {
+   "post": {
+    "operationId": "mfa_setup_api_auth_mfa_setup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MfaSetupIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MfaSetupOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Mfa Setup",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/mfa/verify": {
+   "post": {
+    "operationId": "mfa_verify_api_auth_mfa_verify_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MfaVerifyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MfaVerifyOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Mfa Verify",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/password/change": {
+   "post": {
+    "operationId": "change_password_api_auth_password_change_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangePasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Change Password",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/auth/refresh": {
+   "post": {
+    "operationId": "refresh_api_auth_refresh_post",
+    "parameters": [
+     {
+      "in": "cookie",
+      "name": "geo_refresh",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Geo Refresh"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Refresh",
+    "tags": [
+     "auth"
+    ]
+   }
+  },
+  "/api/health": {
+   "get": {
+    "description": "给境内外部 Uptime 监控用（《部署与运维方案》§13）。不读任何业务表。",
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Health Api Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Health",
+    "tags": [
+     "ops"
+    ]
+   }
+  },
+  "/api/system/invitations": {
+   "post": {
+    "description": "返回的 token 只出现这一次，拼成邀请链接发给对方（邮件发送后续接入）。",
+    "operationId": "create_invitation_api_system_invitations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InvitationIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvitationOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Invitation",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/users/{user_id}/sessions/revoke": {
+   "post": {
+    "description": "强制下线：该用户所有会话立即失效，下一个请求即 401（A-04）。",
+    "operationId": "revoke_sessions_api_system_users__user_id__sessions_revoke_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "User Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RevokeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Revoke Sessions",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces": {
+   "get": {
+    "description": "客户列表：名称 / 状态 / 服务期 / 套餐 / 本月消耗 / 配额 / 品牌数 / 账号数。",
+    "operationId": "list_workspaces_api_system_workspaces_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "include_archived",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Include Archived",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkspaceListItem"
+         },
+         "title": "Response List Workspaces Api System Workspaces Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Workspaces",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "operationId": "create_workspace_api_system_workspaces_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkspaceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Workspace",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}": {
+   "get": {
+    "operationId": "get_workspace_api_system_workspaces__ws_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Workspace",
+    "tags": [
+     "system"
+    ]
+   },
+   "patch": {
+    "operationId": "update_workspace_api_system_workspaces__ws_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkspacePatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Workspace",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}/status": {
+   "post": {
+    "description": "状态机流转：不允许的流转返回 409，并在 detail 里给出当前状态可去的状态。",
+    "operationId": "change_workspace_status_api_system_workspaces__ws_id__status_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkspaceStatusIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Change Workspace Status",
+    "tags": [
+     "system"
+    ]
+   }
+  }
+ }
+}

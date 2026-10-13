@@ -11,3 +11,4 @@ logs/
 web/node_modules/
 web/dist/
 .storage/
+dump.rdb

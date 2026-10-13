@@ -15,9 +15,18 @@ from decimal import Decimal
 from sqlalchemy import func, select
 
 from app.core.timeutil import biz_date, month_start, utcnow
-from app.db.models import Brand, DailyCostSummary, ProviderTask, Question, Workspace
+from app.db.models import (
+    AlertLog,
+    Brand,
+    DailyCostSummary,
+    PlatformDict,
+    ProviderSubtask,
+    ProviderTask,
+    Question,
+    Workspace,
+)
 from app.db.session import system_session, workspace_session
-from app.services import alerts, metrics
+from app.services import alerts, metrics, settings_store
 from app.services.metrics import Counts, Filters
 
 OVERVIEW_STATUSES = ("trial", "active", "suspended")
@@ -229,3 +238,49 @@ def _todos(ws: Workspace, today: date) -> list[Todo]:
         left = (ws.service_end - today).days
         out.append(Todo(ws.id, ws.name, "service_expiring", 1, f"服务期还剩 {left} 天" if left >= 0 else "服务期已过"))
     return out
+
+
+# ---- 全局条（每页常驻）：今日任务进度 · API 余额 · 告警铃铛 ---------------------------
+
+
+@dataclass
+class StatusBar:
+    today: date
+    planned: int
+    fetched: int
+    failed: int
+    balance: dict | None  # 只给 owner：{"amount", "daily_spend", "runway_days", "checked_at"}
+    submission_paused: dict | None
+    alerts: list[AlertLog]
+
+
+def status_bar(workspace_ids: set[int] | None, *, is_owner: bool, alert_limit: int = 10) -> StatusBar:
+    today = biz_date()
+    with system_session() as s:
+        q = (
+            select(
+                func.count(),
+                func.count().filter(ProviderSubtask.fetched_at.is_not(None)),
+                func.count().filter(ProviderSubtask.status == "failed"),
+            )
+            .select_from(ProviderSubtask)
+            .join(ProviderTask, ProviderTask.id == ProviderSubtask.provider_task_id)
+            .where(ProviderTask.run_date == today)
+        )
+        alerts_q = select(AlertLog).where(AlertLog.triggered_at > utcnow() - timedelta(days=1))
+        if workspace_ids is not None:
+            q = q.where(ProviderTask.workspace_id.in_(workspace_ids or {0}))
+            alerts_q = alerts_q.where(AlertLog.workspace_id.in_(workspace_ids or {0}))
+        planned, fetched, failed = s.execute(q).one()
+        alerts = list(s.scalars(alerts_q.order_by(AlertLog.triggered_at.desc()).limit(alert_limit)))
+    return StatusBar(
+        today=today, planned=planned, fetched=fetched, failed=failed,
+        balance=settings_store.get(settings_store.PROVIDER_BALANCE) if is_owner else None,
+        submission_paused=settings_store.get(settings_store.SUBMISSION_PAUSED) if is_owner else None,
+        alerts=alerts,
+    )  # fmt: skip
+
+
+def enabled_platforms() -> list[PlatformDict]:
+    with system_session() as s:
+        return list(s.scalars(select(PlatformDict).where(PlatformDict.is_enabled).order_by(PlatformDict.sort_order)))

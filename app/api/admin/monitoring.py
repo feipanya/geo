@@ -287,6 +287,7 @@ class AnswerItem(BaseModel):
 
 
 class AnswerPage(BaseModel):
+    window: WindowOut
     items: list[AnswerItem]
     total: int
     page: int
@@ -299,6 +300,7 @@ def list_answers(
     brand_id: BrandId,
     start: date | None = None,
     end: date | None = None,
+    days: int = Query(default=7, ge=1, le=92, description="没给 start 时：截止日往前 days 天"),
     platforms: str | None = None,
     tiers: str | None = None,
     question_id: int | None = Query(default=None, ge=1),
@@ -310,7 +312,7 @@ def list_answers(
     s = access.session
     brand_or_404(access, brand_id)
     if end is None or start is None:
-        w_start, w_end, _ = resolve_window(s, brand_id, end, 7)
+        w_start, w_end, _ = resolve_window(s, brand_id, end, days)
         start, end = start or w_start, end or w_end
     if (end - start).days > 92:
         raise Unprocessable("一次最多查 92 天")
@@ -360,7 +362,7 @@ def list_answers(
         )  # fmt: skip
         for r in rows
     ]
-    return AnswerPage(items=items, total=total, page=page, page_size=page_size)
+    return AnswerPage(window=WindowOut(start=start, end=end), items=items, total=total, page=page, page_size=page_size)
 
 
 class ReferenceOut(BaseModel):

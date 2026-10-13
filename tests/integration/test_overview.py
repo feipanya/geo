@@ -126,3 +126,22 @@ def test_health_and_todos(client, make_workspace, owner):
     assert row["health"] == "red" and any("数据断档" in r for r in row["health_reasons"])
     kinds = {t["kind"] for t in body["todos"] if t["workspace_id"] == ws}
     assert kinds == {"failed_tasks", "service_expiring"} and row["todo_count"] == 2
+
+
+def test_status_bar_progress_balance_and_scoped_alerts(client, make_workspace, make_user, login, owner):
+    from app.services import alerts, finance
+    from tests.integration.test_pipeline import run_to_completion
+
+    ws, _ = make_brand(make_workspace, questions=2)
+    other, _ = make_brand(make_workspace, questions=1)
+    run_to_completion(ws, run_date=biz_date())
+    finance.check_balance()
+    alerts.raise_alert("task_failure", alerts.Level.HIGH, f"客户 {ws} 的告警", "x", workspace_id=ws)
+    alerts.raise_alert("task_failure", alerts.Level.HIGH, f"客户 {other} 的告警", "x", workspace_id=other)
+    operator = login(make_user([("operator", ws)]))
+    bar = client.get("/api/admin/status-bar", headers=operator).json()
+    assert bar["planned"] == 4 and bar["fetched"] == 4 and bar["balance"] is None
+    assert {a["title"] for a in bar["alerts"]} == {f"客户 {ws} 的告警"}
+    owner_bar = client.get("/api/admin/status-bar", headers=owner).json()
+    assert owner_bar["balance"]["amount"] and owner_bar["planned"] >= 4
+    assert {f"客户 {ws} 的告警", f"客户 {other} 的告警"} <= {a["title"] for a in owner_bar["alerts"]}

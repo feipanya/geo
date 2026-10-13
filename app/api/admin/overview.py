@@ -4,7 +4,7 @@
 跨客户接口没有路径上的 workspace_id，可见范围由当前用户的角色推出（owner 全部，其余按授权）。
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -213,3 +213,56 @@ def cross_workspace(
         cost=cost,
         thresholds=th,
     )
+
+
+# ---- 全局条 --------------------------------------------------------------------
+
+
+class AlertOut(BaseModel):
+    id: int
+    level: str
+    title: str
+    message: str | None
+    workspace_id: int | None
+    triggered_at: datetime
+
+
+class StatusBarOut(BaseModel):
+    today: date
+    planned: int  # 今日计划子任务数
+    fetched: int  # 已拿到结果
+    failed: int
+    balance: dict | None  # owner：最近一次余额检查（金额为字符串）
+    submission_paused: dict | None  # owner：提交暂停时的原因
+    alerts: list[AlertOut]  # 近 24 小时告警，非 owner 只看授权客户的
+
+
+@router.get("/status-bar")
+def status_bar(user: InternalUser) -> StatusBarOut:
+    """全局条一次拿全：今日任务进度 · API 余额 · 告警铃铛（《管理端功能设计》§1）。"""
+    bar = overview.status_bar(_scope(user), is_owner=user.is_owner)
+    return StatusBarOut(
+        today=bar.today, planned=bar.planned, fetched=bar.fetched, failed=bar.failed, balance=bar.balance,
+        submission_paused=bar.submission_paused,
+        alerts=[AlertOut(id=a.id, level=a.level, title=a.title, message=a.message, workspace_id=a.workspace_id,
+                         triggered_at=a.triggered_at) for a in bar.alerts],
+    )  # fmt: skip
+
+
+# ---- 数据字典 ------------------------------------------------------------------
+
+
+class PlatformOut(BaseModel):
+    code: str
+    name: str
+    is_mobile: bool
+    supports_reasoning: bool
+
+
+@router.get("/dicts/platforms")
+def platforms(_user: InternalUser) -> list[PlatformOut]:
+    """监测配置页的平台选项（已启用的平台，按排序）。"""
+    return [
+        PlatformOut(code=p.code, name=p.name, is_mobile=p.is_mobile, supports_reasoning=p.supports_reasoning)
+        for p in overview.enabled_platforms()
+    ]

@@ -1,0 +1,48 @@
+import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
+import { lastContext, session } from "./lib/session";
+
+const brand = (path: string, name: string, component: () => Promise<unknown>, title: string): RouteRecordRaw =>
+  ({
+    path: `/w/:ws(\\d+)/b/:brand(\\d+)/${path}`,
+    name,
+    component,
+    meta: { title, brandScoped: true },
+  }) as RouteRecordRaw;
+
+const routes: RouteRecordRaw[] = [
+  { path: "/login", name: "login", component: () => import("./views/LoginView.vue"), meta: { public: true, title: "登录" } },
+  { path: "/invite", name: "invite", component: () => import("./views/InviteView.vue"), meta: { public: true, title: "接受邀请" } },
+  { path: "/", name: "overview", component: () => import("./views/OverviewView.vue"), meta: { title: "跨客户总览" } },
+  { path: "/system/workspaces", name: "workspaces", component: () => import("./views/WorkspacesView.vue"), meta: { title: "客户与套餐", owner: true } },
+  { path: "/w/:ws(\\d+)", name: "workspace", component: () => import("./views/WorkspaceHome.vue"), meta: { title: "客户" } },
+  brand("dashboard", "dashboard", () => import("./views/DashboardView.vue"), "指标看板"),
+  brand("trends", "trends", () => import("./views/TrendsView.vue"), "趋势分析"),
+  brand("answers", "answers", () => import("./views/AnswersView.vue"), "问答明细"),
+  brand("answers/:answer(\\d+)", "answer", () => import("./views/AnswerDetailView.vue"), "问答详情"),
+  brand("quadrants", "quadrants", () => import("./views/QuadrantsView.vue"), "四象限诊断"),
+  brand("keywords", "keywords", () => import("./views/KeywordsView.vue"), "检索词图谱"),
+  brand("tracking", "tracking", () => import("./views/TrackingView.vue"), "作品引用追踪"),
+  brand("tracking/:tracked(\\d+)", "tracked", () => import("./views/TrackedArticleView.vue"), "作品详情"),
+  brand("corrections", "corrections", () => import("./views/CorrectionsView.vue"), "人工校正"),
+  brand("knowledge", "knowledge", () => import("./views/KnowledgeView.vue"), "客户知识库"),
+  brand("questions", "questions", () => import("./views/QuestionsView.vue"), "问题与监测配置"),
+  { path: "/:rest(.*)*", redirect: "/" },
+];
+
+export const router = createRouter({ history: createWebHistory(), routes });
+
+router.beforeEach((to) => {
+  if (to.meta.public) return true;
+  if (!session.me) return { name: "login", query: to.fullPath !== "/" ? { next: to.fullPath } : {} };
+  if (session.me.user_type !== "internal") return { name: "login" }; // 客户只读端在 M5（/api/client）
+  if (to.meta.owner && !session.me.is_owner) return { name: "overview" };
+  if (to.name === "overview" && to.query.resume !== undefined) {
+    const last = lastContext();
+    if (last) return { name: "dashboard", params: { ws: last.ws, brand: last.brand } };
+  }
+  return true;
+});
+
+router.afterEach((to) => {
+  document.title = `${(to.meta.title as string) ?? ""} · GEO 运营后台`;
+});
