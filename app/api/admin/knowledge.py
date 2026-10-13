@@ -1,6 +1,7 @@
 """客户知识库基础（B-21，《API 接口规范》§4）：品牌别名、竞品、自有域名。
 
 域名入库前统一规范化（与信源的 answer_reference.domain 同一套规则），否则三色标记比对不上。
+竞品域名、自有域名一变，同一事务里重算该品牌历史信源的三色（B-19，services/monitoring/sources.py）。
 """
 
 from typing import Annotated, Literal
@@ -15,6 +16,7 @@ from app.core.errors import NotFound, Unprocessable
 from app.core.timeutil import utcnow
 from app.core.urlnorm import host_of
 from app.db.models import BrandAlias, Competitor, CompetitorAlias, OwnedDomain
+from app.services.monitoring import sources
 from app.services.permissions import Perm
 
 router = APIRouter(prefix="/api/admin/workspaces/{workspace_id}/brands/{brand_id}", tags=["knowledge"])
@@ -144,6 +146,8 @@ def create_competitor(body: CompetitorIn, access: CanEdit, brand_id: BrandId) ->
     access.session.flush()
     _set_competitor_aliases(access, c.id, body.aliases)
     flush_or_conflict(access, "竞品别名重复")
+    if c.domains:
+        sources.reclassify(access.session, brand_id)
     return _competitor_out(access, c)
 
 
@@ -157,18 +161,25 @@ def update_competitor(
         c.name = body.name.strip()
     if body.intro is not None:
         c.intro = body.intro
+    domains_changed = body.domains is not None and sorted({_domain(d) for d in body.domains}) != (c.domains or [])
     if body.domains is not None:
         c.domains = sorted({_domain(d) for d in body.domains})
     if body.aliases is not None:
         _set_competitor_aliases(access, c.id, body.aliases)
     flush_or_conflict(access, "竞品别名重复")
+    if domains_changed:
+        sources.reclassify(access.session, brand_id)
     return _competitor_out(access, c)
 
 
 @router.delete("/competitors/{competitor_id}", status_code=204)
 def delete_competitor(access: CanEdit, brand_id: BrandId, competitor_id: int = Path(ge=1)) -> None:
     brand_or_404(access, brand_id)
-    _competitor_or_404(access, brand_id, competitor_id).deleted_at = utcnow()
+    c = _competitor_or_404(access, brand_id, competitor_id)
+    c.deleted_at = utcnow()
+    access.session.flush()
+    if c.domains:
+        sources.reclassify(access.session, brand_id)
 
 
 # ---- 自有内容域名清单 ---------------------------------------------------------
@@ -217,6 +228,7 @@ def create_owned_domain(body: OwnedDomainIn, access: CanEdit, brand_id: BrandId)
     )  # fmt: skip
     access.session.add(d)
     access.session.flush()
+    sources.reclassify(access.session, brand_id)
     return _domain_out(d)
 
 
@@ -228,3 +240,4 @@ def delete_owned_domain(access: CanEdit, brand_id: BrandId, domain_id: int = Pat
     ).rowcount
     if not n:
         raise NotFound()
+    sources.reclassify(access.session, brand_id)

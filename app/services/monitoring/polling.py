@@ -20,7 +20,7 @@ from app.db.session import system_session
 from app.providers import get_provider
 from app.providers.base import ProviderError, ProviderTaskRef, TaskStatus
 from app.services import alerts
-from app.services.monitoring import ingest
+from app.services.monitoring import ingest, sources
 from app.services.monitoring.batches import build_batch
 from app.services.monitoring.submit import due_for_submit, reset_stale_claims
 
@@ -126,13 +126,14 @@ def fetch_task(task_id: int, resolver=None) -> PollOutcome:
         ref = ProviderTaskRef(task.provider_task_id, task.consumer_task_id)
         batch = build_batch(s, task)
         matcher = ingest.load_matcher(s, task.brand_id)
+        classifier = sources.load_classifier(s, task.brand_id)
         workspace_id = task.workspace_id
     result = get_provider().fetch(ref, batch)
     normalized = ingest.normalize_references(result.answers, resolver or short_link_resolver())
 
     outcome = PollOutcome(status="fetching")
     for answer in result.answers:
-        r = ingest.ingest_answer(task_id, answer, normalized, matcher)
+        r = ingest.ingest_answer(task_id, answer, normalized, matcher, classifier)
         outcome.duplicates += int(r.duplicate)
         if r.answer_id is not None:
             outcome.ingested += 1

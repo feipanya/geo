@@ -33,6 +33,7 @@ from app.db.models import (
 )
 from app.db.session import system_session
 from app.providers.base import FailedSubtask, NormalizedAnswer
+from app.services.monitoring.sources import SourceClassifier
 
 log = get_logger(__name__)
 
@@ -76,7 +77,11 @@ class IngestOutcome:
 
 
 def ingest_answer(
-    task_id: int, answer: NormalizedAnswer, normalized: dict[str, str], matcher: BrandMatcher
+    task_id: int,
+    answer: NormalizedAnswer,
+    normalized: dict[str, str],
+    matcher: BrandMatcher,
+    classifier: SourceClassifier,
 ) -> IngestOutcome:
     now = utcnow()
     with system_session() as s, s.begin():
@@ -113,7 +118,7 @@ def ingest_answer(
         )  # fmt: skip
         s.add(ra)
         s.flush()
-        _children(s, ra, answer, normalized, matcher)
+        _children(s, ra, answer, normalized, matcher, classifier)
         if answer.cost is not None:
             _record_cost(s, ra, answer)
         sub.fetched_at, sub.status, sub.provider_subtask_id = now, "completed", answer.provider_subtask_ref
@@ -121,7 +126,12 @@ def ingest_answer(
 
 
 def _children(
-    s: Session, ra: RawAnswer, answer: NormalizedAnswer, normalized: dict[str, str], matcher: BrandMatcher
+    s: Session,
+    ra: RawAnswer,
+    answer: NormalizedAnswer,
+    normalized: dict[str, str],
+    matcher: BrandMatcher,
+    classifier: SourceClassifier,
 ) -> None:
     base = {"workspace_id": ra.workspace_id, "run_date": ra.run_date, "answer_id": ra.id}
     # 被引用信源与搜到信源由 provider 适配器合并成一个列表；同一规范化 URL 只落一行，被引用优先
@@ -132,9 +142,12 @@ def _children(
         if existing is not None:
             existing.is_cited = existing.is_cited or r.is_cited
             continue
+        host = host_of(key)
+        owner_type, article_id = classifier.classify(key, host)  # 信源三色（B-19）
         refs[key] = AnswerReference(
-            **base, ref_index=r.index, title=r.title, url=r.url, url_normalized=key, domain=host_of(key),
+            **base, ref_index=r.index, title=r.title, url=r.url, url_normalized=key, domain=host,
             site=r.site, summary=r.summary, publish_time=r.publish_time, icon=r.icon, is_cited=r.is_cited,
+            owner_type=owner_type, matched_article_id=article_id,
         )  # fmt: skip
     s.add_all(refs.values())
     for br in answer.brand_rankings or ():

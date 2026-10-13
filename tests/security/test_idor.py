@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 
-from app.db.models import Brand, BrandAlias, Competitor, OwnedDomain, Question
+from app.db.models import ArticleUrl, Brand, BrandAlias, Competitor, OwnedDomain, Question
 from app.db.session import system_session
 from app.main import app
 from app.services import jobs
@@ -46,6 +46,12 @@ def victim(make_workspace):
                 workspace_id=ws_b, brand_id=brand.id, domain="b.example.com", platform_type="other"
             ),
             "question_id": Question(workspace_id=ws_b, brand_id=brand.id, text="B 的问题", tier="core"),
+            "article_url_id": ArticleUrl(
+                workspace_id=ws_b,
+                brand_id=brand.id,
+                url="https://b.example.com/a",
+                url_normalized="https://b.example.com/a",
+            ),
         }
         s.add_all(rows.values())
         s.flush()

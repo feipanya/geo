@@ -2,6 +2,7 @@
 
 from app.db.models.base import Base
 from app.db.models.brand import Brand
+from app.db.models.content import Article, ArticleUrl, Correction
 from app.db.models.knowledge import BrandAlias, Competitor, CompetitorAlias, OwnedDomain, Question
 from app.db.models.monitor import (
     AnswerBrandRanking,
@@ -31,8 +32,9 @@ from app.db.models.tenant import (
 
 __all__ = [
     "AlertLog", "AlertRule", "AnswerBrandRanking", "AnswerKeywordEval", "AnswerReference", "AnswerVideo",
-    "AppUser", "AsyncJob", "AuditLog", "Base", "Brand", "BrandAlias", "Competitor", "CompetitorAlias",
-    "CostRecord", "DailyCostSummary", "Invitation", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain",
+    "AppUser", "Article", "ArticleUrl", "AsyncJob", "AuditLog", "Base", "Brand", "BrandAlias", "Competitor",
+    "CompetitorAlias", "Correction", "CostRecord", "DailyCostSummary", "Invitation", "MfaRecoveryCode",
+    "MonitorConfig", "OwnedDomain",
     "PlatformDict", "PriceTable", "ProviderSubtask", "ProviderTask", "Question", "RawAnswer",
     "ReconciliationLog", "SystemSetting", "UserSession", "UserWorkspaceRole", "Workspace",
 ]  # fmt: skip
