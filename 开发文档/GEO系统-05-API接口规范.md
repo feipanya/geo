@@ -93,7 +93,7 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/admin/overview/cross-workspace` | **跨客户总览**（M2）：各客户 × 品牌近 N 日指标 + 显著性环比 + 配额 + 待办数 + 健康状态，**异动 TOP5、待办、成本概览在同一个响应里**（一页一次请求） |
+| GET | `/api/admin/overview/cross-workspace` | **跨客户总览**（M2）：各客户 × 品牌近 N 日指标 + 显著性环比 + 配额 + 待办数 + 健康状态，**异动 TOP5、待办、成本概览在同一个响应里**（一页一次请求，2026-10-13 确认） |
 | GET | `/api/admin/overview/anomalies` | 今日异动 TOP N —— M2 并入 cross-workspace，单独端点暂不提供 |
 | GET | `/api/admin/overview/todos` | 跨客户待办聚合 —— 同上 |
 | GET | `/api/admin/workspaces/{ws}/overview` | 单客户概览 + 七步引导完成状态（M3） |
@@ -182,7 +182,7 @@
 | GET | `.../monitor/videos` | 视频统计 + 结论式提示 |
 | POST | `.../brands/{id}/monitor/answers/{answer_id}/correct` | 人工校正（M2）：`{field, value, note}`；提交与原判定相同的值 = 确认无误，计入准确率 |
 
-> 人工校正原计划放在 `/api/system/corrections/*`（仅 owner）。实现时改到品牌下：reviewer、operator 也有校正权限（`correct_answer`），按客户作用域走 RLS 更稳妥。跨客户的校正队列等有需要再加。
+> 人工校正原计划放在 `/api/system/corrections/*`（仅 owner）。实现时改到品牌下（2026-10-13 确认）：reviewer、operator 也有校正权限（`correct_answer`），按客户作用域走 RLS 更稳妥。跨客户的校正队列等有需要再加。
 
 **`answers/{id}` 的信源部分**（三色标记在后端算，前端只渲染）：
 

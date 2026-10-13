@@ -565,7 +565,7 @@ result = llm.run(task_type="attribution", variables={...},
 - [ ] 向供应商确认 `consumerTaskId` 去重 / 查询能力（决定 §3.5 的最终方案）
 - [ ] 核对余额不足的错误码、对账汇总接口的口径（按任务日期还是扣费时间，影响跨零点任务的对账差异）
 - [ ] M2 有意简化、后续补齐：缺口「一键建选题」与负面词「生成应对内容」等 M4 文章生成；检索词聚合表 `search_keyword_stat`、`diagnosis`、`source_platform_weight` 目前现算，数据量上来、查询变慢再启用；人工校正快捷键；跨客户的校正队列（目前按品牌）；服务期到期的主动告警（目前进总览待办）
-- [ ] 负面率标红阈值默认 20%（`alert_rule.negative_spike.threshold.max_rate` 可覆盖），接真实数据后按客户行业校准
+- [ ] 负面率标红阈值 20% 已确认（2026-10-13）；个别行业负面讨论天然偏多的客户，在 `alert_rule.negative_spike.threshold.max_rate` 里单独覆盖
 
 ---
 
