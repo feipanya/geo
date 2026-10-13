@@ -9,7 +9,8 @@ import uuid
 
 import pytest
 
-from app.db.models import ArticleUrl, Brand, BrandAlias, Competitor, OwnedDomain, Question
+from app.core.timeutil import biz_date
+from app.db.models import ArticleUrl, Brand, BrandAlias, Competitor, OwnedDomain, Question, RawAnswer
 from app.db.session import system_session
 from app.main import app
 from app.services import jobs
@@ -55,7 +56,19 @@ def victim(make_workspace):
         }
         s.add_all(rows.values())
         s.flush()
-        ids = {"workspace_id": ws_b, "brand_id": brand.id, **{k: v.id for k, v in rows.items()}}
+        answer = RawAnswer(
+            workspace_id=ws_b,
+            run_date=biz_date(),
+            brand_id=brand.id,
+            question_id=rows["question_id"].id,
+            provider="mock",
+            platform_code="doubao",
+            mode="search",
+            raw_response={},
+        )
+        s.add(answer)
+        s.flush()
+        ids = {"workspace_id": ws_b, "brand_id": brand.id, "answer_id": answer.id, **{k: v.id for k, v in rows.items()}}
     ids["task_id"] = jobs.create("export", workspace_id=ws_b, created_by=None).public_id
     return ids
 
