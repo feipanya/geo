@@ -82,7 +82,7 @@ def test_system_routes_owner_only(client, make_workspace, make_user, login, role
     headers = login(user)
     routes = _routes(lambda p: p.startswith("/api/system"))
     for method, path in routes:
-        url = path.format(user_id=user.id)
+        url = path.format(user_id=user.id, ws_id=ws)
         resp = client.request(method, url, headers=headers, json={})
         assert resp.status_code == 403, f"{role}: {method} {path} → {resp.status_code}"
 

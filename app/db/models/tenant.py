@@ -1,9 +1,21 @@
 """① 租户与账号（《数据库设计》§4 ①）。"""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Identity, Integer, SmallInteger, Text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Integer,
+    Numeric,
+    SmallInteger,
+    Text,
+)
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -16,10 +28,20 @@ class Workspace(Base):
     id: Mapped[int] = id_column()
     name: Mapped[str] = mapped_column(Text)
     slug: Mapped[str] = mapped_column(Text)
+    industry: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default="trial")
+    contact_name: Mapped[str | None] = mapped_column(Text)
+    contact_email: Mapped[str | None] = mapped_column(Text)  # CITEXT
+    plan_name: Mapped[str | None] = mapped_column(Text)
     monthly_quota: Mapped[int | None] = mapped_column(Integer)
+    service_fee: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))  # 月服务费，算「监测成本 / 服务费」
+    service_start: Mapped[date | None] = mapped_column(Date)
+    service_end: Mapped[date | None] = mapped_column(Date)
     quota_action: Mapped[str] = mapped_column(Text, server_default="alert")  # alert / downgrade / stop
+    data_retain_days: Mapped[int] = mapped_column(Integer, server_default="90")
+    note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = created_at_column()
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

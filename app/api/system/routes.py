@@ -1,13 +1,21 @@
-"""/api/system/*（仅 owner，《API 接口规范》§8）。M0 只做邀请与强制下线。"""
+"""/api/system/*（仅 owner，《API 接口规范》§8）。
 
-from datetime import datetime
+M0：邀请与强制下线；M2：客户与套餐（H-01、H-02）。
+路径参数叫 ws_id 而不是 workspace_id：后者是 /api/admin 下「按客户作用域」的约定，越权测试按它枚举。
+"""
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Path
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 from app.api.deps import ActorDep, OwnerDep
-from app.core.timeutil import utcnow
-from app.services import auth
+from app.core.money import to_api_str
+from app.core.timeutil import biz_date, utcnow
+from app.db.models import Workspace
+from app.services import auth, workspaces
 from app.services.permissions import Role
 
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -39,3 +47,131 @@ class RevokeOut(BaseModel):
 def revoke_sessions(_owner: OwnerDep, actor: ActorDep, user_id: int = Path(ge=1)) -> RevokeOut:
     """强制下线：该用户所有会话立即失效，下一个请求即 401（A-04）。"""
     return RevokeOut(revoked=auth.revoke_all_sessions(user_id, actor))
+
+
+# ---- 客户与套餐（H-01、H-02） --------------------------------------------------
+
+WsId = Annotated[int, Path(ge=1)]
+QuotaAction = Literal["alert", "downgrade", "stop"]
+
+
+class WorkspaceFields(BaseModel):
+    industry: str | None = Field(default=None, max_length=50)
+    contact_name: str | None = Field(default=None, max_length=50)
+    contact_email: EmailStr | None = None
+    plan_name: str | None = Field(default=None, max_length=50)
+    monthly_quota: int | None = Field(default=None, ge=0, le=10_000_000)
+    service_fee: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    service_start: date | None = None
+    service_end: date | None = None
+    quota_action: QuotaAction = "alert"
+    data_retain_days: int = Field(default=90, ge=0, le=3650)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class WorkspaceIn(WorkspaceFields):
+    name: str = Field(min_length=1, max_length=100)
+    slug: str | None = Field(default=None, max_length=40)
+
+
+class WorkspacePatch(BaseModel):
+    """只改传了的字段；传 null 表示清空。"""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    industry: str | None = Field(default=None, max_length=50)
+    contact_name: str | None = Field(default=None, max_length=50)
+    contact_email: EmailStr | None = None
+    plan_name: str | None = Field(default=None, max_length=50)
+    monthly_quota: int | None = Field(default=None, ge=0, le=10_000_000)
+    service_fee: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    service_start: date | None = None
+    service_end: date | None = None
+    quota_action: QuotaAction | None = None
+    data_retain_days: int | None = Field(default=None, ge=0, le=3650)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class WorkspaceOut(BaseModel):
+    id: int
+    name: str
+    slug: str
+    status: str
+    allowed_transitions: list[str]
+    industry: str | None
+    contact_name: str | None
+    contact_email: str | None
+    plan_name: str | None
+    monthly_quota: int | None
+    service_fee: str | None  # 金额一律字符串（《API 接口规范》§1.6）
+    service_start: date | None
+    service_end: date | None
+    days_to_service_end: int | None
+    quota_action: str
+    data_retain_days: int
+    note: str | None
+    created_at: datetime
+
+
+class WorkspaceListItem(WorkspaceOut):
+    brand_count: int
+    account_count: int
+    month_calls: int
+    month_cost: str
+
+
+class WorkspaceStatusIn(BaseModel):
+    status: Literal["trial", "active", "suspended", "terminated", "archived"]
+    reason: str | None = Field(default=None, max_length=500)
+
+
+def _ws_out(ws: Workspace) -> dict:
+    return dict(
+        id=ws.id, name=ws.name, slug=ws.slug, status=ws.status,
+        allowed_transitions=sorted(workspaces.TRANSITIONS[ws.status]), industry=ws.industry,
+        contact_name=ws.contact_name, contact_email=ws.contact_email, plan_name=ws.plan_name,
+        monthly_quota=ws.monthly_quota,
+        service_fee=None if ws.service_fee is None else str(ws.service_fee.quantize(Decimal("0.01"))),
+        service_start=ws.service_start, service_end=ws.service_end,
+        days_to_service_end=None if ws.service_end is None else (ws.service_end - biz_date()).days,
+        quota_action=ws.quota_action, data_retain_days=ws.data_retain_days, note=ws.note, created_at=ws.created_at,
+    )  # fmt: skip
+
+
+@router.get("/workspaces")
+def list_workspaces(_owner: OwnerDep, include_archived: bool = False) -> list[WorkspaceListItem]:
+    """客户列表：名称 / 状态 / 服务期 / 套餐 / 本月消耗 / 配额 / 品牌数 / 账号数。"""
+    return [
+        WorkspaceListItem(
+            **_ws_out(r.ws),
+            brand_count=r.brand_count,
+            account_count=r.account_count,
+            month_calls=r.month_calls,
+            month_cost=to_api_str(r.month_cost),
+        )  # fmt: skip
+        for r in workspaces.list_workspaces(include_archived=include_archived)
+    ]
+
+
+@router.post("/workspaces", status_code=201)
+def create_workspace(body: WorkspaceIn, _owner: OwnerDep, actor: ActorDep) -> WorkspaceOut:
+    return WorkspaceOut(**_ws_out(workspaces.create_workspace(body.model_dump(), actor)))
+
+
+@router.get("/workspaces/{ws_id}")
+def get_workspace(_owner: OwnerDep, ws_id: WsId) -> WorkspaceOut:
+    return WorkspaceOut(**_ws_out(workspaces.get_workspace(ws_id)))
+
+
+@router.patch("/workspaces/{ws_id}")
+def update_workspace(body: WorkspacePatch, _owner: OwnerDep, actor: ActorDep, ws_id: WsId) -> WorkspaceOut:
+    changes = body.model_dump(exclude_unset=True)
+    for required in ("name", "quota_action", "data_retain_days"):  # 这几项不能清空，传 null 视为不改
+        if changes.get(required, "") is None:
+            changes.pop(required)
+    return WorkspaceOut(**_ws_out(workspaces.update_workspace(ws_id, changes, actor)))
+
+
+@router.post("/workspaces/{ws_id}/status")
+def change_workspace_status(body: WorkspaceStatusIn, _owner: OwnerDep, actor: ActorDep, ws_id: WsId) -> WorkspaceOut:
+    """状态机流转：不允许的流转返回 409，并在 detail 里给出当前状态可去的状态。"""
+    return WorkspaceOut(**_ws_out(workspaces.change_status(ws_id, body.status, actor, body.reason)))
