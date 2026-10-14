@@ -17,7 +17,7 @@ from app.config import get_settings  # noqa: E402
 
 settings = get_settings()
 
-celery = Celery("geo", broker=settings.redis_url, include=["app.tasks.jobs", "app.tasks.monitor"])
+celery = Celery("geo", broker=settings.redis_url, include=["app.tasks.analysis", "app.tasks.jobs", "app.tasks.monitor"])
 celery.conf.update(
     task_ignore_result=True,
     task_acks_late=True,  # Worker 中途崩溃时任务回到队列；任务本身须幂等

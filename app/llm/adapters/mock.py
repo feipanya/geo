@@ -1,7 +1,8 @@
 """Mock 大模型（开发与 CI 用，零成本）：按任务类型给出确定性的合法输出，可按顺序注入故障。
 
 与 MockProvider 同样的思路：输出是内部测试数据，不模仿任何模型的文风；结构严格符合各任务的 Schema。
-故障注入：script(task_type, ["timeout", "invalid", "refusal", "server_error", "ok", ...])，按调用顺序消费。
+故障注入：script(task_type, ["timeout", "invalid", "refusal", "server_error", "ok", {...}])，按调用顺序消费；
+dict 项原样作为输出（测试业务侧对模型输出的校验）。
 """
 
 import json
@@ -13,11 +14,11 @@ from app.llm.base import LLMRefusal, LLMRequest, LLMResponse, LLMServerError, LL
 MOCK_MODEL_SUFFIX = ""  # 实际服务的模型名与请求一致，便于测试按路由断言
 
 _lock = threading.Lock()
-_scripts: dict[str, list[str]] = {}
+_scripts: dict[str, list[str | dict]] = {}
 calls: list[LLMRequest] = []  # 测试检查网关实际发出的请求
 
 
-def script(task_type: str, behaviors: list[str]) -> None:
+def script(task_type: str, behaviors: list[str | dict]) -> None:
     with _lock:
         _scripts[task_type] = list(behaviors)
 
@@ -28,7 +29,7 @@ def reset() -> None:
         calls.clear()
 
 
-def _next(task_type: str) -> str:
+def _next(task_type: str) -> str | dict:
     with _lock:
         queue = _scripts.get(task_type)
         return queue.pop(0) if queue else "ok"
@@ -47,7 +48,10 @@ class MockLLM:
             raise LLMServerError("模拟 503")
         if behavior == "refusal":
             raise LLMRefusal("模拟拒答", usage=(prompt_len // 2, 0))
-        text = "不是 JSON 的输出" if behavior == "invalid" else _output(task, req)
+        if isinstance(behavior, dict):
+            text = json.dumps(behavior, ensure_ascii=False)
+        else:
+            text = "不是 JSON 的输出" if behavior == "invalid" else _output(task, req)
         return LLMResponse(text=text, model=req.model, input_tokens=prompt_len // 2, output_tokens=len(text) // 2,
                            stop_reason="end_turn")  # fmt: skip
 

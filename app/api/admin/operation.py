@@ -3,6 +3,7 @@
 一键动作的产物是「内容任务」：draft 文章、正文为空，带诊断上下文；M4 的文章生成在任务上生成正文。
 """
 
+import uuid
 from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
@@ -27,9 +28,10 @@ from app.db.models import (
     OwnedDomain,
     Question,
 )
-from app.services import analysis, competition, metrics, operation
+from app.services import analysis, competition, jobs, metrics, operation
 from app.services.metrics import Filters
 from app.services.permissions import Perm
+from app.tasks.analysis import regenerate_attribution
 
 router = APIRouter(prefix="/api/admin/workspaces/{workspace_id}/brands/{brand_id}", tags=["operation"])
 ws_router = APIRouter(prefix="/api/admin/workspaces/{workspace_id}", tags=["operation"])
@@ -129,12 +131,12 @@ class EvidenceItem(BaseModel):
 
 
 class EvidenceRef(BaseModel):
-    index: int
+    index: int  # 归因输入里的信源编号（跨平台统一）
     title: str | None
     url: str
     domain: str
-    platform_code: str
     owner_type: str | None
+    platforms: list[str]  # 引用了它的平台代码
 
 
 class AttributionOut(BaseModel):
@@ -144,11 +146,13 @@ class AttributionOut(BaseModel):
     gap_type: str | None
     confidence: str | None
     platform_specific: str | None
+    has_reasoning: bool  # 当天有没有平台给出推理过程；没有时置信度一律为 low
     evidence: list[EvidenceRef]
     model: str | None
     prompt_version: str | None
-    created_at: datetime
+    generated_at: datetime
     error: str | None
+    suggestion_error: str | None  # 归因成功但建议调用失败：只显示规则建议
 
 
 class SuggestionOut(BaseModel):
@@ -256,9 +260,36 @@ def _attribution_out(attr: AttributionAnalysis | None) -> AttributionOut | None:
     return AttributionOut(
         status=attr.status, competitor_reason=attr.competitor_reason, gap_analysis=attr.gap_analysis,
         gap_type=attr.gap_type, confidence=attr.confidence, platform_specific=detail.get("platform_specific"),
+        has_reasoning=bool(detail.get("has_reasoning")),
         evidence=[EvidenceRef(**e) for e in detail.get("evidence", [])], model=attr.model,
-        prompt_version=attr.prompt_version, created_at=attr.created_at, error=attr.error,
+        prompt_version=attr.prompt_version, generated_at=attr.updated_at, error=attr.error,
+        suggestion_error=(detail.get("suggestion") or {}).get("error"),
     )  # fmt: skip
+
+
+# ---- E-06 手动重新生成归因 ------------------------------------------------------------
+
+
+class RegenerateIn(BaseModel):
+    run_date: date
+    question_id: int = Field(ge=1)
+
+
+class JobOut(BaseModel):
+    task_id: uuid.UUID  # GET /api/admin/tasks/{task_id} 查进度
+
+
+@router.post("/operation/attributions/regenerate", status_code=202)
+def regenerate(body: RegenerateIn, access: CanAct, brand_id: BrandId) -> JobOut:
+    """单个问题强制重新归因（异步）。失败时保留原来成功的结果；每天的预生成是自动的，不需要手动触发。"""
+    brand_or_404(access, brand_id)
+    q = _question_or_404(access, brand_id, body.question_id)
+    if q.tier != "core":
+        raise Unprocessable("归因只做核心层问题")
+    job = jobs.create("attribution_generate", workspace_id=access.workspace_id, created_by=access.user.id,
+                      params={"brand_id": brand_id, "question_id": q.id, "run_date": str(body.run_date)})  # fmt: skip
+    regenerate_attribution.delay(job.id, brand_id, q.id, str(body.run_date))
+    return JobOut(task_id=job.public_id)
 
 
 # ---- E-07 一键执行建议 ---------------------------------------------------------------

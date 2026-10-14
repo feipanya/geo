@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // E-05 – E-08 运营中心展开：① 规则摘要 ② 竞品为什么被提及（大模型归因，预生成） ③ 建议 + 一键动作 ④ 证据链。
 // 设计原则：每条结论都能点进下一步动作；只能看不能做的页面两周后没人打开。
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
+import { waitJob } from "../lib/jobs";
+import { usePlatformNames } from "../lib/platforms";
 import { OWNER_LABEL, QUADRANT_LABEL, REASON_LABEL, SENTIMENT_LABEL, dateTime, frac, pp } from "../lib/format";
 import { canCreateTasks } from "../lib/session";
 import { useTaskAction } from "../lib/tasks";
@@ -36,6 +38,24 @@ async function act(key: string) {
   );
   if (r) await s.reload();
 }
+const platformName = usePlatformNames();
+const regen = ref({ busy: false, error: "" });
+async function regenerate() {
+  const d = s.data.value;
+  if (!d) return;
+  regen.value = { busy: true, error: "" };
+  try {
+    const { task_id } = await unwrap(api.POST("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/attributions/regenerate", {
+      params: { path: path.value },
+      body: { run_date: d.run_date, question_id: d.question_id },
+    }));
+    const job = await waitJob(task_id);
+    regen.value = { busy: false, error: job.status === "succeeded" ? "" : (job.error ?? "重新生成失败") };
+    await s.reload();
+  } catch (e) {
+    regen.value = { busy: false, error: e instanceof Error ? e.message : "重新生成失败" };
+  }
+}
 function follow(action: string) {
   if (action === "view_keywords") void router.push({ name: "keywords", params: { ws: ws.value, brand: brand.value } });
 }
@@ -62,22 +82,28 @@ const SOURCE: Record<string, string> = { rule: "规则", llm: "大模型", "rule
         <div class="card" style="margin-top: 12px">
           <div class="spread">
             <h2>② 竞品为什么被提及</h2>
-            <span v-if="s.data.value.attribution?.confidence" class="tag" :class="'conf-' + s.data.value.attribution.confidence">置信度：{{ CONFIDENCE[s.data.value.attribution.confidence] }}</span>
+            <div class="head-actions">
+              <span v-if="s.data.value.attribution?.confidence" class="tag" :class="'conf-' + s.data.value.attribution.confidence">置信度：{{ CONFIDENCE[s.data.value.attribution.confidence] }}</span>
+              <button v-if="canAct && s.data.value.tier === 'core'" :disabled="regen.busy" @click="regenerate">{{ regen.busy ? "生成中…" : s.data.value.attribution ? "重新生成" : "立即生成" }}</button>
+            </div>
           </div>
+          <p v-if="regen.error" class="notice err small">{{ regen.error }}</p>
           <template v-if="s.data.value.attribution?.status === 'succeeded'">
             <p>{{ s.data.value.attribution.competitor_reason }}</p>
             <p v-if="s.data.value.attribution.gap_type" class="muted small">差距类型：{{ GAP[s.data.value.attribution.gap_type] ?? s.data.value.attribution.gap_type }}</p>
             <p>{{ s.data.value.attribution.gap_analysis }}</p>
             <p v-if="s.data.value.attribution.platform_specific" class="small">平台倾向：{{ s.data.value.attribution.platform_specific }}</p>
-            <p v-if="s.data.value.attribution.confidence === 'low'" class="notice warn small">各平台都没有推理过程（非深度思考模式），这条结论只是从回答正文推断的，仅供参考</p>
+            <p v-if="!s.data.value.attribution.has_reasoning" class="notice warn small">各平台都没有推理过程（非深度思考模式），这条结论只是从回答正文推断的，置信度一律记为低，仅供参考</p>
             <ul v-if="s.data.value.attribution.evidence.length" class="small refs">
-              <li v-for="e in s.data.value.attribution.evidence" :key="e.index">[{{ e.index }}] <a :href="e.url" target="_blank" rel="noopener noreferrer">{{ e.title || e.url }}</a> <span class="muted">{{ e.domain }} · {{ OWNER_LABEL[e.owner_type ?? "third"] }}</span></li>
+              <li v-for="e in s.data.value.attribution.evidence" :key="e.index">[{{ e.index }}] <a :href="e.url" target="_blank" rel="noopener noreferrer">{{ e.title || e.url }}</a> <span class="muted">{{ e.domain }} · {{ OWNER_LABEL[e.owner_type ?? "third"] }} · {{ e.platforms.map(platformName).join("、") }} 引用</span></li>
             </ul>
-            <p class="muted small">{{ s.data.value.attribution.model }} · prompt {{ s.data.value.attribution.prompt_version }} · {{ dateTime(s.data.value.attribution.created_at) }}</p>
+            <p v-if="s.data.value.attribution.suggestion_error" class="muted small">大模型建议这次没生成（{{ s.data.value.attribution.suggestion_error }}），下面只有规则建议。</p>
+            <p class="muted small">{{ s.data.value.attribution.model }} · prompt {{ s.data.value.attribution.prompt_version }} · {{ dateTime(s.data.value.attribution.generated_at) }}</p>
           </template>
           <p v-else-if="s.data.value.attribution?.status === 'skipped'" class="muted">当天各平台都把本品排在第一，不需要归因。</p>
           <p v-else-if="s.data.value.attribution?.status === 'failed'" class="notice err small">归因生成失败：{{ s.data.value.attribution.error }}。规则摘要与建议不受影响。</p>
-          <p v-else class="muted">还没有归因结果：只有核心层问题会在检测完成后自动生成。下面的规则建议不依赖大模型，照常可用。</p>
+          <p v-else-if="s.data.value.tier === 'core'" class="muted">还没有归因结果：核心层全部检测完成后自动生成，每天还有一次兜底。下面的规则建议不依赖大模型，照常可用。</p>
+          <p v-else class="muted">归因只做核心层问题（每个问题每天一次大模型调用）。下面的规则建议照常可用。</p>
         </div>
 
         <div class="card" style="margin-top: 12px">
@@ -133,6 +159,7 @@ const SOURCE: Record<string, string> = { rule: "规则", llm: "大模型", "rule
 .suggestion:last-child { border-bottom: 0; }
 .act { flex: none; }
 .refs { margin: 6px 0; padding-left: 18px; }
+.head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .neg { color: var(--critical); }
 .conf-high { color: var(--good-text); }
 .conf-low { color: var(--critical); }

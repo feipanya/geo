@@ -530,6 +530,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/attributions/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate
+         * @description 单个问题强制重新归因（异步）。失败时保留原来成功的结果；每天的预生成是自动的，不需要手动触发。
+         */
+        post: operations["regenerate_api_admin_workspaces__workspace_id__brands__brand_id__operation_attributions_regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/daily": {
         parameters: {
             query?: never;
@@ -1441,11 +1461,6 @@ export interface components {
             competitor_reason: string | null;
             /** Confidence */
             confidence: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
             /** Error */
             error: string | null;
             /** Evidence */
@@ -1454,6 +1469,13 @@ export interface components {
             gap_analysis: string | null;
             /** Gap Type */
             gap_type: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Has Reasoning */
+            has_reasoning: boolean;
             /** Model */
             model: string | null;
             /** Platform Specific */
@@ -1465,6 +1487,8 @@ export interface components {
              * @enum {string}
              */
             status: "succeeded" | "failed" | "skipped";
+            /** Suggestion Error */
+            suggestion_error: string | null;
         };
         /** AvgRankOut */
         AvgRankOut: {
@@ -2060,8 +2084,8 @@ export interface components {
             index: number;
             /** Owner Type */
             owner_type: string | null;
-            /** Platform Code */
-            platform_code: string;
+            /** Platforms */
+            platforms: string[];
             /** Title */
             title: string | null;
             /** Url */
@@ -2155,6 +2179,14 @@ export interface components {
             expires_at: string;
             /** Token */
             token: string;
+        };
+        /** JobOut */
+        JobOut: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /** KeywordEvalOut */
         KeywordEvalOut: {
@@ -2860,6 +2892,16 @@ export interface components {
         RegenerateCodesIn: {
             /** Mfa Code */
             mfa_code: string;
+        };
+        /** RegenerateIn */
+        RegenerateIn: {
+            /** Question Id */
+            question_id: number;
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
         };
         /** ResolveIn */
         ResolveIn: {
@@ -4579,6 +4621,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["app__api__admin__operation__TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regenerate_api_admin_workspaces__workspace_id__brands__brand_id__operation_attributions_regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegenerateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
                 };
             };
             /** @description Validation Error */

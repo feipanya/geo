@@ -20,7 +20,7 @@ from app.db.session import system_session
 from app.providers import get_provider
 from app.providers.base import ProviderError, ProviderTaskRef, TaskStatus
 from app.services import alerts
-from app.services.monitoring import ingest, sources
+from app.services.monitoring import ingest, judgments, sources
 from app.services.monitoring.batches import build_batch
 from app.services.monitoring.submit import due_for_submit, reset_stale_claims
 
@@ -75,6 +75,7 @@ class PollOutcome:
     ingested: int = 0
     duplicates: int = 0
     failed_subtasks: int = 0
+    llm_filled: int = 0
     screenshots: list[tuple[int, object]] = field(default_factory=list)  # (answer_id, run_date)
 
 
@@ -140,6 +141,8 @@ def fetch_task(task_id: int, resolver=None) -> PollOutcome:
             if r.has_screenshot:
                 outcome.screenshots.append((r.answer_id, r.run_date))
     outcome.failed_subtasks = ingest.mark_failed_subtasks(task_id, result.failed)
+    # 能力降级（B-04）：收尾之前补算，收尾后触发的归因用的就是补算后的判定
+    outcome.llm_filled = judgments.fill_task(task_id).filled
     outcome.status = _finalize(task_id, ref.consumer_task_id, workspace_id)
     return outcome
 

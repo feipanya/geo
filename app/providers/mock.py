@@ -4,13 +4,15 @@
   API、Worker、CLI 分属不同进程也能看到同一份结果
 - 故障注入：测试里按 consumer_task_id 前缀登记场景（提交报错、超时但已受理、
   一直 processing、部分平台失败、余额），用来证明 M1 验收门槛里的各种异常路径
+- 能力缺失模式（B-04）：set_missing_fields() 或环境变量 MOCK_MISSING_FIELDS（逗号分隔）声明
+  不提供的判定字段，capabilities() 随之变化、这些字段恒为 None，模拟自建采集器
 - 这里的数据结构是内部结构，不模仿任何供应商的响应格式；真实响应的回放在
   拿到录制样本后由 molizhishu 适配器的测试负责
 """
 
 import os
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -66,6 +68,24 @@ _lock = threading.Lock()
 _scenarios: dict[str, MockScenario] = {}
 _accepted: dict[str, ProviderTaskRef] = {}  # 仅用于"超时但已受理"场景（进程内）
 _billed: dict[str, tuple[date, Decimal]] = {}  # 进程内账单，按子任务计一次（重复拉取不重复扣费），供对账测试
+_OPTIONAL = frozenset({"mention_position", "mention_context", "sentiment", "brand_rankings", "keyword_evals"})
+
+
+def _env_missing() -> frozenset[str]:
+    names = {n.strip() for n in os.environ.get("MOCK_MISSING_FIELDS", "").split(",") if n.strip()}
+    if unknown := names - _OPTIONAL:
+        raise ValueError(f"MOCK_MISSING_FIELDS 只能是 {sorted(_OPTIONAL)}，收到 {sorted(unknown)}")
+    return frozenset(names)
+
+
+_missing: frozenset[str] = _env_missing()
+
+
+def set_missing_fields(fields: frozenset[str] | set[str]) -> None:
+    global _missing
+    if unknown := set(fields) - _OPTIONAL:
+        raise ValueError(f"不支持模拟缺失：{sorted(unknown)}")
+    _missing = frozenset(fields)
 
 
 def register_scenario(consumer_task_id_prefix: str, scenario: MockScenario) -> None:
@@ -74,10 +94,12 @@ def register_scenario(consumer_task_id_prefix: str, scenario: MockScenario) -> N
 
 
 def reset() -> None:
+    global _missing
     with _lock:
         _scenarios.clear()
         _accepted.clear()
         _billed.clear()
+    _missing = _env_missing()
 
 
 def _scenario(consumer_task_id: str) -> MockScenario | None:
@@ -97,7 +119,7 @@ class MockProvider:
 
     def capabilities(self) -> ProviderCapabilities:
         return ProviderCapabilities(
-            answer_fields=frozenset(NormalizedAnswer.__dataclass_fields__),
+            answer_fields=frozenset(NormalizedAnswer.__dataclass_fields__) - _missing,
             lookup_by_consumer_task_id=True,
             callback=True,
             balance=True,
@@ -146,7 +168,8 @@ class MockProvider:
             if scenario and item.platform_code in scenario.fail_platforms:
                 failed.append(FailedSubtask(subtask_ref, item.question_id, item.platform_code, "模拟子任务失败"))
                 continue
-            answers.append(self._answer(subtask_ref, item, batch))
+            answer = self._answer(subtask_ref, item, batch)
+            answers.append(replace(answer, **dict.fromkeys(_missing)) if _missing else answer)
         with _lock:
             _billed.update({a.provider_subtask_ref: (batch.run_date, a.cost or Decimal(0)) for a in answers})
         return FetchResult(answers=tuple(answers), failed=tuple(failed))

@@ -213,8 +213,10 @@
 | GET | `.../brands/{id}/operation/daily/{question_id}?run_date=` | 展开详情：摘要 / 竞品归因 / 建议 / 证据链（M3） |
 | POST | `.../brands/{id}/operation/actions` | **一键执行建议**（M3）：`{run_date, question_id, key}` → 建内容任务，返回 `article_id`；重复点击返回已有任务 |
 | POST | `.../brands/{id}/operation/negative-keywords/to-task` | **★ 负面词一键转内容任务**（M3）：`{keyword, days}`，带上负面词、相关问题、被引用的负面信源 |
-| POST | `.../brands/{id}/operation/attributions/regenerate` | 重新生成某天的归因（M3，异步，返回 `task_id`；会产生大模型费用） |
+| POST | `.../brands/{id}/operation/attributions/regenerate` | 重新生成某个问题某天的归因（M3）：`{run_date, question_id}`，异步，返回 `task_id`（`GET /api/admin/tasks/{task_id}` 查进度）；只做核心层问题；失败时保留原来成功的结果；会产生大模型费用 |
 
+> 归因每天在核心层全部检测完成后自动预生成（每个问题一次调用），平时不需要手动触发；详情里 `attribution.status` 为 `succeeded` / `failed` / `skipped`（各平台都把本品排第一），还没生成时为 `null`。
+>
 > 与原清单的差别（M3）：规则建议是打开时现算的，不落库，所以没有建议 id——一键执行传 `key`（每条建议在响应里带），后端按同一规则重算出这条建议再执行，不信任前端传来的动作与参数。负面词放进请求体，避免中文与特殊字符进路径。一键动作的产物是「内容任务」（`article` 的 `draft` 行、正文为空），M4 在其上生成正文（《开发执行方案》§6 M3 口径 1）。
 
 **`daily/{question_id}` 响应**：

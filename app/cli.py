@@ -163,6 +163,25 @@ def cmd_backfill_candidates(args: argparse.Namespace) -> None:
             print(f"{name}（品牌 {brand_id}）：候选 {candidates.backfill(s, brand_id)} 条")
 
 
+def cmd_generate_attributions(args: argparse.Namespace) -> None:
+    """每日兜底（E-06、B-04）：先补齐当天还没补算的判定，再给核心层问题生成归因。已成功 / 已跳过的不再调用。"""
+    from datetime import date, timedelta
+
+    from app.core.timeutil import biz_date
+    from app.services import attribution
+    from app.services.monitoring import judgments
+
+    run_date = date.fromisoformat(args.date) if args.date else biz_date() - timedelta(days=1)
+    fill = judgments.fill_missing(run_date, brand_id=args.brand)
+    if fill.filled or fill.failed:
+        print(f"{run_date} 补算判定：成功 {fill.filled} 条，失败 {fill.failed} 条")
+    brands = [args.brand] if args.brand else attribution.brands_with_answers(run_date)
+    for brand_id in brands:
+        counts = attribution.generate_for_brand(brand_id, run_date).counts
+        summary = "、".join(f"{k} {v}" for k, v in sorted(counts.items())) or "没有核心层问题"
+        print(f"{run_date} 品牌 {brand_id}：{summary}")
+
+
 def cmd_sync_prompts(_: argparse.Namespace) -> None:
     from app.services import audit, llm_admin
 
@@ -206,6 +225,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "sweep-jobs": (cmd_sweep_jobs, "把心跳超时的异步任务标为失败"),
     "create-partitions": (cmd_create_partitions, "创建未来几个月的分区（每月 25 日计划任务）"),
     "backfill-candidates": (cmd_backfill_candidates, "按历史回答重算推荐追问候选池（幂等）"),
+    "generate-attributions": (cmd_generate_attributions, "归因预生成的每日兜底：补算缺失判定 + 核心层问题归因（幂等）"),
     "sync-prompts": (cmd_sync_prompts, "把 app/prompts/ 的 prompt 基线导入数据库（已存在的版本跳过）"),
     "llm-smoke": (cmd_llm_smoke, "大模型冒烟：每个路由的主模型各调用一次（部署后跑，会产生极少量费用）"),
 }
@@ -225,6 +245,9 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--run-date", help="YYYY-MM-DD，默认今天（北京时间）")
             p.add_argument("--manual", action="store_true", help="手动补跑：不看频率，ID 追加 -m{n}")
             p.add_argument("--brand", type=int, help="只跑这个品牌（配合 --manual）")
+        if name == "generate-attributions":
+            p.add_argument("--date", help="YYYY-MM-DD，默认昨天（北京时间）")
+            p.add_argument("--brand", type=int, help="只跑这个品牌，默认全部")
         if name == "backfill-candidates":
             p.add_argument("--brand", type=int, help="只重算这个品牌，默认全部")
         if name == "retry-task":

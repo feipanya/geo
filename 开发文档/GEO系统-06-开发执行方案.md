@@ -37,17 +37,20 @@ geo/
 │   ├── llm/                     # ★ 大模型网关（§4）
 │   │   ├── gateway.py           # 路由、重试、降级、记账
 │   │   ├── prompts.py           # Prompt 加载与变量渲染
+│   │   ├── adapters/            # claude（官方 SDK）/ openai_compat / mock（开发与 CI，可脚本化注入故障与输出）
 │   │   └── schemas/             # 各分析类任务的输出 Schema
 │   ├── prompts/v1/*.md          # Prompt 基线文件（进版本库，见 §4.4）
-│   ├── services/                # 业务逻辑：monitoring/（规则、切批、入队、提交、轮询、入库、截图、回调）
+│   ├── services/                # 业务逻辑：monitoring/（规则、切批、入队、提交、轮询、入库、能力降级补算、截图、回调）
 │   │                            #   / cost / finance（余额、对账、单价实测）/ alerts / metrics（§9 指标口径的唯一实现）
-│   │                            #   / analysis（四象限、检索词、作品引用）/ overview（跨客户总览）/ workspaces ...
+│   │                            #   / analysis（四象限、检索词、作品引用）/ overview（跨客户总览）/ workspaces
+│   │                            #   / operation（运营中心规则摘要与建议、内容任务）/ attribution（归因预生成）
+│   │                            #   / competition / media / effect / candidates / llm_admin ...
 │   ├── tasks/                   # Celery 任务：薄壳，只调 services
 │   └── core/                    # money / timeutil / urlnorm / logging / errors / ratelimit（令牌桶）
-│                                #   / storage（OSS 走 S3 兼容接口，开发用本地目录）/ heartbeat
+│                                #   / storage（OSS 走 S3 兼容接口，开发用本地目录）/ heartbeat / locks（跨进程互斥）
 ├── migrations/                  # Alembic，按《数据库设计》§8 编号
 │   ├── sql/                     # 每个迁移的 up / down SQL；DDL 块与《数据库设计》逐字一致
-│   └── versions/                # 001–011，只负责执行对应 SQL 文件
+│   └── versions/                # 001–012，只负责执行对应 SQL 文件
 ├── scripts/
 │   ├── check_privileges.sql     # 《数据库设计》§5.1 权限自检
 │   ├── check_doc_sql_sync.py    # 迁移 SQL 与《数据库设计》一致性检查（CI）
@@ -217,6 +220,11 @@ cli ──▶ services
 | 越权测试只拿对方的 `workspace_id` 去访问 | 被工作区校验在第一步挡掉，**「自己的工作区 + 别人的品牌 / 子资源 id」这种组合没人测**：端点漏了 `brand_or_404` 时，RLS 让它返回 200 空结果，测试照样通过（反向验证时发现） | `test_own_workspace_with_foreign_ids_is_404`：路径里换成攻击者自己的工作区，GET 一律要求 404，写操作不得成功或返回 409 |
 | 供应商字段名写进注释、文档字符串 | 架构纪律检查（`check_code_rules.py`）失败——规则对注释同样生效 | 说人话：「信源列表」「被引用」，不写供应商字段名 |
 | 热力表把 0 也上色 | 暗色下最浅的一档贴近背景色相却仍是饱和蓝，「0 被引」看起来像有数据 | 被引 0 次、或出现次数太少的格子不上色，留白就是「冷」；格内始终写 x/n |
+| 能力降级补算放在任务收尾之后（异步） | 收尾触发的归因读到的是没补算的判定（全部当成「未提及」），白花一次中高端模型的钱，结论还是错的 | 补算放在拉取之后、收尾之前（`polling.fetch_task`）；归因前再查一次，还有没补完的就暂缓、不写结果，留给每日兜底 `generate-attributions` |
+| 用数据库锁防止同一问题被重复归因 | 调用模型期间要一直持有连接与事务（违反《部署与运维方案》§3.1 的连接纪律），一次归因一两分钟，连接池很快耗尽 | Redis 锁（`app/core/locks.py`：`SET NX EX` + 令牌比对释放），拿不到就跳过；结果行的状态判断兜底幂等 |
+| 手动「重新生成」失败时整行覆盖 | 原来成功的归因被一条失败记录替换，运营中心反而什么都看不到 | 失败写入带条件 `WHERE status <> 'succeeded'`，强制重来只有成功才覆盖（有测试，已反向验证） |
+| 规则「某行的变量为空就整行省略」 | 品牌名与别名写在同一行时，没有别名的品牌连品牌名也一起被省略，模型不知道在分析谁 | 必填变量与可选变量不放同一行；prompt 单测覆盖空变量 |
+| 用 `pkill -f <模式>` 停开发服务 | 模式也出现在执行这条命令的 shell 自己的命令行里，把自己一起杀掉（退出码 144） | 先查 PID 再按 PID 停 |
 
 ### 跨境与前端
 
@@ -605,7 +613,7 @@ result = llm.run(task_type="attribution", variables={...},
 - [x] E-05 运营中心每日列表与规则摘要；E-08 证据链；E-07 每条建议带一键动作（内容任务或跳转）；E-09 负面词一键转内容任务；内容任务列表；E-03 缺口「建选题」改为建内容任务
 - [x] D-02 异动一键跳运营中心；D-03 客户概览 + 七步引导
 - [x] 大模型网关（§4.1）+ Mock + `sync-prompts` / `llm-smoke`；C-09 LLM 成本进成本中心（`cost_record` 与日汇总的 `source='llm'`）
-- [ ] E-06 归因预生成 + 大模型补强建议；B-04 能力降级（Mock 的「能力缺失」模式验证）
+- [x] E-06 归因预生成（核心层全部收尾后自动触发 + 每日兜底 + 单问题手动重新生成）+ 大模型补强建议（逐条校验后与规则建议合并）；B-04 能力降级（Mock 的「能力缺失」模式验证，补算后在趋势图标断层）
 - [ ] H-07 / H-08 / H-09 任务与队列界面；H-10 告警规则与记录 + 指标类告警每日评估；H-11 数据源与能力矩阵、单价表、单价实测入口；H-12 切换断层提示；H-18 系统健康；H-19 字典维护；C-08 成本 / 服务费占比
 - [ ] E-02 词云与改写模式分析；E-14 快捷键与跨客户校正队列；E-15 准确率趋势；D-11 图表导出 PNG
 

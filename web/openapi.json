@@ -644,11 +644,6 @@
       ],
       "title": "Confidence"
      },
-     "created_at": {
-      "format": "date-time",
-      "title": "Created At",
-      "type": "string"
-     },
      "error": {
       "anyOf": [
        {
@@ -688,6 +683,15 @@
        }
       ],
       "title": "Gap Type"
+     },
+     "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+     },
+     "has_reasoning": {
+      "title": "Has Reasoning",
+      "type": "boolean"
      },
      "model": {
       "anyOf": [
@@ -730,6 +734,17 @@
       ],
       "title": "Status",
       "type": "string"
+     },
+     "suggestion_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suggestion Error"
      }
     },
     "required": [
@@ -739,11 +754,13 @@
      "gap_type",
      "confidence",
      "platform_specific",
+     "has_reasoning",
      "evidence",
      "model",
      "prompt_version",
-     "created_at",
-     "error"
+     "generated_at",
+     "error",
+     "suggestion_error"
     ],
     "title": "AttributionOut",
     "type": "object"
@@ -2703,9 +2720,12 @@
       ],
       "title": "Owner Type"
      },
-     "platform_code": {
-      "title": "Platform Code",
-      "type": "string"
+     "platforms": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Platforms",
+      "type": "array"
      },
      "title": {
       "anyOf": [
@@ -2728,8 +2748,8 @@
      "title",
      "url",
      "domain",
-     "platform_code",
-     "owner_type"
+     "owner_type",
+     "platforms"
     ],
     "title": "EvidenceRef",
     "type": "object"
@@ -3015,6 +3035,20 @@
      "expires_at"
     ],
     "title": "InvitationOut",
+    "type": "object"
+   },
+   "JobOut": {
+    "properties": {
+     "task_id": {
+      "format": "uuid",
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id"
+    ],
+    "title": "JobOut",
     "type": "object"
    },
    "KeywordEvalOut": {
@@ -5191,6 +5225,26 @@
      "mfa_code"
     ],
     "title": "RegenerateCodesIn",
+    "type": "object"
+   },
+   "RegenerateIn": {
+    "properties": {
+     "question_id": {
+      "minimum": 1.0,
+      "title": "Question Id",
+      "type": "integer"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_date",
+     "question_id"
+    ],
+    "title": "RegenerateIn",
     "type": "object"
    },
    "ResolveIn": {
@@ -9826,6 +9880,75 @@
      }
     ],
     "summary": "Act",
+    "tags": [
+     "operation"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/attributions/regenerate": {
+   "post": {
+    "description": "单个问题强制重新归因（异步）。失败时保留原来成功的结果；每天的预生成是自动的，不需要手动触发。",
+    "operationId": "regenerate_api_admin_workspaces__workspace_id__brands__brand_id__operation_attributions_regenerate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegenerateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Regenerate",
     "tags": [
      "operation"
     ]

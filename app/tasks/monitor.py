@@ -6,6 +6,7 @@
 from datetime import date
 
 from app.services.monitoring import polling, screenshots, submit
+from app.tasks.analysis import after_settle
 from app.tasks.celery_app import celery
 
 
@@ -33,6 +34,7 @@ def poll_cycle() -> dict[str, int]:
 def poll(task_id: int) -> str:
     outcome = polling.poll_task(task_id)
     dispatch_screenshots(outcome.screenshots)
+    after_settle(task_id, outcome.status)
     return outcome.status
 
 
@@ -40,6 +42,7 @@ def poll(task_id: int) -> str:
 def fetch(task_id: int) -> str:
     outcome = polling.fetch_task(task_id)
     dispatch_screenshots(outcome.screenshots)
+    after_settle(task_id, outcome.status)
     return outcome.status
 
 

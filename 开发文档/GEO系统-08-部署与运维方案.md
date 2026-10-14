@@ -312,6 +312,7 @@ maxmemory 1gb
 | 卡住的异步任务清扫 | 每 5 分钟 | `sweep-jobs`（`..._SWEEP_JOBS`） |
 | API 余额检查 | 每 6 小时 | `check-balance`（`..._CHECK_BALANCE`） |
 | 每日费用对账 | 每天 09:00 | `reconcile`（`..._RECONCILE`） |
+| 归因预生成兜底 | 每天 07:30 | `generate-attributions`（`..._GENERATE_ATTRIBUTIONS`）：补齐前一天没补算的判定、重试失败的归因；已成功的不再调用（M3） |
 | 数据库备份 | 每天 05:00 | `bash scripts/backup.sh`（`..._BACKUP`，§11） |
 | 磁盘水位检查 | 每天 08:00 | 宝塔监控 |
 | **月度分区创建** | 每月 25 日（**失败告警 critical**；用迁移角色执行，不能用 `geo_app`） | `create-partitions`（`..._CREATE_PARTITIONS`） |
