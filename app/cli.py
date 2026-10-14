@@ -163,6 +163,35 @@ def cmd_backfill_candidates(args: argparse.Namespace) -> None:
             print(f"{name}（品牌 {brand_id}）：候选 {candidates.backfill(s, brand_id)} 条")
 
 
+def cmd_sync_prompts(_: argparse.Namespace) -> None:
+    from app.services import audit, llm_admin
+
+    r = llm_admin.sync_prompts()
+    if r.added:
+        audit.record(
+            audit.Action.CONFIG_CHANGE, audit.CLI_ACTOR, object_type="prompt_template", detail={"added": r.added}
+        )
+    added, activated = "、".join(r.added) or "—", "、".join(r.activated) or "—"
+    print(f"新增 {len(r.added)} 个：{added}；已存在跳过 {len(r.skipped)} 个；新启用：{activated}")
+
+
+def cmd_llm_smoke(_: argparse.Namespace) -> None:
+    """部署后冒烟：每个路由的主模型各调一次最小请求，验证密钥、网络与单价配置（会产生极少量费用）。"""
+    from app.config import get_settings
+    from app.llm import gateway
+
+    print(f"大模型后端：{get_settings().effective_llm_backend}")
+    failed = 0
+    for r in gateway.smoke():
+        cost = "单价未配置" if r.cost is None else f"¥{r.cost}"
+        status = "成功" if r.ok else f"失败：{r.error}"
+        print(f"{r.task_type:<14}{r.provider}/{r.model:<22}{status}  {r.latency_ms} ms  "
+              f"输入 {r.input_tokens} / 输出 {r.output_tokens} token  {cost}")  # fmt: skip
+        failed += not r.ok
+    if failed:
+        raise SystemExit(f"{failed} 个路由冒烟失败")
+
+
 COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "check-balance": (cmd_check_balance, "查余额（每 6 小时）：不足告警，归零暂停提交，恢复后自动解除"),
     "reconcile": (cmd_reconcile, "每日对账：本地成本与供应商对账汇总比对，差异超 1% 告警"),
@@ -177,6 +206,8 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "sweep-jobs": (cmd_sweep_jobs, "把心跳超时的异步任务标为失败"),
     "create-partitions": (cmd_create_partitions, "创建未来几个月的分区（每月 25 日计划任务）"),
     "backfill-candidates": (cmd_backfill_candidates, "按历史回答重算推荐追问候选池（幂等）"),
+    "sync-prompts": (cmd_sync_prompts, "把 app/prompts/ 的 prompt 基线导入数据库（已存在的版本跳过）"),
+    "llm-smoke": (cmd_llm_smoke, "大模型冒烟：每个路由的主模型各调用一次（部署后跑，会产生极少量费用）"),
 }
 
 

@@ -1,11 +1,23 @@
 """⑧ 系统（《数据库设计》§4 ⑧）。"""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, DateTime, FetchedValue, ForeignKey, Integer, Numeric, Text, Uuid
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    FetchedValue,
+    ForeignKey,
+    Identity,
+    Integer,
+    Numeric,
+    Text,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -68,3 +80,58 @@ class SystemSetting(Base):
     description: Mapped[str | None] = mapped_column(Text)
     updated_by: Mapped[int | None] = mapped_column(BigInteger)
     updated_at: Mapped[datetime] = created_at_column()
+
+
+class PromptTemplate(Base):
+    """Prompt 版本（《开发执行方案》§4.4）：运行时只读这里；app/prompts/ 的文件是基线，sync-prompts 导入。"""
+
+    __tablename__ = "prompt_template"
+
+    id: Mapped[int] = id_column()
+    task_type: Mapped[str] = mapped_column(Text)
+    version: Mapped[str] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    ab_weight: Mapped[int] = mapped_column(Integer, server_default="100")
+    created_by: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class LlmRouteConfig(Base):
+    """任务 → 模型路由（H-14）：改模型只改配置。"""
+
+    __tablename__ = "llm_route_config"
+
+    id: Mapped[int] = id_column()
+    task_type: Mapped[str] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    fallback_provider: Mapped[str | None] = mapped_column(Text)
+    fallback_model: Mapped[str | None] = mapped_column(Text)
+    max_tokens: Mapped[int | None] = mapped_column(Integer)
+    temperature: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
+    options: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = created_at_column()
+
+
+class LlmCallLog(Base):
+    """每次大模型调用一行（含失败与不合格的尝试），按 run_date 分区。成本另写 cost_record（source='llm'）。"""
+
+    __tablename__ = "llm_call_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    run_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    workspace_id: Mapped[int | None] = mapped_column(BigInteger)
+    task_type: Mapped[str] = mapped_column(Text)
+    provider: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str | None] = mapped_column(Text)  # ok / invalid / refused / error
+    error: Mapped[str | None] = mapped_column(Text)
+    ref_type: Mapped[str | None] = mapped_column(Text)
+    ref_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = created_at_column()

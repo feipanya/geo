@@ -3,6 +3,7 @@
 - 模力指数的字段名只允许出现在 app/providers/molizhishu/（B-01：下游只认 NormalizedAnswer）
 - app/api/ 下不得出现 system_session（跨租户会话只给后台流程用）
 - app/api/client/ 不得 import app.api.admin（客户端接口独立实现，防字段泄露）
+- app/providers/、app/llm/、app/core/ 不得 import app.services 与 app.api（分层：反向依赖一律禁止）
 
 时间相关的纪律（禁止 date.today()、无时区 datetime）由 ruff 的 DTZ 规则检查。
 用法：python scripts/check_code_rules.py
@@ -23,6 +24,11 @@ RULES = [
         PROVIDER_FIELDS,
     ),
     ("app/api/ 下不得使用 system_session", lambda rel: rel.startswith("api/"), re.compile(r"\bsystem_session\b")),
+    (
+        "providers / llm / core 不得 import services 或 api（《开发执行方案》§1.2 分层规则）",
+        lambda rel: rel.startswith(("providers/", "llm/", "core/")),
+        re.compile(r"^\s*(from|import)\s+app\.(services|api)\b", re.M),
+    ),
     (
         "app/api/client/ 不得 import app.api.admin",
         lambda rel: rel.startswith("api/client/"),

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from cryptography.fernet import Fernet
-from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +32,13 @@ class DbPoolProfile(StrEnum):
 
 class ConfigError(RuntimeError):
     pass
+
+
+class CompatEndpoint(BaseModel):
+    """OpenAI 兼容接口（DeepSeek、通义、豆包、Kimi 等）：地址与密钥都从配置读，代码里不写死任何厂商地址。"""
+
+    base_url: str
+    api_key: SecretStr
 
 
 class Settings(BaseSettings):
@@ -70,6 +77,13 @@ class Settings(BaseSettings):
     alert_wecom_webhook: SecretStr | None = None
     alert_feishu_webhook: SecretStr | None = None
 
+    # 大模型网关（《开发执行方案》§4.1）：非生产默认 mock，生产必须 live——Mock 的假分析绝不能写进生产业务表
+    llm_backend: Literal["live", "mock"] | None = None
+    anthropic_api_key: SecretStr | None = None
+    # {"deepseek": {"base_url": "...", "api_key": "..."}}，路由里的 provider 名即这里的键
+    llm_openai_compat: dict[str, CompatEndpoint] = Field(default_factory=dict)
+    llm_timeout_seconds: float = Field(default=120, gt=0, le=600)  # 非流式：归因带思考时单次可能要一两分钟
+
     # 截图存储：生产必须是 oss；local 只给开发用（B-17）
     storage_backend: Literal["oss", "local"] = "local"
     local_storage_dir: str = str(PROJECT_ROOT / ".storage")  # 仅开发用，已加入 .gitignore
@@ -97,6 +111,8 @@ class Settings(BaseSettings):
             return self
         if self.geo_provider is None:
             raise ValueError("生产环境必须显式配置 GEO_PROVIDER")
+        if self.llm_backend == "mock":
+            raise ValueError("生产环境不能用 Mock 大模型（LLM_BACKEND=mock）：假分析会写进业务表")
         if self.storage_backend != "oss":
             raise ValueError("生产环境截图必须存 OSS（STORAGE_BACKEND=oss），本地不能留截图")
         missing = [n for n in ("oss_endpoint", "oss_bucket", "oss_access_key_id", "oss_access_key_secret")
@@ -108,6 +124,12 @@ class Settings(BaseSettings):
     @property
     def effective_provider(self) -> str:
         return self.geo_provider or "mock"
+
+    @property
+    def effective_llm_backend(self) -> str:
+        if self.env is Env.PRODUCTION:
+            return "live"
+        return self.llm_backend or "mock"
 
 
 def load_settings() -> Settings:

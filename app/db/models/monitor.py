@@ -217,6 +217,8 @@ class CostRecord(Base):
     ref_type: Mapped[str | None] = mapped_column(Text)
     ref_id: Mapped[int | None] = mapped_column(BigInteger)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+    input_tokens: Mapped[int | None] = mapped_column(Integer)  # 大模型调用才有
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = created_at_column()
 
 

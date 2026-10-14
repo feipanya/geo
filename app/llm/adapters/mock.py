@@ -1,0 +1,82 @@
+"""Mock 大模型（开发与 CI 用，零成本）：按任务类型给出确定性的合法输出，可按顺序注入故障。
+
+与 MockProvider 同样的思路：输出是内部测试数据，不模仿任何模型的文风；结构严格符合各任务的 Schema。
+故障注入：script(task_type, ["timeout", "invalid", "refusal", "server_error", "ok", ...])，按调用顺序消费。
+"""
+
+import json
+import threading
+from typing import Any
+
+from app.llm.base import LLMRefusal, LLMRequest, LLMResponse, LLMServerError, LLMTimeout
+
+MOCK_MODEL_SUFFIX = ""  # 实际服务的模型名与请求一致，便于测试按路由断言
+
+_lock = threading.Lock()
+_scripts: dict[str, list[str]] = {}
+calls: list[LLMRequest] = []  # 测试检查网关实际发出的请求
+
+
+def script(task_type: str, behaviors: list[str]) -> None:
+    with _lock:
+        _scripts[task_type] = list(behaviors)
+
+
+def reset() -> None:
+    with _lock:
+        _scripts.clear()
+        calls.clear()
+
+
+def _next(task_type: str) -> str:
+    with _lock:
+        queue = _scripts.get(task_type)
+        return queue.pop(0) if queue else "ok"
+
+
+class MockLLM:
+    def complete(self, req: LLMRequest) -> LLMResponse:
+        task = str(req.meta.get("task_type", ""))
+        with _lock:
+            calls.append(req)
+        behavior = _next(task)
+        prompt_len = sum(len(m["content"]) for m in req.messages)
+        if behavior == "timeout":
+            raise LLMTimeout("模拟超时")
+        if behavior == "server_error":
+            raise LLMServerError("模拟 503")
+        if behavior == "refusal":
+            raise LLMRefusal("模拟拒答", usage=(prompt_len // 2, 0))
+        text = "不是 JSON 的输出" if behavior == "invalid" else _output(task, req)
+        return LLMResponse(text=text, model=req.model, input_tokens=prompt_len // 2, output_tokens=len(text) // 2,
+                           stop_reason="end_turn")  # fmt: skip
+
+
+def _output(task: str, req: LLMRequest) -> str:
+    variables: dict[str, Any] = req.meta.get("variables") or {}
+    if task == "attribution":
+        return json.dumps({
+            "competitor_reason": "（模拟）竞品被引用了对比评测类内容，强调了价格与口碑",
+            "gap_type": "no_content",
+            "gap_analysis": "（模拟）本品在多数平台的信源里没有相关内容",
+            "platform_specific": None,
+            "evidence_refs": [1],
+            "confidence": "medium",
+        }, ensure_ascii=False)  # fmt: skip
+    if task == "suggestion":
+        keywords = list(variables.get("_keywords") or [])[:2]
+        return json.dumps({"suggestions": [{
+            "type": "no_content", "text": "（模拟）按模型实际检索词写一篇对比评测，结论前置",
+            "action": "create_new", "payload": {"article_url_id": None, "target_keywords": keywords,
+                                                "target_platform": None},
+            "expected_impact": "high",
+        }]}, ensure_ascii=False)  # fmt: skip
+    if task == "answer_fill":
+        answer = str(variables.get("answer_text") or "")
+        names = [n for n in [variables.get("brand_name"), *str(variables.get("brand_aliases") or "").split("、")] if n]
+        hit = next((n for n in names if n in answer), None)
+        if hit is None:
+            return json.dumps({"mention_position": None, "mention_context": None, "sentiment": None})
+        return json.dumps({"mention_position": 1, "mention_context": answer[:120], "sentiment": "positive"},
+                          ensure_ascii=False)  # fmt: skip
+    return "OK"

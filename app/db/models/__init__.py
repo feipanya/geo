@@ -27,7 +27,15 @@ from app.db.models.monitor import (
     RawAnswer,
     ReconciliationLog,
 )
-from app.db.models.system import AlertLog, AlertRule, AsyncJob, SystemSetting
+from app.db.models.system import (
+    AlertLog,
+    AlertRule,
+    AsyncJob,
+    LlmCallLog,
+    LlmRouteConfig,
+    PromptTemplate,
+    SystemSetting,
+)
 from app.db.models.tenant import (
     AppUser,
     AuditLog,
@@ -42,7 +50,7 @@ __all__ = [
     "AlertLog", "AlertRule", "AnswerBrandRanking", "AnswerKeywordEval", "AnswerReference", "AnswerVideo", "AppUser",
     "Article", "ArticleUrl", "AsyncJob", "AttributionAnalysis", "AuditLog", "Base", "Brand", "BrandAlias",
     "Competitor", "CompetitorAlias", "Correction", "CostRecord", "DailyCostSummary", "Invitation", "Keyword",
-    "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable", "ProviderSubtask",
-    "ProviderTask", "Question", "QuestionCandidate", "RawAnswer", "ReconciliationLog", "SystemSetting",
-    "UserSession", "UserWorkspaceRole", "Workspace",
+    "LlmCallLog", "LlmRouteConfig", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable",
+    "PromptTemplate", "ProviderSubtask", "ProviderTask", "Question", "QuestionCandidate", "RawAnswer",
+    "ReconciliationLog", "SystemSetting", "UserSession", "UserWorkspaceRole", "Workspace",
 ]  # fmt: skip
