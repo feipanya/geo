@@ -10,7 +10,16 @@ import uuid
 import pytest
 
 from app.core.timeutil import biz_date
-from app.db.models import ArticleUrl, Brand, BrandAlias, Competitor, OwnedDomain, Question, RawAnswer
+from app.db.models import (
+    ArticleUrl,
+    Brand,
+    BrandAlias,
+    Competitor,
+    OwnedDomain,
+    Question,
+    QuestionCandidate,
+    RawAnswer,
+)
 from app.db.session import system_session
 from app.main import app
 from app.services import jobs
@@ -47,6 +56,7 @@ def victim(make_workspace):
                 workspace_id=ws_b, brand_id=brand.id, domain="b.example.com", platform_type="other"
             ),
             "question_id": Question(workspace_id=ws_b, brand_id=brand.id, text="B 的问题", tier="core"),
+            "candidate_id": QuestionCandidate(workspace_id=ws_b, brand_id=brand.id, text="B 的候选问题"),
             "article_url_id": ArticleUrl(
                 workspace_id=ws_b,
                 brand_id=brand.id,
@@ -85,6 +95,22 @@ def test_workspace_routes_hide_other_workspaces(client, make_workspace, make_use
             pytest.fail(f"{path} 有新的路径参数 {exc}，请在 victim 夹具里补一个 B 客户的真实 id")
         resp = client.request(method, url, headers=headers, json={})
         assert resp.status_code == 404, f"{attacker_role}: {method} {path} → {resp.status_code} {resp.text[:200]}"
+
+
+@pytest.mark.parametrize("attacker_role", ["operator", "reviewer"])
+def test_own_workspace_with_foreign_ids_is_404(client, make_workspace, make_user, login, victim, attacker_role):
+    """路径里用自己的客户 id、其余 id 换成 B 客户的：RLS 会挡住数据，但端点也必须明确返回 404，
+    不能拿空结果冒充 200（否则「资源在别的客户下」与「资源不存在」可被区分出来）。"""
+    ws_a = make_workspace()
+    headers = login(make_user([(attacker_role, ws_a)]))
+    routes = _routes(lambda p: "{workspace_id}" in p and re.search(r"\{(?!workspace_id\})\w+\}", p))
+    for method, path in routes:
+        url = path.format(**{**victim, "workspace_id": ws_a})
+        resp = client.request(method, url, headers=headers, json={})
+        if method == "GET":
+            assert resp.status_code == 404, f"{attacker_role}: {method} {path} → {resp.status_code} {resp.text[:200]}"
+        else:  # 写操作：请求体校验（400）或权限（403）可能先于资源校验，但绝不能成功或暴露存在性（409）
+            assert resp.status_code in (400, 403, 404, 422), f"{attacker_role}: {method} {path} → {resp.status_code}"
 
 
 def test_task_of_other_workspace_is_hidden(client, make_workspace, make_user, login, victim):

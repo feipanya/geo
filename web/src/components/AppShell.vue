@@ -54,19 +54,18 @@ const progress = computed(() => {
   if (!b || !b.planned) return null;
   return { done: b.fetched, total: b.planned, pct: Math.round((b.fetched / b.planned) * 100) };
 });
+// 品牌级导航按《管理端功能设计》§1 的信息架构分组：监测 · 运营与内容 · 策略准备
+const NAV_GROUPS: [string, [string, string][]][] = [
+  ["问题监测", [["dashboard", "指标看板"], ["trends", "趋势分析"], ["answers", "问答明细"], ["competitors", "竞品与口碑"], ["videos", "视频统计"], ["corrections", "人工校正"]]],
+  ["运营与内容", [["quadrants", "四象限诊断"], ["keywords", "检索词图谱"], ["sources", "信源平台权重"], ["tracking", "作品引用追踪"]]],
+  ["策略准备", [["knowledge", "客户知识库"], ["questions", "问题与监测配置"], ["candidates", "候选问题池"]]],
+];
 const brandNav = computed(() =>
   wsId.value && brandId.value
-    ? [
-        ["dashboard", "指标看板"],
-        ["trends", "趋势分析"],
-        ["answers", "问答明细"],
-        ["quadrants", "四象限诊断"],
-        ["keywords", "检索词图谱"],
-        ["tracking", "作品引用追踪"],
-        ["corrections", "人工校正"],
-        ["knowledge", "客户知识库"],
-        ["questions", "问题与监测配置"],
-      ].map(([name, label]) => ({ to: { name, params: { ws: wsId.value, brand: brandId.value } }, label, name }))
+    ? NAV_GROUPS.map(([title, items]) => ({
+        title,
+        items: items.map(([name, label]) => ({ to: { name, params: { ws: wsId.value, brand: brandId.value } }, label, name })),
+      }))
     : [],
 );
 const LEVEL_COLOR: Record<string, string> = { critical: "var(--critical)", high: "var(--serious)", medium: "var(--warning)", low: "var(--muted)" };
@@ -122,8 +121,11 @@ const LEVEL_LABEL: Record<string, string> = { critical: "严重", high: "高", m
         <RouterLink to="/" exact-active-class="on">跨客户总览</RouterLink>
         <RouterLink v-if="session.me?.is_owner" to="/system/workspaces" active-class="on">客户与套餐</RouterLink>
         <template v-if="brandNav.length">
-          <div class="side-title">{{ ws?.name }}</div>
-          <RouterLink v-for="n in brandNav" :key="n.name" :to="n.to" active-class="on">{{ n.label }}</RouterLink>
+          <div class="side-ws">{{ ws?.name }}</div>
+          <template v-for="g in brandNav" :key="g.title">
+            <div class="side-title">{{ g.title }}</div>
+            <RouterLink v-for="n in g.items" :key="n.name" :to="n.to" active-class="on">{{ n.label }}</RouterLink>
+          </template>
         </template>
       </nav>
       <main class="main">
@@ -162,7 +164,8 @@ const LEVEL_LABEL: Record<string, string> = { critical: "严重", high: "高", m
 .side a { color: var(--ink-2); padding: 7px 10px; border-radius: 6px; text-decoration: none; }
 .side a:hover { background: var(--surface-2); }
 .side a.on { background: var(--accent-wash); color: var(--ink); font-weight: 500; }
-.side-title { margin: 14px 10px 4px; font-size: 12px; color: var(--muted); }
+.side-ws { margin: 14px 10px 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.side-title { margin: 12px 10px 2px; font-size: 12px; color: var(--muted); }
 .main { flex: 1; min-width: 0; padding: 20px 24px 40px; }
 .menu { display: none; }
 @media (max-width: 860px) {

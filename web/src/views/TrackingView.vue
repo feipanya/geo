@@ -13,6 +13,7 @@ const router = useRouter();
 const { path, ws, brand } = useBrand();
 const days = ref(30);
 const s = useAsync(() => unwrap(api.GET("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/tracking/articles", { params: { path: path.value, query: { days: days.value } } })), [days]);
+const lag = useAsync(() => unwrap(api.GET("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/tracking/lag-stats", { params: { path: path.value } })));
 const questions = useAsync(() => unwrap(api.GET("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/questions", { params: { path: path.value, query: { page_size: 200, active: true } } })));
 const adding = ref(false);
 const error = ref("");
@@ -40,6 +41,8 @@ function open(id: number) {
   void router.push({ name: "tracked", params: { ws: ws.value, brand: brand.value, tracked: id } });
 }
 const days7 = (d: number | null) => (d === null ? "—" : `${d} 天`);
+const median = (m: { median: number | null }) => (m.median === null ? "—" : `${m.median} 天`);
+const MILESTONES = [["referenced", "首次被搜到"], ["cited", "首次被引用"], ["mention", "首次带来提及"]] as const;
 </script>
 
 <template>
@@ -63,6 +66,19 @@ const days7 = (d: number | null) => (d === null ? "—" : `${d} 天`);
       </div>
       <div class="row"><button class="primary">登记</button><span v-if="error" class="notice err">{{ error }}</span></div>
     </form>
+    <div v-if="lag.data.value?.articles" class="card table-wrap" style="margin-bottom: 12px">
+      <h2>收录滞后期（按平台，{{ lag.data.value.articles }} 篇填了发布时间的文章）</h2>
+      <table class="data">
+        <thead><tr><th>平台</th><th v-for="[k, label] in MILESTONES" :key="k" class="r">{{ label }}（中位数）</th></tr></thead>
+        <tbody>
+          <tr v-for="p in [lag.data.value.overall, ...lag.data.value.by_platform]" :key="p.platform_code" :class="{ total: p.platform_code === 'all' }">
+            <td>{{ p.platform_name }}</td>
+            <td v-for="[k] in MILESTONES" :key="k" class="r">{{ median(p[k]) }}<div class="muted small">{{ p[k].n }} 篇已到达<template v-if="p[k].pending">，{{ p[k].pending }} 篇未到达</template></div></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="muted small">发文 → 首次进入信源列表 → 首次被引用 → 首次带来品牌提及，按天计。这本身就是可以讲给客户的洞察。</p>
+    </div>
     <AsyncState :s="s" :empty="!s.data.value?.items.length">
       <template #empty><p>还没有登记文章。</p><p class="muted">登记后，历史回答里已经引用过它的记录也会对上。</p></template>
       <div v-if="s.data.value" class="card table-wrap">
@@ -87,4 +103,5 @@ const days7 = (d: number | null) => (d === null ? "—" : `${d} 天`);
 
 <style scoped>
 .small { font-size: 12px; }
+tr.total td { font-weight: 500; }
 </style>

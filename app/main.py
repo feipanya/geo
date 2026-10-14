@@ -9,7 +9,18 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from app.api import hook
-from app.api.admin import brands, insights, knowledge, monitor, monitoring, overview, questions, tasks, tracking
+from app.api.admin import (
+    brands,
+    insights,
+    knowledge,
+    market,
+    monitor,
+    monitoring,
+    overview,
+    questions,
+    tasks,
+    tracking,
+)
 from app.api.auth import routes as auth_routes
 from app.api.system import routes as system_routes
 from app.config import get_settings
@@ -32,7 +43,7 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
     for module in (
-        auth_routes, overview, brands, knowledge, questions, monitor, monitoring, insights, tasks, tracking,
+        auth_routes, overview, brands, knowledge, questions, monitor, monitoring, insights, market, tasks, tracking,
         system_routes, hook,
     ):  # fmt: skip
         app.include_router(module.router)

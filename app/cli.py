@@ -147,6 +147,22 @@ def cmd_measure_price(args: argparse.Namespace) -> None:
     print("注意：实测会产生真实费用且不计入任何客户成本，当天对账会多出这部分差异")
 
 
+def cmd_backfill_candidates(args: argparse.Namespace) -> None:
+    """按 raw_answer 全部历史重算推荐追问候选池（B-20）。幂等，可随时重跑。"""
+    from sqlalchemy import select
+
+    from app.db.models import Brand
+    from app.db.session import system_session
+    from app.services import candidates
+
+    with system_session() as s, s.begin():
+        q = select(Brand.id, Brand.name).where(Brand.deleted_at.is_(None)).order_by(Brand.id)
+        if args.brand:
+            q = q.where(Brand.id == args.brand)
+        for brand_id, name in s.execute(q).all():
+            print(f"{name}（品牌 {brand_id}）：候选 {candidates.backfill(s, brand_id)} 条")
+
+
 COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "check-balance": (cmd_check_balance, "查余额（每 6 小时）：不足告警，归零暂停提交，恢复后自动解除"),
     "reconcile": (cmd_reconcile, "每日对账：本地成本与供应商对账汇总比对，差异超 1% 告警"),
@@ -160,6 +176,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "reset-mfa": (cmd_reset_mfa, "重置某用户的 MFA（需要服务器 SSH，见《运维手册》§3.13）"),
     "sweep-jobs": (cmd_sweep_jobs, "把心跳超时的异步任务标为失败"),
     "create-partitions": (cmd_create_partitions, "创建未来几个月的分区（每月 25 日计划任务）"),
+    "backfill-candidates": (cmd_backfill_candidates, "按历史回答重算推荐追问候选池（幂等）"),
 }
 
 
@@ -177,6 +194,8 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--run-date", help="YYYY-MM-DD，默认今天（北京时间）")
             p.add_argument("--manual", action="store_true", help="手动补跑：不看频率，ID 追加 -m{n}")
             p.add_argument("--brand", type=int, help="只跑这个品牌（配合 --manual）")
+        if name == "backfill-candidates":
+            p.add_argument("--brand", type=int, help="只重算这个品牌，默认全部")
         if name == "retry-task":
             p.add_argument("--id", type=int, required=True)
         if name == "reconcile":

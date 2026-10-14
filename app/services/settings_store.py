@@ -10,6 +10,7 @@ from app.db.session import system_session
 
 SUBMISSION_PAUSED = "submission_paused"  # {"reason": ..., "since": ..., "auto_resume": bool}
 PROVIDER_BALANCE = "provider_balance"  # {"amount": "...", "checked_at": ...}
+METRIC_BREAKS = "metric_breaks"  # {"items": [{"date": "YYYY-MM-DD", "label": "...", "created_at": ...}]}，D-07 / H-12
 
 
 def get(key: str) -> dict[str, Any] | None:

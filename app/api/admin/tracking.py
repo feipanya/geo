@@ -13,14 +13,21 @@ from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app.api.admin.common import brand_or_404, flush_or_conflict, platform_names, resolve_window
-from app.api.admin.monitoring import WindowOut
+from app.api.admin.common import (
+    brand_or_404,
+    csv_param,
+    flush_or_conflict,
+    platform_names,
+    resolve_window,
+    tier_param,
+)
+from app.api.admin.monitoring import RateCompare, RateOut, WindowOut, rate_compare, rate_out
 from app.api.deps import WorkspaceAccess, require
 from app.core.errors import NotFound, Unprocessable
-from app.core.timeutil import BIZ_TZ, utcnow
+from app.core.timeutil import BIZ_TZ, biz_date, utcnow
 from app.core.urlnorm import SHORT_LINK_HOSTS, host_of, normalize_url
 from app.db.models import Article, ArticleUrl, Question
-from app.services import analysis, metrics
+from app.services import analysis, effect, metrics
 from app.services.monitoring import sources
 from app.services.permissions import Perm
 
@@ -348,4 +355,171 @@ def get_tracked_article(
                          question=texts.get(r.question_id, ""), is_cited=r.is_cited, mentioned=r.mentioned)
             for r in recent
         ],
+    )  # fmt: skip
+
+
+# ---- E-04 信源平台权重表 -----------------------------------------------------------
+
+
+class WeightCell(BaseModel):
+    referenced: int
+    cited: int
+
+
+class DomainWeight(BaseModel):
+    domain: str
+    owner_type: str  # own / competitor / third：该域名下多数信源的归属
+    citation_rate: RateOut  # 被引次数 / 出现次数（§9.2「信源被引率」）
+    by_platform: dict[str, WeightCell]
+
+
+class OwnerWeight(BaseModel):
+    owner_type: str
+    by_platform: dict[str, RateOut]  # 各平台上这类信源的被引率：哪类内容最容易被引
+
+
+class PlatformWeightsOut(BaseModel):
+    window: WindowOut
+    platforms: dict[str, str]
+    domains: list[DomainWeight]
+    by_owner: list[OwnerWeight]
+    total_domains: int
+
+
+@router.get("/platform-weights")
+def platform_weights(
+    access: CanView,
+    brand_id: BrandId,
+    end: date | None = None,
+    days: int = Query(default=30, ge=1, le=90),
+    tiers: str | None = None,
+    platforms: str | None = None,
+    limit: int = Query(default=50, ge=1, le=500),
+) -> PlatformWeightsOut:
+    """反向聚合「哪些平台、哪类信源最容易被引」，直接决定发稿预算分配（《管理端功能设计》§5.2 ③）。"""
+    s = access.session
+    brand_or_404(access, brand_id)
+    start, end, _ = resolve_window(s, brand_id, end, days)
+    f = metrics.Filters(brand_id, start, end, tier_param(tiers), csv_param(platforms))
+    rows = analysis.platform_weights(s, f)
+    per_domain: dict[str, dict] = defaultdict(lambda: {"ref": 0, "cited": 0, "own": 0, "comp": 0, "cells": {}})
+    for domain, platform, referenced, cited, own, comp in rows:
+        d = per_domain[domain]
+        d["ref"] += referenced
+        d["cited"] += cited
+        d["own"] += own
+        d["comp"] += comp
+        d["cells"][platform] = WeightCell(referenced=referenced, cited=cited)
+    per_owner: dict[str, dict[str, RateOut]] = defaultdict(dict)
+    for owner, platform, referenced, cited, _, _ in analysis.platform_weights(s, f, by="owner_type"):
+        per_owner[owner][platform] = RateOut(value=metrics.ratio(cited, referenced), x=cited, n=referenced)
+    names = platform_names(s)
+
+    def owner_of(d: dict) -> str:
+        return "own" if d["own"] * 2 > d["ref"] else "competitor" if d["comp"] * 2 > d["ref"] else "third"
+
+    ordered = sorted(per_domain.items(), key=lambda kv: (-kv[1]["cited"], -kv[1]["ref"], kv[0]))
+    return PlatformWeightsOut(
+        window=WindowOut(start=start, end=end),
+        platforms={p: names.get(p, p) for p in sorted({r[1] for r in rows})},
+        domains=[
+            DomainWeight(domain=k, owner_type=owner_of(d),
+                         citation_rate=RateOut(value=metrics.ratio(d["cited"], d["ref"]), x=d["cited"], n=d["ref"]),
+                         by_platform=d["cells"])
+            for k, d in ordered[:limit]
+        ],
+        by_owner=[OwnerWeight(owner_type=o, by_platform=dict(sorted(cells.items())))
+                  for o, cells in sorted(per_owner.items())],
+        total_domains=len(per_domain),
+    )  # fmt: skip
+
+
+# ---- E-12 收录滞后期按平台 ---------------------------------------------------------
+
+
+class LagOut(BaseModel):
+    median: float | None  # 天数中位数
+    n: int  # 已到达该时点的文章数
+    pending: int  # 已发布、在该平台还没到达该时点的文章数
+    min: int | None
+    max: int | None
+
+
+class PlatformLagOut(BaseModel):
+    platform_code: str
+    platform_name: str
+    referenced: LagOut  # 发文 → 首次被搜到
+    cited: LagOut  # 发文 → 首次被引用
+    mention: LagOut  # 发文 → 首次带来品牌提及
+
+
+class LagStatsOut(BaseModel):
+    articles: int  # 填了发布时间、参与统计的文章数
+    overall: PlatformLagOut
+    by_platform: list[PlatformLagOut]
+
+
+@router.get("/lag-stats")
+def lag_stats(access: CanView, brand_id: BrandId) -> LagStatsOut:
+    """收录滞后期四时点按平台汇总：这本身就是可以卖给客户的洞察（《管理端功能设计》§5.2 ②）。"""
+    s = access.session
+    brand_or_404(access, brand_id)
+    rows, overall, n = effect.lag_stats(s, brand_id, list_tracked(access, brand_id))
+    names = platform_names(s)
+
+    def out(p: effect.PlatformLag) -> PlatformLagOut:
+        label = "全部平台" if p.platform_code == "all" else names.get(p.platform_code, p.platform_code)
+        return PlatformLagOut(platform_code=p.platform_code, platform_name=label,
+                              **{m: LagOut(**p.milestones[m].__dict__) for m in effect.MILESTONES})  # fmt: skip
+
+    return LagStatsOut(articles=n, overall=out(overall), by_platform=[out(p) for p in rows])
+
+
+# ---- E-13 Before / After + 对照组 -----------------------------------------------------
+
+
+class ConcurrentArticle(BaseModel):
+    id: int
+    title: str | None
+    published_at: datetime | None
+
+
+class BeforeAfterOut(BaseModel):
+    article: TrackedArticleOut
+    published: date
+    scope: str  # target_question（只看目标问题）/ all_questions
+    before: WindowOut
+    after: WindowOut
+    observed_days: int  # 发文后已有数据的天数，满 14 天观察期才结束
+    mention_rate: RateCompare  # 发文后 vs 发文前，带显著性
+    control_before: RateOut
+    control_after: RateOut
+    control_change_pp: float | None  # 对照组同期变化 = 大盘波动
+    net_change_pp: float | None  # 扣除大盘波动后的净变化
+    confidence: Literal["high", "medium", "low"]
+    reasons: list[str]
+    concurrent: list[ConcurrentArticle]  # 同期发布的相关文章：有就无法单独归因
+    article_cited_after: int  # 发文后这篇文章被引用的回答数
+
+
+@router.get("/before-after/{article_url_id}")
+def before_after(access: CanView, brand_id: BrandId, article_url_id: ArticleUrlId) -> BeforeAfterOut:
+    s = access.session
+    brand_or_404(access, brand_id)
+    au = _tracked_or_404(access, brand_id, article_url_id)
+    r = effect.before_after(s, brand_id, au, biz_date())
+    if r is None:
+        raise Unprocessable("这篇文章没有发布时间，无法做发文前后对比", code="NO_PUBLISHED_AT")
+    th = metrics.thresholds(access.workspace_id)
+    return BeforeAfterOut(
+        article=tracked_out(access, au), published=r.published, scope=r.scope,
+        before=WindowOut(start=r.before.start, end=r.before.end), after=WindowOut(start=r.after.start, end=r.after.end),
+        observed_days=r.observed_days,
+        mention_rate=rate_compare(r.after.counts, r.before.counts, "mention_rate", th),
+        control_before=rate_out(r.control_before, "mention_rate"),
+        control_after=rate_out(r.control_after, "mention_rate"),
+        control_change_pp=r.control_change_pp, net_change_pp=r.net_change_pp, confidence=r.confidence,
+        reasons=r.reasons,
+        concurrent=[ConcurrentArticle(id=a.id, title=a.title, published_at=a.published_at) for a in r.concurrent],
+        article_cited_after=r.article_cited_after,
     )  # fmt: skip

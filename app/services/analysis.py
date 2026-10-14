@@ -161,3 +161,33 @@ def article_reference_rows(
         .where(*conds)
     )  # fmt: skip
     return s.execute(q).all()
+
+
+# ---- E-04 信源平台权重表 -----------------------------------------------------------
+
+
+def platform_weights(s: Session, f, by: str = "domain") -> list:
+    """AI 平台 × 信源：出现次数（在信源列表里）与被引次数（is_cited）。
+
+    §9.2「信源被引率」= 被引次数 / 出现次数。按有效回答的范围过滤，对照组不计入。
+    by = "domain" 按信源域名分组（另带我的 / 竞品条数，用来判归属）；by = "owner_type" 按三色归属分组。
+    返回 (分组键, platform_code, referenced, cited, own, competitor) 行，聚合在调用方做。
+    """
+    key = AnswerReference.domain if by == "domain" else func.coalesce(AnswerReference.owner_type, "third")
+    q = (
+        select(
+            key.label("k"), AE.platform_code, func.count().label("referenced"),
+            func.count().filter(AnswerReference.is_cited).label("cited"),
+            func.count().filter(AnswerReference.owner_type == "own").label("own"),
+            func.count().filter(AnswerReference.owner_type == "competitor").label("competitor"),
+        )
+        .select_from(AnswerReference)
+        .join(answer_effective, (AE.id == AnswerReference.answer_id) & (AE.run_date == AnswerReference.run_date))
+        .join(Question, Question.id == AE.question_id)
+        .where(AnswerReference.run_date.between(f.start, f.end), AE.brand_id == f.brand_id,
+               AE.run_date.between(f.start, f.end), Question.tier.in_(f.tiers))
+        .group_by(key, AE.platform_code)
+    )  # fmt: skip
+    if f.platforms:
+        q = q.where(AE.platform_code.in_(f.platforms))
+    return s.execute(q).all()

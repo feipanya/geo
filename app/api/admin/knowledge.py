@@ -61,6 +61,7 @@ def create_alias(body: AliasIn, access: CanEdit, brand_id: BrandId) -> AliasOut:
     )
     access.session.add(row)
     flush_or_conflict(access, "该别名已存在")
+    sources.reclassify_rankings(access.session, brand_id)  # 历史排名里的「本品」标记跟着别名走
     return AliasOut(id=row.id, alias=row.alias, is_primary=row.is_primary)
 
 
@@ -72,6 +73,7 @@ def delete_alias(access: CanEdit, brand_id: BrandId, alias_id: int = Path(ge=1))
     ).rowcount
     if not n:
         raise NotFound()
+    sources.reclassify_rankings(access.session, brand_id)
 
 
 # ---- 竞品 ------------------------------------------------------------------
@@ -124,6 +126,14 @@ def _set_competitor_aliases(access: WorkspaceAccess, competitor_id: int, aliases
         access.session.add(CompetitorAlias(workspace_id=access.workspace_id, competitor_id=competitor_id, alias=alias))
 
 
+def _reclassify(access: WorkspaceAccess, brand_id: int, *, domains_changed: bool) -> None:
+    """竞品域名变了重算信源三色（含排名）；只改了名字或别名时重算排名里的竞品标记就够了。"""
+    if domains_changed:
+        sources.reclassify(access.session, brand_id)
+    else:
+        sources.reclassify_rankings(access.session, brand_id)
+
+
 @router.get("/competitors")
 def list_competitors(access: CanView, brand_id: BrandId) -> list[CompetitorOut]:
     brand_or_404(access, brand_id)
@@ -146,8 +156,7 @@ def create_competitor(body: CompetitorIn, access: CanEdit, brand_id: BrandId) ->
     access.session.flush()
     _set_competitor_aliases(access, c.id, body.aliases)
     flush_or_conflict(access, "竞品别名重复")
-    if c.domains:
-        sources.reclassify(access.session, brand_id)
+    _reclassify(access, brand_id, domains_changed=bool(c.domains))
     return _competitor_out(access, c)
 
 
@@ -167,8 +176,7 @@ def update_competitor(
     if body.aliases is not None:
         _set_competitor_aliases(access, c.id, body.aliases)
     flush_or_conflict(access, "竞品别名重复")
-    if domains_changed:
-        sources.reclassify(access.session, brand_id)
+    _reclassify(access, brand_id, domains_changed=domains_changed)
     return _competitor_out(access, c)
 
 
@@ -178,8 +186,7 @@ def delete_competitor(access: CanEdit, brand_id: BrandId, competitor_id: int = P
     c = _competitor_or_404(access, brand_id, competitor_id)
     c.deleted_at = utcnow()
     access.session.flush()
-    if c.domains:
-        sources.reclassify(access.session, brand_id)
+    _reclassify(access, brand_id, domains_changed=bool(c.domains))
 
 
 # ---- 自有内容域名清单 ---------------------------------------------------------

@@ -133,6 +133,9 @@ class RawAnswer(Base):
     probe_ip: Mapped[str | None] = mapped_column(INET)
     cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
     raw_response: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    llm_filled: Mapped[list[str] | None] = mapped_column(
+        ARRAY(Text)
+    )  # B-04：本地模型补算的字段，None = 全部来自 Provider
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 

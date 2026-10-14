@@ -33,6 +33,7 @@ from app.db.models import (
 )
 from app.db.session import system_session
 from app.providers.base import FailedSubtask, NormalizedAnswer
+from app.services import candidates
 from app.services.monitoring.sources import SourceClassifier
 
 log = get_logger(__name__)
@@ -119,6 +120,7 @@ def ingest_answer(
         s.add(ra)
         s.flush()
         _children(s, ra, answer, normalized, matcher, classifier)
+        candidates.record(s, ra.workspace_id, ra.brand_id, ra.platform_code, ra.recommended_questions)  # B-20
         if answer.cost is not None:
             _record_cost(s, ra, answer)
         sub.fetched_at, sub.status, sub.provider_subtask_id = now, "completed", answer.provider_subtask_ref

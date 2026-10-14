@@ -8,16 +8,17 @@
 4. 其余 → third
 
 自有域名、竞品域名、登记文章任何一项变化，都要重算该品牌的历史信源（reclassify），
-否则看板上的三色与四象限还停在旧清单上。
+否则看板上的三色与四象限还停在旧清单上。品牌别名、竞品名单变化时，同一个入口顺带重算
+历史排名里的「本品 / 已知竞品」标记（answer_brand_ranking），问答详情与竞品页才对得上。
 """
 
 from dataclasses import dataclass
 
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.urlnorm import host_of, normalize_url
-from app.db.models import AnswerReference, ArticleUrl, Competitor, OwnedDomain, RawAnswer
+from app.db.models import AnswerBrandRanking, AnswerReference, ArticleUrl, Competitor, OwnedDomain, RawAnswer
 
 OWN, COMPETITOR, THIRD = "own", "competitor", "third"
 
@@ -95,4 +96,29 @@ def reclassify(s: Session, brand_id: int) -> int:
             changed.append({"id": rid, "run_date": run_date, "owner_type": new_type, "matched_article_id": new_article})
     if changed:
         s.execute(update(AnswerReference), changed)
+    reclassify_rankings(s, brand_id)
     return len(changed)
+
+
+def reclassify_rankings(s: Session, brand_id: int) -> int:
+    """按当前的品牌名 + 别名、竞品名 + 别名重算历史排名里的 is_own / is_known_competitor（与入库同一规则）。"""
+    from app.services.monitoring.ingest import load_matcher  # ingest 依赖本模块，延迟引用避免循环
+
+    matcher = load_matcher(s, brand_id)
+    key = func.lower(func.btrim(AnswerBrandRanking.brand_name))
+    is_own, is_comp = key.in_(sorted(matcher.own)), key.in_(sorted(matcher.competitors))
+    in_brand = select(RawAnswer.id).where(
+        RawAnswer.brand_id == brand_id,
+        RawAnswer.id == AnswerBrandRanking.answer_id,
+        RawAnswer.run_date == AnswerBrandRanking.run_date,
+    )
+    stmt = (
+        update(AnswerBrandRanking)
+        .where(
+            in_brand.exists(),
+            or_(AnswerBrandRanking.is_own != is_own, AnswerBrandRanking.is_known_competitor != is_comp),
+        )
+        .values(is_own=is_own, is_known_competitor=is_comp)
+        .execution_options(synchronize_session=False)
+    )
+    return s.execute(stmt).rowcount

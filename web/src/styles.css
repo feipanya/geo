@@ -26,6 +26,9 @@
   --diverge-neg: #e34948;
   --diverge-mid: #e1e0d9;
   --diverge-pos: #2a78d6;
+  /* 单色阶（热力表）：参考色板蓝色 100/200/300/400/550，越深越大；--seq-ink-* 是格内文字色 */
+  --seq-1: #cde2fb; --seq-2: #9ec5f4; --seq-3: #6da7ec; --seq-4: #3987e5; --seq-5: #1c5cab;
+  --seq-ink-1: #0b0b0b; --seq-ink-2: #0b0b0b; --seq-ink-3: #0b0b0b; --seq-ink-4: #0b0b0b; --seq-ink-5: #ffffff;
   --radius: 8px;
   --font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -52,6 +55,9 @@
     --diverge-neg: #e66767;
     --diverge-mid: #383835;
     --diverge-pos: #3987e5;
+    /* 暗色单色阶：从贴近背景的深蓝走向亮蓝（650/600/500/400/250），不是浅色的反转 */
+    --seq-1: #104281; --seq-2: #184f95; --seq-3: #256abf; --seq-4: #3987e5; --seq-5: #86b6ef;
+    --seq-ink-1: #f0efec; --seq-ink-2: #f0efec; --seq-ink-3: #f0efec; --seq-ink-4: #0b0b0b; --seq-ink-5: #0b0b0b;
   }
 }
 :root[data-theme="dark"] {
@@ -76,6 +82,8 @@
   --diverge-neg: #e66767;
   --diverge-mid: #383835;
   --diverge-pos: #3987e5;
+  --seq-1: #104281; --seq-2: #184f95; --seq-3: #256abf; --seq-4: #3987e5; --seq-5: #86b6ef;
+  --seq-ink-1: #f0efec; --seq-ink-2: #f0efec; --seq-ink-3: #f0efec; --seq-ink-4: #0b0b0b; --seq-ink-5: #0b0b0b;
 }
 
 * { box-sizing: border-box; }

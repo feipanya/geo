@@ -61,6 +61,23 @@ class OwnedDomain(Base):
     created_at: Mapped[datetime] = created_at_column()
 
 
+class QuestionCandidate(Base):
+    """recommendedQuestions 回流的候选问题（B-20）：去重、计频次、记来源平台，人工采纳后才进正式问题库。"""
+
+    __tablename__ = "question_candidate"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    brand_id: Mapped[int] = mapped_column(BigInteger)
+    text: Mapped[str] = mapped_column(Text)
+    source_platform: Mapped[str | None] = mapped_column(Text)  # 第一次出现的平台
+    platforms: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    occurrence_count: Mapped[int] = mapped_column(Integer, server_default="1")
+    first_seen_at: Mapped[datetime] = created_at_column()
+    last_seen_at: Mapped[datetime] = created_at_column()
+    status: Mapped[str] = mapped_column(Text, server_default="pending")  # pending / adopted / rejected
+
+
 class Question(Base):
     __tablename__ = "question"
 

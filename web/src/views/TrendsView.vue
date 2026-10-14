@@ -58,7 +58,9 @@ const ticks = computed(() => (isRank.value ? undefined : [0, 0.25, 0.5, 0.75, 1]
           <p v-if="isRank" class="muted small">平均排名越小越好；分母是已提及回答，需与提及率一起看</p>
           <TrendChart :points="points" :format="fmt" :domain="domain" :ticks="ticks" :breaks="s.data.value.breaks.map((b) => b.run_date)" :label="`${METRICS.find((m) => m.key === metric)?.label}趋势`" />
           <div v-for="b in s.data.value.breaks" :key="b.run_date" class="notice warn small" style="margin-top: 8px">
-            {{ b.run_date }} 起数据来源变化（{{ b.before.join("、") }} → {{ b.after.join("、") }}），前后数值不能直接比较
+            <template v-if="b.kind === 'provider_change'">{{ b.run_date }} 起数据来源变化（{{ b.before.join("、") }} → {{ b.after.join("、") }}），前后数值不能直接比较</template>
+            <template v-else-if="b.kind === 'llm_fill'">{{ b.run_date }} 起{{ b.label }}：判定口径与供应商不同，前后数值不能直接比较</template>
+            <template v-else>{{ b.run_date }} 口径变更：{{ b.label }}。前后数值不能直接比较</template>
           </div>
         </div>
         <details class="card" style="margin-top: 12px">
