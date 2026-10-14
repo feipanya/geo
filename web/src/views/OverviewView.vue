@@ -69,7 +69,7 @@ const TODO_LABEL: Record<string, string> = { failed_tasks: "失败任务", overd
             <p class="muted small">只取显著变化：两个窗口样本都 ≥ {{ s.data.value.thresholds.min_samples }}、|z| ≥ {{ s.data.value.thresholds.min_z }}、变化 ≥ {{ s.data.value.thresholds.min_change_pp }} 个百分点</p>
             <p v-if="!s.data.value.anomalies.length" class="muted">没有显著变化。单问题样本小，多数波动都在噪声范围内。</p>
             <div v-for="a in s.data.value.anomalies" :key="`${a.brand_id}-${a.question_id}`" class="anomaly">
-              <div><b :class="a.mention_rate.direction === 'up' ? 'up' : 'down'">{{ a.mention_rate.direction === "up" ? "▲" : "▼" }} {{ pp(a.mention_rate.change_pp) }}</b> {{ a.question }}</div>
+              <div><b :class="a.mention_rate.direction === 'up' ? 'up' : 'down'">{{ a.mention_rate.direction === "up" ? "▲" : "▼" }} {{ pp(a.mention_rate.change_pp) }}</b> <RouterLink :to="{ name: 'operation-question', params: { ws: a.workspace_id, brand: a.brand_id, question: a.question_id } }">{{ a.question }}</RouterLink></div>
               <div class="muted small">{{ a.workspace_name }} · {{ a.brand_name }} · 近期 {{ frac(a.mention_rate.x, a.mention_rate.n) }}，前期 {{ frac(a.mention_rate.previous.x, a.mention_rate.previous.n) }}</div>
             </div>
           </div>

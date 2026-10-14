@@ -2,11 +2,12 @@
 
 from app.db.models.base import Base
 from app.db.models.brand import Brand
-from app.db.models.content import Article, ArticleUrl, Correction
+from app.db.models.content import Article, ArticleUrl, AttributionAnalysis, Correction
 from app.db.models.knowledge import (
     BrandAlias,
     Competitor,
     CompetitorAlias,
+    Keyword,
     OwnedDomain,
     Question,
     QuestionCandidate,
@@ -38,10 +39,10 @@ from app.db.models.tenant import (
 )
 
 __all__ = [
-    "AlertLog", "AlertRule", "AnswerBrandRanking", "AnswerKeywordEval", "AnswerReference", "AnswerVideo",
-    "AppUser", "Article", "ArticleUrl", "AsyncJob", "AuditLog", "Base", "Brand", "BrandAlias", "Competitor",
-    "CompetitorAlias", "Correction", "CostRecord", "DailyCostSummary", "Invitation", "MfaRecoveryCode",
-    "MonitorConfig", "OwnedDomain",
-    "PlatformDict", "PriceTable", "ProviderSubtask", "ProviderTask", "Question", "QuestionCandidate", "RawAnswer",
-    "ReconciliationLog", "SystemSetting", "UserSession", "UserWorkspaceRole", "Workspace",
+    "AlertLog", "AlertRule", "AnswerBrandRanking", "AnswerKeywordEval", "AnswerReference", "AnswerVideo", "AppUser",
+    "Article", "ArticleUrl", "AsyncJob", "AttributionAnalysis", "AuditLog", "Base", "Brand", "BrandAlias",
+    "Competitor", "CompetitorAlias", "Correction", "CostRecord", "DailyCostSummary", "Invitation", "Keyword",
+    "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable", "ProviderSubtask",
+    "ProviderTask", "Question", "QuestionCandidate", "RawAnswer", "ReconciliationLog", "SystemSetting",
+    "UserSession", "UserWorkspaceRole", "Workspace",
 ]  # fmt: skip

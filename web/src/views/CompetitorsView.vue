@@ -10,9 +10,18 @@ import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
 import { frac, pct, rank } from "../lib/format";
 import { usePlatformNames } from "../lib/platforms";
+import { canCreateTasks } from "../lib/session";
+import { useTaskAction } from "../lib/tasks";
 
-const { path } = useBrand();
+const { path, ws, brand } = useBrand();
 const platformName = usePlatformNames();
+const canAct = computed(() => canCreateTasks(ws.value));
+const task = useTaskAction();
+function counter(keyword: string) {
+  void task.run(keyword, () =>
+    unwrap(api.POST("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/negative-keywords/to-task", { params: { path: path.value }, body: { keyword, days: days.value } })),
+  );
+}
 const days = ref(30);
 const tiers = ref("");
 const platforms = ref("");
@@ -86,15 +95,18 @@ const maxShare = computed(() => Math.max(0.01, ...(s.data.value?.board ?? []).ma
         <div class="grid grid-2" style="margin-top: 12px">
           <div class="card">
             <h2>负面关键词</h2>
+            <div v-if="task.message.value" class="notice small" style="margin-bottom: 8px">{{ task.message.value }} · <RouterLink :to="{ name: 'tasks', params: { ws, brand } }">查看内容任务</RouterLink></div>
+            <div v-if="task.error.value" class="notice err small" style="margin-bottom: 8px">{{ task.error.value }}</div>
             <p v-if="!s.data.value.negative.length" class="muted">窗口内没有负面评价词</p>
             <table v-else class="data">
-              <thead><tr><th>关键词</th><th class="r">回答数</th><th class="r">上期</th><th>语境</th></tr></thead>
+              <thead><tr><th>关键词</th><th class="r">回答数</th><th class="r">上期</th><th>语境</th><th v-if="canAct" /></tr></thead>
               <tbody>
                 <tr v-for="t in s.data.value.negative" :key="t.keyword">
                   <td>{{ t.keyword }} <span v-if="t.rising" class="rising">▲ 上升</span></td>
                   <td class="r">{{ t.count }}</td>
                   <td class="r muted">{{ t.previous }}</td>
                   <td class="muted small">{{ t.contexts[0] ?? "—" }}</td>
+                  <td v-if="canAct"><button class="primary" :disabled="task.busy.value === t.keyword" @click="counter(t.keyword)">生成应对内容</button></td>
                 </tr>
               </tbody>
             </table>

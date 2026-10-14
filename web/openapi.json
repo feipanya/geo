@@ -80,6 +80,33 @@
     "title": "AccuracyRow",
     "type": "object"
    },
+   "ActionIn": {
+    "properties": {
+     "key": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Key",
+      "type": "string"
+     },
+     "question_id": {
+      "minimum": 1.0,
+      "title": "Question Id",
+      "type": "integer"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_date",
+     "question_id",
+     "key"
+    ],
+    "title": "ActionIn",
+    "type": "object"
+   },
    "AdoptIn": {
     "properties": {
      "tier": {
@@ -593,6 +620,134 @@
     "title": "AnswerPage",
     "type": "object"
    },
+   "AttributionOut": {
+    "properties": {
+     "competitor_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Competitor Reason"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceRef"
+      },
+      "title": "Evidence",
+      "type": "array"
+     },
+     "gap_analysis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gap Analysis"
+     },
+     "gap_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gap Type"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "platform_specific": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform Specific"
+     },
+     "prompt_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Version"
+     },
+     "status": {
+      "enum": [
+       "succeeded",
+       "failed",
+       "skipped"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "competitor_reason",
+     "gap_analysis",
+     "gap_type",
+     "confidence",
+     "platform_specific",
+     "evidence",
+     "model",
+     "prompt_version",
+     "created_at",
+     "error"
+    ],
+    "title": "AttributionOut",
+    "type": "object"
+   },
    "AvgRankOut": {
     "properties": {
      "n": {
@@ -991,6 +1146,53 @@
      "page_size"
     ],
     "title": "BrandPage",
+    "type": "object"
+   },
+   "BrandSnapshot": {
+    "properties": {
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "brand_id": {
+      "title": "Brand Id",
+      "type": "integer"
+     },
+     "brand_name": {
+      "title": "Brand Name",
+      "type": "string"
+     },
+     "latest_run_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Run Date"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/RateCompare"
+     }
+    },
+    "required": [
+     "brand_id",
+     "brand_name",
+     "latest_run_date",
+     "mention_rate",
+     "avg_rank"
+    ],
+    "title": "BrandSnapshot",
     "type": "object"
    },
    "CandidateOut": {
@@ -1416,6 +1618,78 @@
     "title": "ConcurrentArticle",
     "type": "object"
    },
+   "ContentTaskOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "source_ref": {
+      "additionalProperties": true,
+      "title": "Source Ref",
+      "type": "object"
+     },
+     "source_type": {
+      "title": "Source Type",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "target_keywords": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Target Keywords",
+      "type": "array"
+     },
+     "target_question": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Question"
+     },
+     "target_question_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Question Id"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "status",
+     "source_type",
+     "source_ref",
+     "target_question_id",
+     "target_question",
+     "target_keywords",
+     "created_at"
+    ],
+    "title": "ContentTaskOut",
+    "type": "object"
+   },
    "CorrectionIn": {
     "properties": {
      "field": {
@@ -1719,6 +1993,120 @@
      "thresholds"
     ],
     "title": "CrossWorkspaceOut",
+    "type": "object"
+   },
+   "DailyItem": {
+    "properties": {
+     "attribution": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attribution"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "day": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "negative": {
+      "title": "Negative",
+      "type": "integer"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "question_id": {
+      "title": "Question Id",
+      "type": "integer"
+     },
+     "rolling": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "status": {
+      "enum": [
+       "improved",
+       "declined",
+       "negative_new",
+       "stable"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question_id",
+     "question",
+     "tier",
+     "day",
+     "avg_rank",
+     "negative",
+     "rolling",
+     "status",
+     "attribution"
+    ],
+    "title": "DailyItem",
+    "type": "object"
+   },
+   "DailyOut": {
+    "properties": {
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/DailyItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "latest_run_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Run Date"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_date",
+     "latest_run_date",
+     "items",
+     "counts"
+    ],
+    "title": "DailyOut",
     "type": "object"
    },
    "DailyPoint": {
@@ -2050,6 +2438,178 @@
     "title": "EstimateOut",
     "type": "object"
    },
+   "EvidenceItem": {
+    "properties": {
+     "answer_id": {
+      "title": "Answer Id",
+      "type": "integer"
+     },
+     "completed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completed At"
+     },
+     "has_reasoning": {
+      "title": "Has Reasoning",
+      "type": "boolean"
+     },
+     "is_corrected": {
+      "title": "Is Corrected",
+      "type": "boolean"
+     },
+     "llm_filled": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Filled"
+     },
+     "mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Position"
+     },
+     "mode": {
+      "title": "Mode",
+      "type": "string"
+     },
+     "negatives": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Negatives",
+      "type": "array"
+     },
+     "own_cited": {
+      "title": "Own Cited",
+      "type": "integer"
+     },
+     "own_found": {
+      "title": "Own Found",
+      "type": "integer"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     },
+     "provider_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider Version"
+     },
+     "quadrant": {
+      "title": "Quadrant",
+      "type": "string"
+     },
+     "screenshot_status": {
+      "enum": [
+       "ready",
+       "pending",
+       "none"
+      ],
+      "title": "Screenshot Status",
+      "type": "string"
+     },
+     "screenshot_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Screenshot Url"
+     },
+     "sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentiment"
+     },
+     "share_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share Url"
+     },
+     "top_brands": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Top Brands",
+      "type": "array"
+     }
+    },
+    "required": [
+     "answer_id",
+     "platform_code",
+     "platform_name",
+     "mode",
+     "mention_position",
+     "sentiment",
+     "is_corrected",
+     "quadrant",
+     "top_brands",
+     "own_cited",
+     "own_found",
+     "negatives",
+     "screenshot_url",
+     "screenshot_status",
+     "share_url",
+     "completed_at",
+     "provider",
+     "provider_version",
+     "has_reasoning",
+     "llm_filled"
+    ],
+    "title": "EvidenceItem",
+    "type": "object"
+   },
    "EvidenceOut": {
     "properties": {
      "completed_at": {
@@ -2120,6 +2680,58 @@
      "completed_at"
     ],
     "title": "EvidenceOut",
+    "type": "object"
+   },
+   "EvidenceRef": {
+    "properties": {
+     "domain": {
+      "title": "Domain",
+      "type": "string"
+     },
+     "index": {
+      "title": "Index",
+      "type": "integer"
+     },
+     "owner_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Type"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "index",
+     "title",
+     "url",
+     "domain",
+     "platform_code",
+     "owner_type"
+    ],
+    "title": "EvidenceRef",
     "type": "object"
    },
    "ExternalArticleIn": {
@@ -2643,6 +3255,28 @@
      "contexts"
     ],
     "title": "KeywordTagOut",
+    "type": "object"
+   },
+   "KeywordTaskIn": {
+    "properties": {
+     "days": {
+      "default": 30,
+      "maximum": 90.0,
+      "minimum": 1.0,
+      "title": "Days",
+      "type": "integer"
+     },
+     "keyword": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Keyword",
+      "type": "string"
+     }
+    },
+    "required": [
+     "keyword"
+    ],
+    "title": "KeywordTaskIn",
     "type": "object"
    },
    "LagOut": {
@@ -3181,6 +3815,75 @@
      "id"
     ],
     "title": "MonitorConfigOut",
+    "type": "object"
+   },
+   "OperationDetail": {
+    "properties": {
+     "answers": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceItem"
+      },
+      "title": "Answers",
+      "type": "array"
+     },
+     "attribution": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AttributionOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "day": {
+      "$ref": "#/components/schemas/RateOut"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "question_id": {
+      "title": "Question Id",
+      "type": "integer"
+     },
+     "rolling": {
+      "$ref": "#/components/schemas/RateCompare"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "suggestions": {
+      "items": {
+       "$ref": "#/components/schemas/SuggestionOut"
+      },
+      "title": "Suggestions",
+      "type": "array"
+     },
+     "summary": {
+      "title": "Summary",
+      "type": "string"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question_id",
+     "question",
+     "tier",
+     "run_date",
+     "summary",
+     "day",
+     "rolling",
+     "answers",
+     "attribution",
+     "suggestions"
+    ],
+    "title": "OperationDetail",
     "type": "object"
    },
    "OverviewRow": {
@@ -4703,9 +5406,17 @@
     "title": "StatusBarOut",
     "type": "object"
    },
-   "TaskOut": {
+   "Step": {
     "properties": {
-     "error": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "route": {
       "anyOf": [
        {
         "type": "string"
@@ -4714,47 +5425,124 @@
         "type": "null"
        }
       ],
-      "title": "Error"
+      "title": "Route"
      },
-     "job_type": {
-      "title": "Job Type",
+     "status": {
+      "enum": [
+       "done",
+       "todo",
+       "later"
+      ],
+      "title": "Status",
       "type": "string"
      },
-     "progress": {
-      "title": "Progress",
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "title",
+     "status",
+     "detail",
+     "route"
+    ],
+    "title": "Step",
+    "type": "object"
+   },
+   "SuggestionOut": {
+    "properties": {
+     "action": {
+      "title": "Action",
       "type": "string"
      },
-     "result": {
+     "action_label": {
+      "title": "Action Label",
+      "type": "string"
+     },
+     "expected_impact": {
       "anyOf": [
        {
-        "additionalProperties": true,
-        "type": "object"
+        "type": "string"
        },
        {
         "type": "null"
        }
       ],
-      "title": "Result"
+      "title": "Expected Impact"
      },
-     "status": {
-      "title": "Status",
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "task",
+       "link"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+     },
+     "rationale": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rationale"
+     },
+     "source": {
+      "enum": [
+       "rule",
+       "llm",
+       "rule+llm"
+      ],
+      "title": "Source",
       "type": "string"
      },
      "task_id": {
-      "format": "uuid",
-      "title": "Task Id",
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Id"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "type": {
+      "title": "Type",
       "type": "string"
      }
     },
     "required": [
-     "task_id",
-     "job_type",
-     "status",
-     "progress",
-     "result",
-     "error"
+     "key",
+     "source",
+     "type",
+     "text",
+     "rationale",
+     "action",
+     "action_label",
+     "kind",
+     "payload",
+     "expected_impact",
+     "task_id"
     ],
-    "title": "TaskOut",
+    "title": "SuggestionOut",
     "type": "object"
    },
    "TierBreakdown": {
@@ -6160,6 +6948,62 @@
     "title": "WorkspaceOut",
     "type": "object"
    },
+   "WorkspaceOverviewOut": {
+    "properties": {
+     "brands": {
+      "items": {
+       "$ref": "#/components/schemas/BrandSnapshot"
+      },
+      "title": "Brands",
+      "type": "array"
+     },
+     "keyword_count": {
+      "title": "Keyword Count",
+      "type": "integer"
+     },
+     "month_calls": {
+      "title": "Month Calls",
+      "type": "integer"
+     },
+     "question_count": {
+      "title": "Question Count",
+      "type": "integer"
+     },
+     "questions_by_tier": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Questions By Tier",
+      "type": "object"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/Step"
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "window": {
+      "$ref": "#/components/schemas/WindowOut"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "window",
+     "keyword_count",
+     "question_count",
+     "questions_by_tier",
+     "month_calls",
+     "brands",
+     "steps"
+    ],
+    "title": "WorkspaceOverviewOut",
+    "type": "object"
+   },
    "WorkspacePatch": {
     "description": "只改传了的字段；传 null 表示清空。",
     "properties": {
@@ -6373,6 +7217,83 @@
     ],
     "title": "WorkspaceStatusIn",
     "type": "object"
+   },
+   "app__api__admin__operation__TaskOut": {
+    "properties": {
+     "article_id": {
+      "title": "Article Id",
+      "type": "integer"
+     },
+     "created": {
+      "title": "Created",
+      "type": "boolean"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "article_id",
+     "title",
+     "created"
+    ],
+    "title": "TaskOut",
+    "type": "object"
+   },
+   "app__api__admin__tasks__TaskOut": {
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "job_type": {
+      "title": "Job Type",
+      "type": "string"
+     },
+     "progress": {
+      "title": "Progress",
+      "type": "string"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "task_id": {
+      "format": "uuid",
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id",
+     "job_type",
+     "status",
+     "progress",
+     "result",
+     "error"
+    ],
+    "title": "TaskOut",
+    "type": "object"
    }
   },
   "securitySchemes": {
@@ -6534,7 +7455,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/TaskOut"
+         "$ref": "#/components/schemas/app__api__admin__tasks__TaskOut"
         }
        }
       },
@@ -7383,6 +8304,156 @@
     "summary": "Update Competitor",
     "tags": [
      "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/content-tasks": {
+   "get": {
+    "description": "一键动作产生的内容任务（M4 在这里接文章生成）。",
+    "operationId": "content_tasks_api_admin_workspaces__workspace_id__brands__brand_id__content_tasks_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "default": "draft",
+       "enum": [
+        "draft",
+        "all"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ContentTaskOut"
+         },
+         "title": "Response Content Tasks Api Admin Workspaces  Workspace Id  Brands  Brand Id  Content Tasks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Content Tasks",
+    "tags": [
+     "operation"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/content-tasks/{article_id}": {
+   "delete": {
+    "operationId": "cancel_content_task_api_admin_workspaces__workspace_id__brands__brand_id__content_tasks__article_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "article_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Article Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Cancel Content Task",
+    "tags": [
+     "operation"
     ]
    }
   },
@@ -8691,6 +9762,323 @@
     ]
    }
   },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/actions": {
+   "post": {
+    "description": "按 key 重算出这条建议再执行：前端只传「执行哪条」，动作与参数一律以后端重算的结果为准。",
+    "operationId": "act_api_admin_workspaces__workspace_id__brands__brand_id__operation_actions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ActionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/app__api__admin__operation__TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Act",
+    "tags": [
+     "operation"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/daily": {
+   "get": {
+    "description": "问题列表 + 7 日滚动对比 + 状态标记。🔺🔻 只在显著变化时标（《技术方案》§9.3）。",
+    "operationId": "daily_api_admin_workspaces__workspace_id__brands__brand_id__operation_daily_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "run_date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Run Date"
+      }
+     },
+     {
+      "description": "逗号分隔，默认核心 + 重要 + 长尾",
+      "in": "query",
+      "name": "tiers",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "逗号分隔，默认核心 + 重要 + 长尾",
+       "title": "Tiers"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DailyOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Daily",
+    "tags": [
+     "operation"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/daily/{question_id}": {
+   "get": {
+    "operationId": "daily_detail_api_admin_workspaces__workspace_id__brands__brand_id__operation_daily__question_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Question Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "run_date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Run Date"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OperationDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Daily Detail",
+    "tags": [
+     "operation"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/negative-keywords/to-task": {
+   "post": {
+    "description": "带上负面词、相关问题、原文语境、这些回答里被引用的信源，直接成为内容任务的上下文。",
+    "operationId": "negative_to_task_api_admin_workspaces__workspace_id__brands__brand_id__operation_negative_keywords_to_task_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeywordTaskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/app__api__admin__operation__TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Negative To Task",
+    "tags": [
+     "operation"
+    ]
+   }
+  },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/owned-domains": {
    "get": {
     "operationId": "list_owned_domains_api_admin_workspaces__workspace_id__brands__brand_id__owned_domains_get",
@@ -9859,6 +11247,75 @@
     ]
    }
   },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/search-keywords/to-task": {
+   "post": {
+    "description": "以模型实际检索词为目标建内容任务。建好后它算「已有内容瞄准」，会从覆盖缺口清单里消失。",
+    "operationId": "keyword_to_task_api_admin_workspaces__workspace_id__brands__brand_id__search_keywords_to_task_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeywordTaskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/app__api__admin__operation__TaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Keyword To Task",
+    "tags": [
+     "operation"
+    ]
+   }
+  },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/tracking/articles": {
    "get": {
     "operationId": "list_tracked_articles_api_admin_workspaces__workspace_id__brands__brand_id__tracking_articles_get",
@@ -10622,6 +12079,67 @@
     "summary": "Quadrants",
     "tags": [
      "insights"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/overview": {
+   "get": {
+    "description": "单客户概览：数据卡片 + 七步闭环引导（知识库 → 方向 → 词库 → 监测 → 运营中心 → 发布回流 → 复盘）。",
+    "operationId": "workspace_overview_api_admin_workspaces__workspace_id__overview_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 30,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOverviewOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Workspace Overview",
+    "tags": [
+     "operation"
     ]
    }
   },

@@ -1,9 +1,10 @@
 """⑥ 分析 / ⑦ 内容（《数据库设计》§4 ⑥⑦）。M2 先映射外部文章登记、引用追踪与人工校正用到的表。"""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, Date, DateTime, Text
+from sqlalchemy import BigInteger, Date, DateTime, Integer, Numeric, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -67,3 +68,30 @@ class Correction(Base):
     corrected_by: Mapped[int | None] = mapped_column(BigInteger)
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_column()
+
+
+class AttributionAnalysis(Base):
+    """运营中心的竞品归因（E-06）：检测完成后按问题 × 天预生成，打开页面不等大模型。"""
+
+    __tablename__ = "attribution_analysis"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    run_date: Mapped[date] = mapped_column(Date)
+    question_id: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(Text, server_default="succeeded")  # succeeded / failed / skipped
+    summary: Mapped[str | None] = mapped_column(Text)
+    competitor_reason: Mapped[str | None] = mapped_column(Text)
+    gap_analysis: Mapped[str | None] = mapped_column(Text)
+    gap_type: Mapped[str | None] = mapped_column(Text)
+    confidence: Mapped[str | None] = mapped_column(Text)
+    suggestions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)  # 校验过的大模型建议
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # 完整结构化输出 + 解析好的证据信源
+    error: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = created_at_column()

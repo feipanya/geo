@@ -41,7 +41,7 @@ function switchWorkspace(ev: Event) {
 }
 function switchBrand(ev: Event) {
   const id = Number((ev.target as HTMLSelectElement).value);
-  const name = route.meta.brandScoped && !["answer", "tracked"].includes(String(route.name)) ? route.name : "dashboard";
+  const name = route.meta.brandScoped && !["answer", "tracked", "operation-question"].includes(String(route.name)) ? route.name : "dashboard";
   void router.push({ name: name as string, params: { ws: wsId.value, brand: id } });
 }
 async function logout() {
@@ -57,14 +57,16 @@ const progress = computed(() => {
 // 品牌级导航按《管理端功能设计》§1 的信息架构分组：监测 · 运营与内容 · 策略准备
 const NAV_GROUPS: [string, [string, string][]][] = [
   ["问题监测", [["dashboard", "指标看板"], ["trends", "趋势分析"], ["answers", "问答明细"], ["competitors", "竞品与口碑"], ["videos", "视频统计"], ["corrections", "人工校正"]]],
-  ["运营与内容", [["quadrants", "四象限诊断"], ["keywords", "检索词图谱"], ["sources", "信源平台权重"], ["tracking", "作品引用追踪"]]],
+  ["运营与内容", [["operation", "运营中心"], ["tasks", "内容任务"], ["quadrants", "四象限诊断"], ["keywords", "检索词图谱"], ["sources", "信源平台权重"], ["tracking", "作品引用追踪"]]],
   ["策略准备", [["knowledge", "客户知识库"], ["questions", "问题与监测配置"], ["candidates", "候选问题池"]]],
 ];
+// 客户概览页（/w/:ws）路由上没有品牌，导航指向该客户的第一个品牌
+const navBrand = computed(() => brandId.value ?? ws.value?.brands[0]?.id ?? null);
 const brandNav = computed(() =>
-  wsId.value && brandId.value
+  wsId.value && navBrand.value
     ? NAV_GROUPS.map(([title, items]) => ({
         title,
-        items: items.map(([name, label]) => ({ to: { name, params: { ws: wsId.value, brand: brandId.value } }, label, name })),
+        items: items.map(([name, label]) => ({ to: { name, params: { ws: wsId.value, brand: navBrand.value } }, label, name })),
       }))
     : [],
 );
@@ -120,8 +122,9 @@ const LEVEL_LABEL: Record<string, string> = { critical: "严重", high: "高", m
       <nav class="side" :class="{ open: navOpen }" @click="navOpen = false">
         <RouterLink to="/" exact-active-class="on">跨客户总览</RouterLink>
         <RouterLink v-if="session.me?.is_owner" to="/system/workspaces" active-class="on">客户与套餐</RouterLink>
-        <template v-if="brandNav.length">
+        <template v-if="wsId && ws">
           <div class="side-ws">{{ ws?.name }}</div>
+          <RouterLink :to="{ name: 'workspace', params: { ws: wsId } }" exact-active-class="on">客户概览</RouterLink>
           <template v-for="g in brandNav" :key="g.title">
             <div class="side-title">{{ g.title }}</div>
             <RouterLink v-for="n in g.items" :key="n.name" :to="n.to" active-class="on">{{ n.label }}</RouterLink>
@@ -164,7 +167,7 @@ const LEVEL_LABEL: Record<string, string> = { critical: "严重", high: "高", m
 .side a { color: var(--ink-2); padding: 7px 10px; border-radius: 6px; text-decoration: none; }
 .side a:hover { background: var(--surface-2); }
 .side a.on { background: var(--accent-wash); color: var(--ink); font-weight: 500; }
-.side-ws { margin: 14px 10px 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.side-ws { margin: 14px 10px 2px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .side-title { margin: 12px 10px 2px; font-size: 12px; color: var(--muted); }
 .main { flex: 1; min-width: 0; padding: 20px 24px 40px; }
 .menu { display: none; }

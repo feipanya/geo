@@ -61,6 +61,19 @@ class OwnedDomain(Base):
     created_at: Mapped[datetime] = created_at_column()
 
 
+class Keyword(Base):
+    """核心词（词库）。M3 只读计数，语义扩展（F-03）随 M4 上线。"""
+
+    __tablename__ = "keyword"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    brand_id: Mapped[int] = mapped_column(BigInteger)
+    term: Mapped[str] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
+
+
 class QuestionCandidate(Base):
     """recommendedQuestions 回流的候选问题（B-20）：去重、计频次、记来源平台，人工采纳后才进正式问题库。"""
 

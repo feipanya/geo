@@ -16,6 +16,7 @@ from app.api.admin import (
     market,
     monitor,
     monitoring,
+    operation,
     overview,
     questions,
     tasks,
@@ -43,11 +44,12 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
     for module in (
-        auth_routes, overview, brands, knowledge, questions, monitor, monitoring, insights, market, tasks, tracking,
-        system_routes, hook,
+        auth_routes, overview, brands, knowledge, questions, monitor, monitoring, insights, market, operation, tasks,
+        tracking, system_routes, hook,
     ):  # fmt: skip
         app.include_router(module.router)
     app.include_router(monitor.run_router)
+    app.include_router(operation.ws_router)
 
     @app.get("/api/health", tags=["ops"])
     def health() -> dict[str, str]:

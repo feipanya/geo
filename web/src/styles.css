@@ -159,6 +159,7 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 12px; padding: 1px 8px; border-radius: 999px;
   border: 1px solid var(--border); color: var(--ink-2); background: var(--surface-2);
+  white-space: nowrap;
 }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 .notice { padding: 10px 12px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); font-size: 13px; }

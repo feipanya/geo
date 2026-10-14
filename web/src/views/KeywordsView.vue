@@ -7,8 +7,20 @@ import AsyncState from "../components/AsyncState.vue";
 import FilterBar from "../components/FilterBar.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
+import { usePlatformNames } from "../lib/platforms";
+import { canCreateTasks } from "../lib/session";
+import { useTaskAction } from "../lib/tasks";
 
-const { path } = useBrand();
+const { path, ws, brand } = useBrand();
+const platformName = usePlatformNames();
+const canAct = computed(() => canCreateTasks(ws.value));
+const task = useTaskAction();
+async function toTask(keyword: string) {
+  const r = await task.run(keyword, () =>
+    unwrap(api.POST("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/search-keywords/to-task", { params: { path: path.value }, body: { keyword, days: days.value } })),
+  );
+  if (r) await gaps.reload();
+}
 const days = ref(30);
 const tiers = ref("");
 const platforms = ref("");
@@ -59,13 +71,16 @@ const maxOcc = computed(() => Math.max(1, ...(graph.data.value?.keywords.map((k)
     <AsyncState v-else :s="gaps" :empty="!gaps.data.value?.gaps.length">
       <template #empty><p>没有覆盖缺口。</p><p class="muted">已覆盖 {{ gaps.data.value?.covered_count ?? 0 }} 个高频检索词。</p></template>
       <div v-if="gaps.data.value" class="card table-wrap">
-        <p class="muted small">判定规则：{{ gaps.data.value.rule }}。已覆盖 {{ gaps.data.value.covered_count }} 个。「一键建选题」在文章生成上线后接入。</p>
+        <p class="muted small">判定规则：{{ gaps.data.value.rule }}。已覆盖 {{ gaps.data.value.covered_count }} 个。「建选题」会建一个内容任务（文章生成随 M4 上线），建好后这个词就算有内容瞄准，从清单里消失。</p>
+        <div v-if="task.message.value" class="notice small" style="margin-bottom: 8px">{{ task.message.value }} · <RouterLink :to="{ name: 'tasks', params: { ws, brand } }">查看内容任务</RouterLink></div>
+        <div v-if="task.error.value" class="notice err small" style="margin-bottom: 8px">{{ task.error.value }}</div>
         <table class="data">
-          <thead><tr><th>检索词</th><th class="r">次数</th><th class="r">回答</th><th>平台</th><th>来自问题</th></tr></thead>
+          <thead><tr><th>检索词</th><th class="r">次数</th><th class="r">回答</th><th>平台</th><th>来自问题</th><th v-if="canAct" /></tr></thead>
           <tbody>
             <tr v-for="g in gaps.data.value.gaps" :key="g.keyword">
               <td><b>{{ g.keyword }}</b></td><td class="r">{{ g.occurrence }}</td><td class="r">{{ g.answers }}</td>
-              <td>{{ g.platforms.join("、") }}</td><td class="muted">{{ g.questions.join("；") }}</td>
+              <td>{{ g.platforms.map(platformName).join("、") }}</td><td class="muted">{{ g.questions.join("；") }}</td>
+              <td v-if="canAct"><button class="primary" :disabled="task.busy.value === g.keyword" @click="toTask(g.keyword)">建选题</button></td>
             </tr>
           </tbody>
         </table>

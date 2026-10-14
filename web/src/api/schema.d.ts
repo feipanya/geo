@@ -247,6 +247,43 @@ export interface paths {
         patch: operations["update_competitor_api_admin_workspaces__workspace_id__brands__brand_id__competitors__competitor_id__patch"];
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/content-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Content Tasks
+         * @description 一键动作产生的内容任务（M4 在这里接文章生成）。
+         */
+        get: operations["content_tasks_api_admin_workspaces__workspace_id__brands__brand_id__content_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/content-tasks/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel Content Task */
+        delete: operations["cancel_content_task_api_admin_workspaces__workspace_id__brands__brand_id__content_tasks__article_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor-configs": {
         parameters: {
             query?: never;
@@ -473,6 +510,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Act
+         * @description 按 key 重算出这条建议再执行：前端只传「执行哪条」，动作与参数一律以后端重算的结果为准。
+         */
+        post: operations["act_api_admin_workspaces__workspace_id__brands__brand_id__operation_actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily
+         * @description 问题列表 + 7 日滚动对比 + 状态标记。🔺🔻 只在显著变化时标（《技术方案》§9.3）。
+         */
+        get: operations["daily_api_admin_workspaces__workspace_id__brands__brand_id__operation_daily_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/daily/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily Detail */
+        get: operations["daily_detail_api_admin_workspaces__workspace_id__brands__brand_id__operation_daily__question_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/operation/negative-keywords/to-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Negative To Task
+         * @description 带上负面词、相关问题、原文语境、这些回答里被引用的信源，直接成为内容任务的上下文。
+         */
+        post: operations["negative_to_task_api_admin_workspaces__workspace_id__brands__brand_id__operation_negative_keywords_to_task_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/owned-domains": {
         parameters: {
             query?: never;
@@ -681,6 +795,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/search-keywords/to-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keyword To Task
+         * @description 以模型实际检索词为目标建内容任务。建好后它算「已有内容瞄准」，会从覆盖缺口清单里消失。
+         */
+        post: operations["keyword_to_task_api_admin_workspaces__workspace_id__brands__brand_id__search_keywords_to_task_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/tracking/articles": {
         parameters: {
             query?: never;
@@ -793,6 +927,26 @@ export interface paths {
         };
         /** Quadrants */
         get: operations["quadrants_api_admin_workspaces__workspace_id__brands__brand_id__tracking_quadrants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workspace Overview
+         * @description 单客户概览：数据卡片 + 七步闭环引导（知识库 → 方向 → 词库 → 监测 → 运营中心 → 发布回流 → 复盘）。
+         */
+        get: operations["workspace_overview_api_admin_workspaces__workspace_id__overview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1101,6 +1255,18 @@ export interface components {
             /** Reviewed */
             reviewed: number;
         };
+        /** ActionIn */
+        ActionIn: {
+            /** Key */
+            key: string;
+            /** Question Id */
+            question_id: number;
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+        };
         /** AdoptIn */
         AdoptIn: {
             /**
@@ -1269,6 +1435,37 @@ export interface components {
             total: number;
             window: components["schemas"]["WindowOut"];
         };
+        /** AttributionOut */
+        AttributionOut: {
+            /** Competitor Reason */
+            competitor_reason: string | null;
+            /** Confidence */
+            confidence: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Gap Analysis */
+            gap_analysis: string | null;
+            /** Gap Type */
+            gap_type: string | null;
+            /** Model */
+            model: string | null;
+            /** Platform Specific */
+            platform_specific: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "succeeded" | "failed" | "skipped";
+        };
         /** AvgRankOut */
         AvgRankOut: {
             /** N */
@@ -1391,6 +1588,18 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /** BrandSnapshot */
+        BrandSnapshot: {
+            /** Avg Rank */
+            avg_rank: number | null;
+            /** Brand Id */
+            brand_id: number;
+            /** Brand Name */
+            brand_name: string;
+            /** Latest Run Date */
+            latest_run_date: string | null;
+            mention_rate: components["schemas"]["RateCompare"];
         };
         /** CandidateOut */
         CandidateOut: {
@@ -1520,6 +1729,32 @@ export interface components {
             /** Title */
             title: string | null;
         };
+        /** ContentTaskOut */
+        ContentTaskOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Source Ref */
+            source_ref: {
+                [key: string]: unknown;
+            };
+            /** Source Type */
+            source_type: string;
+            /** Status */
+            status: string;
+            /** Target Keywords */
+            target_keywords: string[];
+            /** Target Question */
+            target_question: string | null;
+            /** Target Question Id */
+            target_question_id: number | null;
+            /** Title */
+            title: string;
+        };
         /** CorrectionIn */
         CorrectionIn: {
             /**
@@ -1607,6 +1842,44 @@ export interface components {
             /** Todos */
             todos: components["schemas"]["TodoOut"][];
             window: components["schemas"]["WindowOut"];
+        };
+        /** DailyItem */
+        DailyItem: {
+            /** Attribution */
+            attribution: string | null;
+            /** Avg Rank */
+            avg_rank: number | null;
+            day: components["schemas"]["RateOut"];
+            /** Negative */
+            negative: number;
+            /** Question */
+            question: string;
+            /** Question Id */
+            question_id: number;
+            rolling: components["schemas"]["RateCompare"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "improved" | "declined" | "negative_new" | "stable";
+            /** Tier */
+            tier: string;
+        };
+        /** DailyOut */
+        DailyOut: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["DailyItem"][];
+            /** Latest Run Date */
+            latest_run_date: string | null;
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
         };
         /** DailyPoint */
         DailyPoint: {
@@ -1715,6 +1988,52 @@ export interface components {
             monthly_cost: string | null;
             quota: components["schemas"]["QuotaOut"];
         };
+        /** EvidenceItem */
+        EvidenceItem: {
+            /** Answer Id */
+            answer_id: number;
+            /** Completed At */
+            completed_at: string | null;
+            /** Has Reasoning */
+            has_reasoning: boolean;
+            /** Is Corrected */
+            is_corrected: boolean;
+            /** Llm Filled */
+            llm_filled: string[] | null;
+            /** Mention Position */
+            mention_position: number | null;
+            /** Mode */
+            mode: string;
+            /** Negatives */
+            negatives: string[];
+            /** Own Cited */
+            own_cited: number;
+            /** Own Found */
+            own_found: number;
+            /** Platform Code */
+            platform_code: string;
+            /** Platform Name */
+            platform_name: string;
+            /** Provider */
+            provider: string;
+            /** Provider Version */
+            provider_version: string | null;
+            /** Quadrant */
+            quadrant: string;
+            /**
+             * Screenshot Status
+             * @enum {string}
+             */
+            screenshot_status: "ready" | "pending" | "none";
+            /** Screenshot Url */
+            screenshot_url: string | null;
+            /** Sentiment */
+            sentiment: string | null;
+            /** Share Url */
+            share_url: string | null;
+            /** Top Brands */
+            top_brands: string[];
+        };
         /** EvidenceOut */
         EvidenceOut: {
             /** Completed At */
@@ -1732,6 +2051,21 @@ export interface components {
             screenshot_url: string | null;
             /** Share Url */
             share_url: string | null;
+        };
+        /** EvidenceRef */
+        EvidenceRef: {
+            /** Domain */
+            domain: string;
+            /** Index */
+            index: number;
+            /** Owner Type */
+            owner_type: string | null;
+            /** Platform Code */
+            platform_code: string;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string;
         };
         /** ExternalArticleIn */
         ExternalArticleIn: {
@@ -1901,6 +2235,16 @@ export interface components {
             questions: number[];
             /** Rising */
             rising: boolean;
+        };
+        /** KeywordTaskIn */
+        KeywordTaskIn: {
+            /**
+             * Days
+             * @default 30
+             */
+            days: number;
+            /** Keyword */
+            keyword: string;
         };
         /** LagOut */
         LagOut: {
@@ -2088,6 +2432,29 @@ export interface components {
              * @enum {string}
              */
             tier: "core" | "important" | "longtail" | "control";
+        };
+        /** OperationDetail */
+        OperationDetail: {
+            /** Answers */
+            answers: components["schemas"]["EvidenceItem"][];
+            attribution: components["schemas"]["AttributionOut"] | null;
+            day: components["schemas"]["RateOut"];
+            /** Question */
+            question: string;
+            /** Question Id */
+            question_id: number;
+            rolling: components["schemas"]["RateCompare"];
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestionOut"][];
+            /** Summary */
+            summary: string;
+            /** Tier */
+            tier: string;
         };
         /** OverviewRow */
         OverviewRow: {
@@ -2573,25 +2940,54 @@ export interface components {
              */
             today: string;
         };
-        /** TaskOut */
-        TaskOut: {
-            /** Error */
-            error: string | null;
-            /** Job Type */
-            job_type: string;
-            /** Progress */
-            progress: string;
-            /** Result */
-            result: {
-                [key: string]: unknown;
-            } | null;
-            /** Status */
-            status: string;
+        /** Step */
+        Step: {
+            /** Detail */
+            detail: string;
+            /** Key */
+            key: string;
+            /** Route */
+            route: string | null;
             /**
-             * Task Id
-             * Format: uuid
+             * Status
+             * @enum {string}
              */
-            task_id: string;
+            status: "done" | "todo" | "later";
+            /** Title */
+            title: string;
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /** Action */
+            action: string;
+            /** Action Label */
+            action_label: string;
+            /** Expected Impact */
+            expected_impact: string | null;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "task" | "link";
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Rationale */
+            rationale: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "rule" | "llm" | "rule+llm";
+            /** Task Id */
+            task_id: number | null;
+            /** Text */
+            text: string;
+            /** Type */
+            type: string;
         };
         /** TierBreakdown */
         TierBreakdown: {
@@ -2984,6 +3380,26 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** WorkspaceOverviewOut */
+        WorkspaceOverviewOut: {
+            /** Brands */
+            brands: components["schemas"]["BrandSnapshot"][];
+            /** Keyword Count */
+            keyword_count: number;
+            /** Month Calls */
+            month_calls: number;
+            /** Question Count */
+            question_count: number;
+            /** Questions By Tier */
+            questions_by_tier: {
+                [key: string]: number;
+            };
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            window: components["schemas"]["WindowOut"];
+            /** Workspace Id */
+            workspace_id: number;
+        };
         /**
          * WorkspacePatch
          * @description 只改传了的字段；传 null 表示清空。
@@ -3030,6 +3446,35 @@ export interface components {
              * @enum {string}
              */
             status: "trial" | "active" | "suspended" | "terminated" | "archived";
+        };
+        /** TaskOut */
+        app__api__admin__operation__TaskOut: {
+            /** Article Id */
+            article_id: number;
+            /** Created */
+            created: boolean;
+            /** Title */
+            title: string;
+        };
+        /** TaskOut */
+        app__api__admin__tasks__TaskOut: {
+            /** Error */
+            error: string | null;
+            /** Job Type */
+            job_type: string;
+            /** Progress */
+            progress: string;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** Status */
+            status: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
     };
     responses: never;
@@ -3129,7 +3574,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskOut"];
+                    "application/json": components["schemas"]["app__api__admin__tasks__TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -3558,6 +4003,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CompetitorOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    content_tasks_api_admin_workspaces__workspace_id__brands__brand_id__content_tasks_get: {
+        parameters: {
+            query?: {
+                status?: "draft" | "all";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentTaskOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_content_task_api_admin_workspaces__workspace_id__brands__brand_id__content_tasks__article_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -4032,6 +4543,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VideosOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_api_admin_workspaces__workspace_id__brands__brand_id__operation_actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__api__admin__operation__TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_api_admin_workspaces__workspace_id__brands__brand_id__operation_daily_get: {
+        parameters: {
+            query?: {
+                run_date?: string | null;
+                /** @description 逗号分隔，默认核心 + 重要 + 长尾 */
+                tiers?: string | null;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_detail_api_admin_workspaces__workspace_id__brands__brand_id__operation_daily__question_id__get: {
+        parameters: {
+            query?: {
+                run_date?: string | null;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                question_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    negative_to_task_api_admin_workspaces__workspace_id__brands__brand_id__operation_negative_keywords_to_task_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordTaskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__api__admin__operation__TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -4540,6 +5194,42 @@ export interface operations {
             };
         };
     };
+    keyword_to_task_api_admin_workspaces__workspace_id__brands__brand_id__search_keywords_to_task_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordTaskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__api__admin__operation__TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tracked_articles_api_admin_workspaces__workspace_id__brands__brand_id__tracking_articles_get: {
         parameters: {
             query?: {
@@ -4842,6 +5532,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuadrantsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workspace_overview_api_admin_workspaces__workspace_id__overview_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOverviewOut"];
                 };
             };
             /** @description Validation Error */

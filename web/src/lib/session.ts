@@ -69,3 +69,10 @@ export function lastContext(): { ws: number; brand: number } | null {
     return null;
   }
 }
+
+/** 能否从诊断一键建内容任务（与后端的 GENERATE_ARTICLE 功能点一致：owner / operator）。按钮只是提示，权限以后端为准。 */
+export function canCreateTasks(wsId: number): boolean {
+  if (session.me?.is_owner) return true;
+  const roles = workspaceById(wsId)?.roles ?? [];
+  return roles.includes("owner") || roles.includes("operator");
+}

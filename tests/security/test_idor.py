@@ -11,6 +11,7 @@ import pytest
 
 from app.core.timeutil import biz_date
 from app.db.models import (
+    Article,
     ArticleUrl,
     Brand,
     BrandAlias,
@@ -77,8 +78,12 @@ def victim(make_workspace):
             raw_response={},
         )
         s.add(answer)
+        task = Article(workspace_id=ws_b, brand_id=brand.id, title="B 的内容任务", status="draft",
+                       source_type="keyword_gap", source_ref={"task_key": "keyword_gap:b"})  # fmt: skip
+        s.add(task)
         s.flush()
-        ids = {"workspace_id": ws_b, "brand_id": brand.id, "answer_id": answer.id, **{k: v.id for k, v in rows.items()}}
+        ids = {"workspace_id": ws_b, "brand_id": brand.id, "answer_id": answer.id, "article_id": task.id,
+               **{k: v.id for k, v in rows.items()}}  # fmt: skip
     ids["task_id"] = jobs.create("export", workspace_id=ws_b, created_by=None).public_id
     return ids
 
