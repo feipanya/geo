@@ -91,10 +91,7 @@ def cmd_retry_task(args: argparse.Namespace) -> None:
     from app.tasks import monitor
 
     action = polling.retry_task(args.id)
-    if action == "repoll":
-        monitor.poll.delay(args.id)
-    elif action == "resubmit":
-        monitor.submit_task.delay(args.id)
+    monitor.dispatch_retry(args.id, action)
     print({"repoll": "已重新轮询拉取（不会重复提交）", "resubmit": "已沿用原 consumerTaskId 重新提交",
            "already_completed": "任务已完成，无需重试"}[action])  # fmt: skip
 
@@ -182,6 +179,14 @@ def cmd_generate_attributions(args: argparse.Namespace) -> None:
         print(f"{run_date} 品牌 {brand_id}：{summary}")
 
 
+def cmd_evaluate_alerts(_: argparse.Namespace) -> None:
+    """每天一次（H-10）：提及率骤降（显著性判定）、负面新增与负面率、竞品反超、服务期到期。"""
+    from app.services import alert_admin
+
+    r = alert_admin.evaluate()
+    print(f"检查了 {r.checked_brands} 个品牌，新发出告警 {r.raised} 条（静默期内的重复告警不再推送）")
+
+
 def cmd_sync_prompts(_: argparse.Namespace) -> None:
     from app.services import audit, llm_admin
 
@@ -226,6 +231,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "create-partitions": (cmd_create_partitions, "创建未来几个月的分区（每月 25 日计划任务）"),
     "backfill-candidates": (cmd_backfill_candidates, "按历史回答重算推荐追问候选池（幂等）"),
     "generate-attributions": (cmd_generate_attributions, "归因预生成的每日兜底：补算缺失判定 + 核心层问题归因（幂等）"),
+    "evaluate-alerts": (cmd_evaluate_alerts, "指标类告警每日评估：提及率骤降、负面新增、竞品反超、服务期到期"),
     "sync-prompts": (cmd_sync_prompts, "把 app/prompts/ 的 prompt 基线导入数据库（已存在的版本跳过）"),
     "llm-smoke": (cmd_llm_smoke, "大模型冒烟：每个路由的主模型各调用一次（部署后跑，会产生极少量费用）"),
 }

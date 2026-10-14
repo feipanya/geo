@@ -312,6 +312,7 @@ maxmemory 1gb
 | 卡住的异步任务清扫 | 每 5 分钟 | `sweep-jobs`（`..._SWEEP_JOBS`） |
 | API 余额检查 | 每 6 小时 | `check-balance`（`..._CHECK_BALANCE`） |
 | 每日费用对账 | 每天 09:00 | `reconcile`（`..._RECONCILE`） |
+| 指标类告警评估 | 每天 09:30 | `evaluate-alerts`（`..._EVALUATE_ALERTS`）：提及率骤降（显著性判定）、负面新增与负面率、竞品反超、服务期到期（M3） |
 | 归因预生成兜底 | 每天 07:30 | `generate-attributions`（`..._GENERATE_ATTRIBUTIONS`）：补齐前一天没补算的判定、重试失败的归因；已成功的不再调用（M3） |
 | 数据库备份 | 每天 05:00 | `bash scripts/backup.sh`（`..._BACKUP`，§11） |
 | 磁盘水位检查 | 每天 08:00 | 宝塔监控 |

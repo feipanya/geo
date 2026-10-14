@@ -1148,6 +1148,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/alert-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alert Logs */
+        get: operations["alert_logs_api_system_alert_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alert Rules
+         * @description 全局规则 + 按客户覆盖（客户级优先）。停用的规则不再推送（critical 级除外）。
+         */
+        get: operations["alert_rules_api_system_alert_rules_get"];
+        put?: never;
+        /**
+         * Create Alert Rule
+         * @description 按客户覆盖全局阈值；同一客户同一类型只能有一条。
+         */
+        post: operations["create_alert_rule_api_system_alert_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/alert-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Alert Rule
+         * @description 只能删客户级覆盖；全局规则只能停用。
+         */
+        delete: operations["delete_alert_rule_api_system_alert_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Alert Rule */
+        patch: operations["update_alert_rule_api_system_alert_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/system/cost/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cost Summary
+         * @description 按客户拆分监测与大模型成本，对比月服务费，标出亏钱（预计成本 ≥ 服务费）与利润偏薄（≥ 一半）的客户。
+         */
+        get: operations["cost_summary_api_system_cost_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/dicts/industries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Industries
+         * @description 行业分类：客户资料里选行业用。
+         */
+        get: operations["industries_api_system_dicts_industries_get"];
+        /** Put Industries */
+        put: operations["put_industries_api_system_dicts_industries_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/dicts/platforms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dict Platforms
+         * @description 全部平台（含停用的）。停用的平台不再出现在监测配置的可选项里，历史数据不受影响。
+         */
+        get: operations["dict_platforms_api_system_dicts_platforms_get"];
+        put?: never;
+        /**
+         * Create Platform
+         * @description 供应商新增平台时登记（代码须与供应商一致）。
+         */
+        post: operations["create_platform_api_system_dicts_platforms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/dicts/platforms/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Platform */
+        patch: operations["update_platform_api_system_dicts_platforms__code__patch"];
+        trace?: never;
+    };
+    "/api/system/dicts/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Regions
+         * @description 监测地域（regionCode）列表：监测配置里选地域用。
+         */
+        get: operations["regions_api_system_dicts_regions_get"];
+        /** Put Regions */
+        put: operations["put_regions_api_system_dicts_regions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Health
+         * @description 磁盘、内存、数据库、Redis 与队列、轮询与提交。备份与计划任务是否按时执行由外部心跳服务盯着。
+         */
+        get: operations["system_health_api_system_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/invitations": {
         parameters: {
             query?: never;
@@ -1162,6 +1347,284 @@ export interface paths {
          * @description 返回的 token 只出现这一次，拼成邀请链接发给对方（邮件发送后续接入）。
          */
         post: operations["create_invitation_api_system_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/llm-routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Llm Routes
+         * @description 任务 → 模型路由（M3 只读；在线修改随 M4 的 H-14）。
+         */
+        get: operations["llm_routes_api_system_llm_routes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/llm-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Llm Usage
+         * @description 按任务 × 模型的调用次数、失败数、token 与成本（每次尝试都算，含重试与切备用模型）。
+         */
+        get: operations["llm_usage_api_system_llm_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/metric-breaks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Metric Breaks
+         * @description 口径变更（指标定义、判定逻辑升级）：所有客户的趋势图在这些日期标断层。
+         *
+         *     换 Provider / 版本、开始补算由系统自动识别，不用登记。
+         */
+        get: operations["metric_breaks_api_system_metric_breaks_get"];
+        put?: never;
+        /** Add Metric Break */
+        post: operations["add_metric_break_api_system_metric_breaks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/metric-breaks/{break_date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Metric Break */
+        delete: operations["remove_metric_break_api_system_metric_breaks__break_date__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/price-table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Price Table
+         * @description 各平台各模式的单价：所有成本预估的基准。
+         */
+        get: operations["price_table_api_system_price_table_get"];
+        /**
+         * Update Price Table
+         * @description 手工修正单价（如供应商调价）；改动前后的值进审计日志。
+         */
+        put: operations["update_price_table_api_system_price_table_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Provider
+         * @description 当前 Provider、能力矩阵（哪些字段缺失、哪些由本地模型补算）、近 N 日按平台的子任务成功率。
+         */
+        get: operations["provider_api_system_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/providers/measure-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Measure
+         * @description ★ 单价实测（异步）：每个平台 × 模式跑一条样本，按实际扣费更新单价表。**会产生真实费用**，不计入客户成本。
+         */
+        post: operations["measure_api_system_providers_measure_price_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/queue/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue Stats */
+        get: operations["queue_stats_api_system_queue_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Day Summary
+         * @description 某天（默认今天）的执行概况：任务与子任务按状态计数，子任务按客户 × 平台拆分。
+         */
+        get: operations["day_summary_api_system_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tasks/enqueue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enqueue
+         * @description 手动触发入队：某客户（某品牌）某层立即跑一次。不看频率是否到期，照样过配额闸，会产生检测费用。
+         */
+        post: operations["enqueue_api_system_tasks_enqueue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tasks/failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Failed Tasks
+         * @description 失败、转 dead、部分失败的任务。
+         */
+        get: operations["failed_tasks_api_system_tasks_failed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tasks/pending-timeout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending Timeout
+         * @description ★ 超过 30 分钟仍未完成的任务：跨境回调丢失或供应商处理变慢的直接信号。
+         */
+        get: operations["pending_timeout_api_system_tasks_pending_timeout_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tasks/retry-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Batch */
+        post: operations["retry_batch_api_system_tasks_retry_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tasks/{provider_task_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Task
+         * @description ★ 手动重试：已拿到供应商任务号的重新轮询拉取，没拿到的沿用原 ID 重提（供应商侧幂等）。
+         */
+        post: operations["retry_task_api_system_tasks__provider_task_id__retry_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1296,6 +1759,34 @@ export interface components {
              */
             tier: "core" | "important" | "longtail" | "control";
         };
+        /** AlertLogOut */
+        AlertLogOut: {
+            /** Channel Result */
+            channel_result: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number;
+            /** Level */
+            level: string;
+            /** Message */
+            message: string | null;
+            /** Notified */
+            notified: boolean;
+            /** Rule Type */
+            rule_type: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Triggered At
+             * Format: date-time
+             */
+            triggered_at: string;
+            /** Workspace Id */
+            workspace_id: number | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
         /** AlertOut */
         AlertOut: {
             /** Id */
@@ -1313,6 +1804,88 @@ export interface components {
             triggered_at: string;
             /** Workspace Id */
             workspace_id: number | null;
+        };
+        /** AlertRuleIn */
+        AlertRuleIn: {
+            /** Channels */
+            channels?: string[];
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Recipients */
+            recipients?: string[];
+            /**
+             * Rule Type
+             * @enum {string}
+             */
+            rule_type: "balance_low" | "quota_reached" | "mention_drop" | "competitor_overtake" | "negative_spike" | "task_failure" | "pending_timeout" | "disk" | "backup_failed" | "service_expiring";
+            /**
+             * Silence Minutes
+             * @default 60
+             */
+            silence_minutes: number;
+            /** Threshold */
+            threshold?: {
+                [key: string]: unknown;
+            };
+            /** Workspace Id */
+            workspace_id?: number | null;
+        };
+        /** AlertRuleOut */
+        AlertRuleOut: {
+            /** Channels */
+            channels: string[];
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Label */
+            label: string;
+            /** Recipients */
+            recipients: string[];
+            /** Rule Type */
+            rule_type: string;
+            /** Silence Minutes */
+            silence_minutes: number;
+            /** Threshold */
+            threshold: {
+                [key: string]: unknown;
+            };
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Workspace Id */
+            workspace_id: number | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
+        /** AlertRulePatch */
+        AlertRulePatch: {
+            /** Channels */
+            channels?: string[] | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Recipients */
+            recipients?: string[] | null;
+            /** Silence Minutes */
+            silence_minutes?: number | null;
+            /** Threshold */
+            threshold?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** AlertRulesOut */
+        AlertRulesOut: {
+            /** Channels */
+            channels: string[];
+            /** Rules */
+            rules: components["schemas"]["AlertRuleOut"][];
+            /** Types */
+            types: components["schemas"]["RuleTypeOut"][];
         };
         /** AliasIn */
         AliasIn: {
@@ -1625,6 +2198,21 @@ export interface components {
             latest_run_date: string | null;
             mention_rate: components["schemas"]["RateCompare"];
         };
+        /** BreakdownOut */
+        BreakdownOut: {
+            /** Completed */
+            completed: number;
+            /** Failed */
+            failed: number;
+            /** In Progress */
+            in_progress: number;
+            /** Platform Code */
+            platform_code: string;
+            /** Workspace Id */
+            workspace_id: number;
+            /** Workspace Name */
+            workspace_name: string;
+        };
         /** CandidateOut */
         CandidateOut: {
             /** First Seen At */
@@ -1659,6 +2247,22 @@ export interface components {
             new_password: string;
             /** Old Password */
             old_password: string;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /** Detail */
+            detail: string;
+            /** Key */
+            key: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "warn" | "error";
+            /** Title */
+            title: string;
+            /** Value */
+            value: number | null;
         };
         /** CitationStats */
         CitationStats: {
@@ -1832,6 +2436,36 @@ export interface components {
             /** Projected Month Total */
             projected_month_total: string;
         };
+        /** CostRowOut */
+        CostRowOut: {
+            /** Geo Calls */
+            geo_calls: number;
+            /** Geo Cost */
+            geo_cost: string;
+            /** Llm Calls */
+            llm_calls: number;
+            /** Llm Cost */
+            llm_cost: string;
+            /** Projected */
+            projected: string;
+            /** Ratio */
+            ratio: string | null;
+            /** Service Fee */
+            service_fee: string | null;
+            /** Status */
+            status: string;
+            /** Total */
+            total: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "loss" | "thin" | "ok" | "no_fee";
+            /** Workspace Id */
+            workspace_id: number;
+            /** Workspace Name */
+            workspace_name: string;
+        };
         /** CostShare */
         CostShare: {
             /** Amount */
@@ -1846,6 +2480,24 @@ export interface components {
             workspace_id: number;
             /** Workspace Name */
             workspace_name: string;
+        };
+        /** CostSummaryOut */
+        CostSummaryOut: {
+            /** Days In Month */
+            days_in_month: number;
+            /** Elapsed Days */
+            elapsed_days: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Rows */
+            rows: components["schemas"]["CostRowOut"][];
+            /** Total Cost */
+            total_cost: string;
+            /** Total Fee */
+            total_fee: string;
         };
         /** CountOut */
         CountOut: {
@@ -1949,6 +2601,79 @@ export interface components {
             top3_rate: components["schemas"]["RateCompare"];
             window: components["schemas"]["WindowOut"];
         };
+        /** DaySummaryOut */
+        DaySummaryOut: {
+            /** Breakdown */
+            breakdown: components["schemas"]["BreakdownOut"][];
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /** Subtasks */
+            subtasks: {
+                [key: string]: number;
+            };
+            /** Tasks */
+            tasks: {
+                [key: string]: number;
+            };
+        };
+        /** DictPlatformIn */
+        DictPlatformIn: {
+            /** Code */
+            code: string;
+            /**
+             * Is Enabled
+             * @default true
+             */
+            is_enabled: boolean;
+            /**
+             * Is Mobile
+             * @default false
+             */
+            is_mobile: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Sort Order
+             * @default 100
+             */
+            sort_order: number;
+            /**
+             * Supports Reasoning
+             * @default true
+             */
+            supports_reasoning: boolean;
+        };
+        /** DictPlatformOut */
+        DictPlatformOut: {
+            /** Code */
+            code: string;
+            /** Is Enabled */
+            is_enabled: boolean;
+            /** Is Mobile */
+            is_mobile: boolean;
+            /** Name */
+            name: string;
+            /** Sort Order */
+            sort_order: number;
+            /** Supports Reasoning */
+            supports_reasoning: boolean;
+        };
+        /** DictPlatformPatch */
+        DictPlatformPatch: {
+            /** Is Enabled */
+            is_enabled?: boolean | null;
+            /** Is Mobile */
+            is_mobile?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Sort Order */
+            sort_order?: number | null;
+            /** Supports Reasoning */
+            supports_reasoning?: boolean | null;
+        };
         /** DiscoveredOut */
         DiscoveredOut: {
             /** Answers */
@@ -1988,6 +2713,31 @@ export interface components {
             domain: string;
             /** Owner Type */
             owner_type: string;
+        };
+        /** EnqueueIn */
+        EnqueueIn: {
+            /** Brand Id */
+            brand_id?: number | null;
+            /** Run Date */
+            run_date?: string | null;
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "core" | "important" | "longtail" | "control";
+            /** Ws Id */
+            ws_id: number;
+        };
+        /** EnqueueOut */
+        EnqueueOut: {
+            /** Created */
+            created: number;
+            /** Locked Out */
+            locked_out: boolean;
+            /** Skipped By Quota */
+            skipped_by_quota: string[];
+            /** Skipped Existing */
+            skipped_existing: number;
         };
         /** EstimateIn */
         EstimateIn: {
@@ -2119,6 +2869,17 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** FieldOut */
+        FieldOut: {
+            /** Field */
+            field: string;
+            /** Label */
+            label: string;
+            /** Llm Filled */
+            llm_filled: boolean;
+            /** Provided */
+            provided: boolean;
+        };
         /** GroupMetrics */
         GroupMetrics: {
             /** Avg Rank */
@@ -2136,6 +2897,16 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HealthOut */
+        HealthOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Checks */
+            checks: components["schemas"]["CheckOut"][];
         };
         /** IgnoredOut */
         IgnoredOut: {
@@ -2158,6 +2929,11 @@ export interface components {
             created: number;
             /** Skipped Duplicates */
             skipped_duplicates: number;
+        };
+        /** IndustriesIn */
+        IndustriesIn: {
+            /** Items */
+            items: string[];
         };
         /** InvitationIn */
         InvitationIn: {
@@ -2299,6 +3075,61 @@ export interface components {
             by_platform: components["schemas"]["PlatformLagOut"][];
             overall: components["schemas"]["PlatformLagOut"];
         };
+        /** LlmRouteOut */
+        LlmRouteOut: {
+            /** Fallback Model */
+            fallback_model: string | null;
+            /** Fallback Provider */
+            fallback_provider: string | null;
+            /** Max Tokens */
+            max_tokens: number | null;
+            /** Model */
+            model: string;
+            /** Options */
+            options: {
+                [key: string]: unknown;
+            } | null;
+            /** Prompt Versions */
+            prompt_versions: string[];
+            /** Provider */
+            provider: string;
+            /** Task Type */
+            task_type: string;
+        };
+        /** LlmUsageOut */
+        LlmUsageOut: {
+            /** Days */
+            days: number;
+            /** Rows */
+            rows: components["schemas"]["LlmUsageRow"][];
+            /** Total Calls */
+            total_calls: number;
+            /** Total Cost */
+            total_cost: string;
+        };
+        /** LlmUsageRow */
+        LlmUsageRow: {
+            /** Avg Latency Ms */
+            avg_latency_ms: number | null;
+            /** Calls */
+            calls: number;
+            /** Cost */
+            cost: string;
+            /** Failed */
+            failed: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string | null;
+            /** Ok */
+            ok: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Provider */
+            provider: string | null;
+            /** Task Type */
+            task_type: string;
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -2327,6 +3158,37 @@ export interface components {
             user_type: string;
             /** Workspaces */
             workspaces: components["schemas"]["WorkspaceRoleOut"][];
+        };
+        /** MeasureIn */
+        MeasureIn: {
+            /** Modes */
+            modes?: ("search" | "reasoning_search")[];
+            /** Platforms */
+            platforms: string[];
+        };
+        /** MetricBreakIn */
+        MetricBreakIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+        };
+        /** MetricBreakOut */
+        MetricBreakOut: {
+            /** Created At */
+            created_at: string | null;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
         };
         /** MfaSetupIn */
         MfaSetupIn: {
@@ -2586,6 +3448,19 @@ export interface components {
             /** Referenced */
             referenced: number;
         };
+        /** PlatformHealthOut */
+        PlatformHealthOut: {
+            /** Completed */
+            completed: number;
+            /** Failed */
+            failed: number;
+            /** Pending */
+            pending: number;
+            /** Platform Code */
+            platform_code: string;
+            /** Success Rate */
+            success_rate: string | null;
+        };
         /** PlatformLagOut */
         PlatformLagOut: {
             cited: components["schemas"]["LagOut"];
@@ -2645,6 +3520,69 @@ export interface components {
             /** Total Domains */
             total_domains: number;
             window: components["schemas"]["WindowOut"];
+        };
+        /** PriceIn */
+        PriceIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "search" | "reasoning_search";
+            /** Note */
+            note?: string | null;
+            /** Platform Code */
+            platform_code: string;
+            /** Unit Price */
+            unit_price: number | string;
+        };
+        /** PriceOut */
+        PriceOut: {
+            /** Is Default */
+            is_default: boolean;
+            /** Measured At */
+            measured_at: string | null;
+            /** Mode */
+            mode: string;
+            /** Note */
+            note: string | null;
+            /** Platform Code */
+            platform_code: string;
+            /** Sample Count */
+            sample_count: number | null;
+            /** Unit Price */
+            unit_price: string;
+        };
+        /** PricesIn */
+        PricesIn: {
+            /** Items */
+            items: components["schemas"]["PriceIn"][];
+        };
+        /** ProviderOut */
+        ProviderOut: {
+            /** Balance */
+            balance: {
+                [key: string]: unknown;
+            } | null;
+            /** Fields */
+            fields: components["schemas"]["FieldOut"][];
+            /** Flags */
+            flags: {
+                [key: string]: boolean;
+            };
+            /** Health */
+            health: components["schemas"]["PlatformHealthOut"][];
+            /** Health Days */
+            health_days: number;
+            /** Name */
+            name: string;
+            /** Qps */
+            qps: number;
+            /** Submission Paused */
+            submission_paused: {
+                [key: string]: unknown;
+            } | null;
+            /** Version */
+            version: string | null;
         };
         /** QuadrantCell */
         QuadrantCell: {
@@ -2793,6 +3731,27 @@ export interface components {
             /** Unreviewed Total */
             unreviewed_total: number;
         };
+        /** QueueStatsOut */
+        QueueStatsOut: {
+            /** Broker Queue */
+            broker_queue: number | null;
+            /** In Flight */
+            in_flight: {
+                [key: string]: number;
+            };
+            /** Jobs */
+            jobs: {
+                [key: string]: number;
+            };
+            /** Last Polled At */
+            last_polled_at: string | null;
+            /** Overdue */
+            overdue: number;
+            /** Submission Paused */
+            submission_paused: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** QuotaOut */
         QuotaOut: {
             /** Limit */
@@ -2903,6 +3862,18 @@ export interface components {
              */
             run_date: string;
         };
+        /** Region */
+        Region: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** RegionsIn */
+        RegionsIn: {
+            /** Items */
+            items: components["schemas"]["Region"][];
+        };
         /** ResolveIn */
         ResolveIn: {
             /**
@@ -2922,6 +3893,23 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** RetryBatchIn */
+        RetryBatchIn: {
+            /** Task Ids */
+            task_ids: number[];
+        };
+        /** RetryOut */
+        RetryOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "repoll" | "resubmit" | "already_completed";
+            /** Message */
+            message: string;
+            /** Task Id */
+            task_id: number;
+        };
         /** RevokeOut */
         RevokeOut: {
             /** Revoked */
@@ -2932,6 +3920,17 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "operator" | "reviewer" | "client";
+        /** RuleTypeOut */
+        RuleTypeOut: {
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            };
+            /** Label */
+            label: string;
+            /** Rule Type */
+            rule_type: string;
+        };
         /** RunNowIn */
         RunNowIn: {
             /**
@@ -3030,6 +4029,79 @@ export interface components {
             text: string;
             /** Type */
             type: string;
+        };
+        /** TaskCreatedOut */
+        TaskCreatedOut: {
+            /** Article Id */
+            article_id: number;
+            /** Created */
+            created: boolean;
+            /** Title */
+            title: string;
+        };
+        /** TaskOut */
+        TaskOut: {
+            /** Error */
+            error: string | null;
+            /** Job Type */
+            job_type: string;
+            /** Progress */
+            progress: string;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** Status */
+            status: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+        };
+        /** TaskRowOut */
+        TaskRowOut: {
+            /** Actual Cost */
+            actual_cost: string | null;
+            /** Brand Id */
+            brand_id: number;
+            /** Brand Name */
+            brand_name: string;
+            /** Completed At */
+            completed_at: string | null;
+            /** Consumer Task Id */
+            consumer_task_id: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Failed Subtasks */
+            failed_subtasks: number;
+            /** Id */
+            id: number;
+            /** Last Polled At */
+            last_polled_at: string | null;
+            /** Retry Count */
+            retry_count: number;
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /** Status */
+            status: string;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Subtask Count */
+            subtask_count: number | null;
+            /** Tier */
+            tier: string;
+            /** Timeout At */
+            timeout_at: string | null;
+            /** Workspace Id */
+            workspace_id: number;
+            /** Workspace Name */
+            workspace_name: string;
         };
         /** TierBreakdown */
         TierBreakdown: {
@@ -3489,35 +4561,6 @@ export interface components {
              */
             status: "trial" | "active" | "suspended" | "terminated" | "archived";
         };
-        /** TaskOut */
-        app__api__admin__operation__TaskOut: {
-            /** Article Id */
-            article_id: number;
-            /** Created */
-            created: boolean;
-            /** Title */
-            title: string;
-        };
-        /** TaskOut */
-        app__api__admin__tasks__TaskOut: {
-            /** Error */
-            error: string | null;
-            /** Job Type */
-            job_type: string;
-            /** Progress */
-            progress: string;
-            /** Result */
-            result: {
-                [key: string]: unknown;
-            } | null;
-            /** Status */
-            status: string;
-            /**
-             * Task Id
-             * Format: uuid
-             */
-            task_id: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -3616,7 +4659,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__api__admin__tasks__TaskOut"];
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -4620,7 +5663,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__api__admin__operation__TaskOut"];
+                    "application/json": components["schemas"]["TaskCreatedOut"];
                 };
             };
             /** @description Validation Error */
@@ -4763,7 +5806,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__api__admin__operation__TaskOut"];
+                    "application/json": components["schemas"]["TaskCreatedOut"];
                 };
             };
             /** @description Validation Error */
@@ -5294,7 +6337,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__api__admin__operation__TaskOut"];
+                    "application/json": components["schemas"]["TaskCreatedOut"];
                 };
             };
             /** @description Validation Error */
@@ -5941,6 +6984,402 @@ export interface operations {
             };
         };
     };
+    alert_logs_api_system_alert_logs_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                level?: ("low" | "medium" | "high" | "critical") | null;
+                workspace_id?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertLogOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    alert_rules_api_system_alert_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRulesOut"];
+                };
+            };
+        };
+    };
+    create_alert_rule_api_system_alert_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_alert_rule_api_system_alert_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_alert_rule_api_system_alert_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cost_summary_api_system_cost_summary_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    industries_api_system_dicts_industries_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    put_industries_api_system_dicts_industries_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndustriesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dict_platforms_api_system_dicts_platforms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictPlatformOut"][];
+                };
+            };
+        };
+    };
+    create_platform_api_system_dicts_platforms_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictPlatformIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictPlatformOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_platform_api_system_dicts_platforms__code__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictPlatformPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictPlatformOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regions_api_system_dicts_regions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Region"][];
+                };
+            };
+        };
+    };
+    put_regions_api_system_dicts_regions_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Region"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_health_api_system_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
     create_invitation_api_system_invitations_post: {
         parameters: {
             query?: never;
@@ -5961,6 +7400,455 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    llm_routes_api_system_llm_routes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmRouteOut"][];
+                };
+            };
+        };
+    };
+    llm_usage_api_system_llm_usage_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    metric_breaks_api_system_metric_breaks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricBreakOut"][];
+                };
+            };
+        };
+    };
+    add_metric_break_api_system_metric_breaks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricBreakIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricBreakOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_metric_break_api_system_metric_breaks__break_date__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                break_date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    price_table_api_system_price_table_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOut"][];
+                };
+            };
+        };
+    };
+    update_price_table_api_system_price_table_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    provider_api_system_providers_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    measure_api_system_providers_measure_price_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    queue_stats_api_system_queue_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueStatsOut"];
+                };
+            };
+        };
+    };
+    day_summary_api_system_tasks_get: {
+        parameters: {
+            query?: {
+                run_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaySummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enqueue_api_system_tasks_enqueue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnqueueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnqueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    failed_tasks_api_system_tasks_failed_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRowOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_timeout_api_system_tasks_pending_timeout_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRowOut"][];
+                };
+            };
+        };
+    };
+    retry_batch_api_system_tasks_retry_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetryBatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_task_api_system_tasks__provider_task_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryOut"];
                 };
             };
             /** @description Validation Error */

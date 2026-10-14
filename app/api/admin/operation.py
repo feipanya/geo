@@ -301,14 +301,14 @@ class ActionIn(BaseModel):
     key: str = Field(min_length=1, max_length=200)
 
 
-class TaskOut(BaseModel):
+class TaskCreatedOut(BaseModel):
     article_id: int
     title: str
     created: bool  # False = 已有同一任务，直接返回它
 
 
 @router.post("/operation/actions")
-def act(body: ActionIn, access: CanAct, brand_id: BrandId) -> TaskOut:
+def act(body: ActionIn, access: CanAct, brand_id: BrandId) -> TaskCreatedOut:
     """按 key 重算出这条建议再执行：前端只传「执行哪条」，动作与参数一律以后端重算的结果为准。"""
     s = access.session
     brand_or_404(access, brand_id)
@@ -328,7 +328,7 @@ def act(body: ActionIn, access: CanAct, brand_id: BrandId) -> TaskOut:
                                    "rationale": sg.rationale, "source": sg.source}, **sg.payload},
         target_question_id=q.id, target_keywords=list(sg.payload.get("target_keywords") or []),
     )  # fmt: skip
-    return TaskOut(article_id=article.id, title=article.title, created=created)
+    return TaskCreatedOut(article_id=article.id, title=article.title, created=created)
 
 
 # ---- E-09 负面词一键转内容任务 -----------------------------------------------------------
@@ -340,7 +340,7 @@ class KeywordTaskIn(BaseModel):
 
 
 @router.post("/operation/negative-keywords/to-task")
-def negative_to_task(body: KeywordTaskIn, access: CanAct, brand_id: BrandId) -> TaskOut:
+def negative_to_task(body: KeywordTaskIn, access: CanAct, brand_id: BrandId) -> TaskCreatedOut:
     """带上负面词、相关问题、原文语境、这些回答里被引用的信源，直接成为内容任务的上下文。"""
     s = access.session
     brand_or_404(access, brand_id)
@@ -358,14 +358,14 @@ def negative_to_task(body: KeywordTaskIn, access: CanAct, brand_id: BrandId) -> 
                     **evidence, "questions": [texts.get(q, "") for q in qids]},
         target_question_id=qids[0] if len(qids) == 1 else None, target_keywords=[],
     )  # fmt: skip
-    return TaskOut(article_id=article.id, title=article.title, created=created)
+    return TaskCreatedOut(article_id=article.id, title=article.title, created=created)
 
 
 # ---- E-03 检索词缺口一键建选题 -------------------------------------------------------------
 
 
 @router.post("/search-keywords/to-task")
-def keyword_to_task(body: KeywordTaskIn, access: CanAct, brand_id: BrandId) -> TaskOut:
+def keyword_to_task(body: KeywordTaskIn, access: CanAct, brand_id: BrandId) -> TaskCreatedOut:
     """以模型实际检索词为目标建内容任务。建好后它算「已有内容瞄准」，会从覆盖缺口清单里消失。"""
     s = access.session
     brand_or_404(access, brand_id)
@@ -384,7 +384,7 @@ def keyword_to_task(body: KeywordTaskIn, access: CanAct, brand_id: BrandId) -> T
                     "question_ids": qids, "questions": [texts.get(q, "") for q in qids]},
         target_question_id=qids[0] if len(qids) == 1 else None, target_keywords=[key],
     )  # fmt: skip
-    return TaskOut(article_id=article.id, title=article.title, created=created)
+    return TaskCreatedOut(article_id=article.id, title=article.title, created=created)
 
 
 # ---- 内容任务列表 ---------------------------------------------------------------------

@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, unwrap, type Schemas } from "../api/client";
-import { dateTime, money } from "../lib/format";
+import { LEVEL_COLOR, LEVEL_LABEL, dateTime, money } from "../lib/format";
 import { rememberContext, session, signOut, workspaceById } from "../lib/session";
 
 const route = useRoute();
@@ -11,6 +11,16 @@ const router = useRouter();
 const bar = ref<Schemas["StatusBarOut"] | null>(null);
 const bellOpen = ref(false);
 const navOpen = ref(false);
+// 仅 owner：系统管理放在侧栏最下面，日常运营的品牌导航在上
+const SYSTEM_NAV = [
+  { to: "/system/workspaces", label: "客户与套餐" },
+  { to: "/system/tasks", label: "任务与队列" },
+  { to: "/system/alerts", label: "告警规则" },
+  { to: "/system/providers", label: "数据源与单价" },
+  { to: "/system/cost", label: "成本与服务费" },
+  { to: "/system/health", label: "系统健康与大模型" },
+  { to: "/system/dicts", label: "字典维护" },
+];
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const wsId = computed(() => (route.params.ws ? Number(route.params.ws) : null));
@@ -70,8 +80,6 @@ const brandNav = computed(() =>
       }))
     : [],
 );
-const LEVEL_COLOR: Record<string, string> = { critical: "var(--critical)", high: "var(--serious)", medium: "var(--warning)", low: "var(--muted)" };
-const LEVEL_LABEL: Record<string, string> = { critical: "严重", high: "高", medium: "中", low: "低" };
 </script>
 
 <template>
@@ -121,7 +129,6 @@ const LEVEL_LABEL: Record<string, string> = { critical: "严重", high: "高", m
     <div class="body">
       <nav class="side" :class="{ open: navOpen }" @click="navOpen = false">
         <RouterLink to="/" exact-active-class="on">跨客户总览</RouterLink>
-        <RouterLink v-if="session.me?.is_owner" to="/system/workspaces" active-class="on">客户与套餐</RouterLink>
         <template v-if="wsId && ws">
           <div class="side-ws">{{ ws?.name }}</div>
           <RouterLink :to="{ name: 'workspace', params: { ws: wsId } }" exact-active-class="on">客户概览</RouterLink>
@@ -129,6 +136,10 @@ const LEVEL_LABEL: Record<string, string> = { critical: "严重", high: "高", m
             <div class="side-title">{{ g.title }}</div>
             <RouterLink v-for="n in g.items" :key="n.name" :to="n.to" active-class="on">{{ n.label }}</RouterLink>
           </template>
+        </template>
+        <template v-if="session.me?.is_owner">
+          <div class="side-title">系统管理</div>
+          <RouterLink v-for="n in SYSTEM_NAV" :key="n.to" :to="n.to" active-class="on">{{ n.label }}</RouterLink>
         </template>
       </nav>
       <main class="main">

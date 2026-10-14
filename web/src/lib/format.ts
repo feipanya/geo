@@ -63,3 +63,32 @@ export const REASON_LABEL: Record<string, string> = {
   insufficient_samples: "样本不足",
   no_data: "无对比数据",
 };
+
+// 状态色一律配图标点 + 文字，颜色从不单独传达信息
+export const LEVEL_LABEL: Record<string, string> = { critical: "严重", high: "高", medium: "中", low: "低" };
+export const LEVEL_COLOR: Record<string, string> = {
+  critical: "var(--critical)",
+  high: "var(--serious)",
+  medium: "var(--warning)",
+  low: "var(--muted)",
+};
+export const CHECK_LABEL: Record<string, string> = { ok: "正常", warn: "注意", error: "异常" };
+export const CHECK_COLOR: Record<string, string> = { ok: "var(--good)", warn: "var(--warning)", error: "var(--critical)" };
+export const TASK_STATUS_LABEL: Record<string, string> = {
+  pending: "待提交",
+  submitting: "提交中",
+  submitted: "已提交",
+  processing: "处理中",
+  completed: "已完成",
+  partial_completed: "部分失败",
+  failed: "失败",
+  timeout: "超时",
+  dead: "已放弃",
+};
+export const TASK_STATUS_COLOR: Record<string, string> = {
+  completed: "var(--good)",
+  partial_completed: "var(--warning)",
+  failed: "var(--critical)",
+  dead: "var(--critical)",
+  timeout: "var(--serious)",
+};

@@ -10,6 +10,14 @@ from app.tasks.analysis import after_settle
 from app.tasks.celery_app import celery
 
 
+def dispatch_retry(task_id: int, action: str) -> None:
+    """polling.retry_task 的结果交给 Worker：已提交的重新轮询拉取，未提交的沿用原 ID 重提。"""
+    if action == "repoll":
+        poll.delay(task_id)
+    elif action == "resubmit":
+        submit_task.delay(task_id)
+
+
 def dispatch_screenshots(items: list[tuple[int, object]]) -> None:
     for answer_id, run_date in items:
         transfer_screenshot.delay(answer_id, str(run_date))

@@ -131,8 +131,9 @@ def test_system_routes_owner_only(client, make_workspace, make_user, login, role
     user = make_user([(role, ws)])
     headers = login(user)
     routes = _routes(lambda p: p.startswith("/api/system"))
+    values = {"user_id": user.id, "ws_id": ws, "break_date": "2026-10-14", "code": "doubao"}
     for method, path in routes:
-        url = path.format(user_id=user.id, ws_id=ws)
+        url = re.sub(r"\{(\w+)\}", lambda m: str(values.get(m[1], 1)), path)  # 其余 id 用 1：权限检查在取数之前
         resp = client.request(method, url, headers=headers, json={})
         assert resp.status_code == 403, f"{role}: {method} {path} → {resp.status_code}"
 

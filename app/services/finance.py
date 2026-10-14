@@ -7,6 +7,7 @@
 """
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -146,7 +147,12 @@ class MeasuredPrice:
 
 
 def measure_prices(
-    platforms: list[str], modes: list[str], *, timeout: int = 1200, interval: int = 10
+    platforms: list[str],
+    modes: list[str],
+    *,
+    timeout: int = 1200,
+    interval: int = 10,
+    beat: Callable[[], None] | None = None,
 ) -> list[MeasuredPrice]:
     """每个 (平台, 模式) 跑一条样本，按实际扣费写 price_table。会产生真实费用，且不计入任何客户的成本。"""
     provider = get_provider()
@@ -163,6 +169,8 @@ def measure_prices(
         while not provider.poll(ref).status.is_final:
             if time.monotonic() > deadline:
                 raise TimeoutError(f"单价实测超时：{mode}")
+            if beat is not None:
+                beat()  # 异步任务心跳：实测可能跑十几分钟，清扫任务 5 分钟不刷新就判失败
             time.sleep(interval)
         answers = {a.platform_code: a for a in provider.fetch(ref, batch).answers}
         for p in platforms:

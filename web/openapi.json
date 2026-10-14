@@ -124,6 +124,101 @@
     "title": "AdoptIn",
     "type": "object"
    },
+   "AlertLogOut": {
+    "properties": {
+     "channel_result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Channel Result"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "level": {
+      "title": "Level",
+      "type": "string"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "notified": {
+      "title": "Notified",
+      "type": "boolean"
+     },
+     "rule_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rule Type"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "triggered_at": {
+      "format": "date-time",
+      "title": "Triggered At",
+      "type": "string"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
+     },
+     "workspace_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Name"
+     }
+    },
+    "required": [
+     "id",
+     "level",
+     "title",
+     "message",
+     "workspace_id",
+     "workspace_name",
+     "rule_type",
+     "triggered_at",
+     "notified",
+     "channel_result"
+    ],
+    "title": "AlertLogOut",
+    "type": "object"
+   },
    "AlertOut": {
     "properties": {
      "id": {
@@ -175,6 +270,265 @@
      "triggered_at"
     ],
     "title": "AlertOut",
+    "type": "object"
+   },
+   "AlertRuleIn": {
+    "properties": {
+     "channels": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 3,
+      "title": "Channels",
+      "type": "array"
+     },
+     "is_active": {
+      "default": true,
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "recipients": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Recipients",
+      "type": "array"
+     },
+     "rule_type": {
+      "enum": [
+       "balance_low",
+       "quota_reached",
+       "mention_drop",
+       "competitor_overtake",
+       "negative_spike",
+       "task_failure",
+       "pending_timeout",
+       "disk",
+       "backup_failed",
+       "service_expiring"
+      ],
+      "title": "Rule Type",
+      "type": "string"
+     },
+     "silence_minutes": {
+      "default": 60,
+      "maximum": 10080.0,
+      "minimum": 0.0,
+      "title": "Silence Minutes",
+      "type": "integer"
+     },
+     "threshold": {
+      "additionalProperties": true,
+      "title": "Threshold",
+      "type": "object"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
+     }
+    },
+    "required": [
+     "rule_type"
+    ],
+    "title": "AlertRuleIn",
+    "type": "object"
+   },
+   "AlertRuleOut": {
+    "properties": {
+     "channels": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Channels",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "recipients": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Recipients",
+      "type": "array"
+     },
+     "rule_type": {
+      "title": "Rule Type",
+      "type": "string"
+     },
+     "silence_minutes": {
+      "title": "Silence Minutes",
+      "type": "integer"
+     },
+     "threshold": {
+      "additionalProperties": true,
+      "title": "Threshold",
+      "type": "object"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
+     },
+     "workspace_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Name"
+     }
+    },
+    "required": [
+     "id",
+     "workspace_id",
+     "workspace_name",
+     "rule_type",
+     "label",
+     "threshold",
+     "channels",
+     "recipients",
+     "silence_minutes",
+     "is_active",
+     "updated_at"
+    ],
+    "title": "AlertRuleOut",
+    "type": "object"
+   },
+   "AlertRulePatch": {
+    "properties": {
+     "channels": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Channels"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     },
+     "recipients": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recipients"
+     },
+     "silence_minutes": {
+      "anyOf": [
+       {
+        "maximum": 10080.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Silence Minutes"
+     },
+     "threshold": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Threshold"
+     }
+    },
+    "title": "AlertRulePatch",
+    "type": "object"
+   },
+   "AlertRulesOut": {
+    "properties": {
+     "channels": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Channels",
+      "type": "array"
+     },
+     "rules": {
+      "items": {
+       "$ref": "#/components/schemas/AlertRuleOut"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "types": {
+      "items": {
+       "$ref": "#/components/schemas/RuleTypeOut"
+      },
+      "title": "Types",
+      "type": "array"
+     }
+    },
+    "required": [
+     "rules",
+     "types",
+     "channels"
+    ],
+    "title": "AlertRulesOut",
     "type": "object"
    },
    "AliasIn": {
@@ -1212,6 +1566,44 @@
     "title": "BrandSnapshot",
     "type": "object"
    },
+   "BreakdownOut": {
+    "properties": {
+     "completed": {
+      "title": "Completed",
+      "type": "integer"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "in_progress": {
+      "title": "In Progress",
+      "type": "integer"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "workspace_name",
+     "platform_code",
+     "completed",
+     "failed",
+     "in_progress"
+    ],
+    "title": "BreakdownOut",
+    "type": "object"
+   },
    "CandidateOut": {
     "properties": {
      "first_seen_at": {
@@ -1307,6 +1699,51 @@
      "new_password"
     ],
     "title": "ChangePasswordIn",
+    "type": "object"
+   },
+   "CheckOut": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "warn",
+       "error"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key",
+     "title",
+     "status",
+     "detail",
+     "value"
+    ],
+    "title": "CheckOut",
     "type": "object"
    },
    "CitationStats": {
@@ -1887,6 +2324,94 @@
     "title": "CostOverview",
     "type": "object"
    },
+   "CostRowOut": {
+    "properties": {
+     "geo_calls": {
+      "title": "Geo Calls",
+      "type": "integer"
+     },
+     "geo_cost": {
+      "title": "Geo Cost",
+      "type": "string"
+     },
+     "llm_calls": {
+      "title": "Llm Calls",
+      "type": "integer"
+     },
+     "llm_cost": {
+      "title": "Llm Cost",
+      "type": "string"
+     },
+     "projected": {
+      "title": "Projected",
+      "type": "string"
+     },
+     "ratio": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ratio"
+     },
+     "service_fee": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Fee"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "string"
+     },
+     "verdict": {
+      "enum": [
+       "loss",
+       "thin",
+       "ok",
+       "no_fee"
+      ],
+      "title": "Verdict",
+      "type": "string"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "workspace_name",
+     "status",
+     "geo_calls",
+     "geo_cost",
+     "llm_calls",
+     "llm_cost",
+     "total",
+     "service_fee",
+     "projected",
+     "ratio",
+     "verdict"
+    ],
+    "title": "CostRowOut",
+    "type": "object"
+   },
    "CostShare": {
     "properties": {
      "amount": {
@@ -1944,6 +2469,48 @@
      "cost_to_fee"
     ],
     "title": "CostShare",
+    "type": "object"
+   },
+   "CostSummaryOut": {
+    "properties": {
+     "days_in_month": {
+      "title": "Days In Month",
+      "type": "integer"
+     },
+     "elapsed_days": {
+      "title": "Elapsed Days",
+      "type": "integer"
+     },
+     "month": {
+      "format": "date",
+      "title": "Month",
+      "type": "string"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/CostRowOut"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "total_cost": {
+      "title": "Total Cost",
+      "type": "string"
+     },
+     "total_fee": {
+      "title": "Total Fee",
+      "type": "string"
+     }
+    },
+    "required": [
+     "month",
+     "elapsed_days",
+     "days_in_month",
+     "rows",
+     "total_cost",
+     "total_fee"
+    ],
+    "title": "CostSummaryOut",
     "type": "object"
    },
    "CountOut": {
@@ -2262,6 +2829,190 @@
     "title": "DashboardOut",
     "type": "object"
    },
+   "DaySummaryOut": {
+    "properties": {
+     "breakdown": {
+      "items": {
+       "$ref": "#/components/schemas/BreakdownOut"
+      },
+      "title": "Breakdown",
+      "type": "array"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "subtasks": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Subtasks",
+      "type": "object"
+     },
+     "tasks": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Tasks",
+      "type": "object"
+     }
+    },
+    "required": [
+     "run_date",
+     "tasks",
+     "subtasks",
+     "breakdown"
+    ],
+    "title": "DaySummaryOut",
+    "type": "object"
+   },
+   "DictPlatformIn": {
+    "properties": {
+     "code": {
+      "pattern": "^[a-z][a-z0-9_]{1,39}$",
+      "title": "Code",
+      "type": "string"
+     },
+     "is_enabled": {
+      "default": true,
+      "title": "Is Enabled",
+      "type": "boolean"
+     },
+     "is_mobile": {
+      "default": false,
+      "title": "Is Mobile",
+      "type": "boolean"
+     },
+     "name": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "sort_order": {
+      "default": 100,
+      "maximum": 10000.0,
+      "minimum": 0.0,
+      "title": "Sort Order",
+      "type": "integer"
+     },
+     "supports_reasoning": {
+      "default": true,
+      "title": "Supports Reasoning",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "code",
+     "name"
+    ],
+    "title": "DictPlatformIn",
+    "type": "object"
+   },
+   "DictPlatformOut": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "is_enabled": {
+      "title": "Is Enabled",
+      "type": "boolean"
+     },
+     "is_mobile": {
+      "title": "Is Mobile",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "sort_order": {
+      "title": "Sort Order",
+      "type": "integer"
+     },
+     "supports_reasoning": {
+      "title": "Supports Reasoning",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "code",
+     "name",
+     "is_mobile",
+     "supports_reasoning",
+     "is_enabled",
+     "sort_order"
+    ],
+    "title": "DictPlatformOut",
+    "type": "object"
+   },
+   "DictPlatformPatch": {
+    "properties": {
+     "is_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Enabled"
+     },
+     "is_mobile": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Mobile"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 40,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "sort_order": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort Order"
+     },
+     "supports_reasoning": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supports Reasoning"
+     }
+    },
+    "title": "DictPlatformPatch",
+    "type": "object"
+   },
    "DiscoveredOut": {
     "properties": {
      "answers": {
@@ -2386,6 +3137,86 @@
      "by_platform"
     ],
     "title": "DomainWeight",
+    "type": "object"
+   },
+   "EnqueueIn": {
+    "properties": {
+     "brand_id": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand Id"
+     },
+     "run_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Date"
+     },
+     "tier": {
+      "enum": [
+       "core",
+       "important",
+       "longtail",
+       "control"
+      ],
+      "title": "Tier",
+      "type": "string"
+     },
+     "ws_id": {
+      "minimum": 1.0,
+      "title": "Ws Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ws_id",
+     "tier"
+    ],
+    "title": "EnqueueIn",
+    "type": "object"
+   },
+   "EnqueueOut": {
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "locked_out": {
+      "title": "Locked Out",
+      "type": "boolean"
+     },
+     "skipped_by_quota": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Skipped By Quota",
+      "type": "array"
+     },
+     "skipped_existing": {
+      "title": "Skipped Existing",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "created",
+     "skipped_existing",
+     "skipped_by_quota",
+     "locked_out"
+    ],
+    "title": "EnqueueOut",
     "type": "object"
    },
    "EstimateIn": {
@@ -2878,6 +3709,34 @@
     "title": "ExternalArticlePatch",
     "type": "object"
    },
+   "FieldOut": {
+    "properties": {
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "llm_filled": {
+      "title": "Llm Filled",
+      "type": "boolean"
+     },
+     "provided": {
+      "title": "Provided",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "field",
+     "label",
+     "provided",
+     "llm_filled"
+    ],
+    "title": "FieldOut",
+    "type": "object"
+   },
    "GroupMetrics": {
     "properties": {
      "avg_rank": {
@@ -2937,6 +3796,28 @@
     "title": "HTTPValidationError",
     "type": "object"
    },
+   "HealthOut": {
+    "properties": {
+     "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+     },
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/CheckOut"
+      },
+      "title": "Checks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "checked_at",
+     "checks"
+    ],
+    "title": "HealthOut",
+    "type": "object"
+   },
    "IgnoredOut": {
     "properties": {
      "ignored_at": {
@@ -2987,6 +3868,25 @@
      "skipped_duplicates"
     ],
     "title": "ImportOut",
+    "type": "object"
+   },
+   "IndustriesIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "maxLength": 40,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 500,
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "IndustriesIn",
     "type": "object"
    },
    "InvitationIn": {
@@ -3392,6 +4292,196 @@
     "title": "LagStatsOut",
     "type": "object"
    },
+   "LlmRouteOut": {
+    "properties": {
+     "fallback_model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fallback Model"
+     },
+     "fallback_provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fallback Provider"
+     },
+     "max_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Tokens"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
+     },
+     "prompt_versions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Prompt Versions",
+      "type": "array"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     },
+     "task_type": {
+      "title": "Task Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_type",
+     "provider",
+     "model",
+     "fallback_provider",
+     "fallback_model",
+     "max_tokens",
+     "options",
+     "prompt_versions"
+    ],
+    "title": "LlmRouteOut",
+    "type": "object"
+   },
+   "LlmUsageOut": {
+    "properties": {
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/LlmUsageRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "total_calls": {
+      "title": "Total Calls",
+      "type": "integer"
+     },
+     "total_cost": {
+      "title": "Total Cost",
+      "type": "string"
+     }
+    },
+    "required": [
+     "days",
+     "rows",
+     "total_cost",
+     "total_calls"
+    ],
+    "title": "LlmUsageOut",
+    "type": "object"
+   },
+   "LlmUsageRow": {
+    "properties": {
+     "avg_latency_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Latency Ms"
+     },
+     "calls": {
+      "title": "Calls",
+      "type": "integer"
+     },
+     "cost": {
+      "title": "Cost",
+      "type": "string"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "input_tokens": {
+      "title": "Input Tokens",
+      "type": "integer"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "integer"
+     },
+     "output_tokens": {
+      "title": "Output Tokens",
+      "type": "integer"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "task_type": {
+      "title": "Task Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_type",
+     "provider",
+     "model",
+     "calls",
+     "ok",
+     "failed",
+     "input_tokens",
+     "output_tokens",
+     "cost",
+     "avg_latency_ms"
+    ],
+    "title": "LlmUsageRow",
+    "type": "object"
+   },
    "LoginIn": {
     "properties": {
      "email": {
@@ -3476,6 +4566,101 @@
      "workspaces"
     ],
     "title": "MeOut",
+    "type": "object"
+   },
+   "MeasureIn": {
+    "properties": {
+     "modes": {
+      "items": {
+       "enum": [
+        "search",
+        "reasoning_search"
+       ],
+       "type": "string"
+      },
+      "minItems": 1,
+      "title": "Modes",
+      "type": "array"
+     },
+     "platforms": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Platforms",
+      "type": "array"
+     }
+    },
+    "required": [
+     "platforms"
+    ],
+    "title": "MeasureIn",
+    "type": "object"
+   },
+   "MetricBreakIn": {
+    "properties": {
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "date",
+     "label"
+    ],
+    "title": "MetricBreakIn",
+    "type": "object"
+   },
+   "MetricBreakOut": {
+    "properties": {
+     "created_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "date",
+     "label",
+     "created_at",
+     "created_by"
+    ],
+    "title": "MetricBreakOut",
     "type": "object"
    },
    "MfaSetupIn": {
@@ -4230,6 +5415,46 @@
     "title": "PlatformCitation",
     "type": "object"
    },
+   "PlatformHealthOut": {
+    "properties": {
+     "completed": {
+      "title": "Completed",
+      "type": "integer"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "pending": {
+      "title": "Pending",
+      "type": "integer"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "success_rate": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Success Rate"
+     }
+    },
+    "required": [
+     "platform_code",
+     "completed",
+     "failed",
+     "pending",
+     "success_rate"
+    ],
+    "title": "PlatformHealthOut",
+    "type": "object"
+   },
    "PlatformLagOut": {
     "properties": {
      "cited": {
@@ -4393,6 +5618,224 @@
      "total_domains"
     ],
     "title": "PlatformWeightsOut",
+    "type": "object"
+   },
+   "PriceIn": {
+    "properties": {
+     "mode": {
+      "enum": [
+       "search",
+       "reasoning_search"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "platform_code": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "unit_price": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 100.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Unit Price"
+     }
+    },
+    "required": [
+     "platform_code",
+     "mode",
+     "unit_price"
+    ],
+    "title": "PriceIn",
+    "type": "object"
+   },
+   "PriceOut": {
+    "properties": {
+     "is_default": {
+      "title": "Is Default",
+      "type": "boolean"
+     },
+     "measured_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Measured At"
+     },
+     "mode": {
+      "title": "Mode",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "sample_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sample Count"
+     },
+     "unit_price": {
+      "title": "Unit Price",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform_code",
+     "mode",
+     "unit_price",
+     "is_default",
+     "measured_at",
+     "sample_count",
+     "note"
+    ],
+    "title": "PriceOut",
+    "type": "object"
+   },
+   "PricesIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PriceIn"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "PricesIn",
+    "type": "object"
+   },
+   "ProviderOut": {
+    "properties": {
+     "balance": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Balance"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/FieldOut"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "flags": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "title": "Flags",
+      "type": "object"
+     },
+     "health": {
+      "items": {
+       "$ref": "#/components/schemas/PlatformHealthOut"
+      },
+      "title": "Health",
+      "type": "array"
+     },
+     "health_days": {
+      "title": "Health Days",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "qps": {
+      "title": "Qps",
+      "type": "number"
+     },
+     "submission_paused": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submission Paused"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "name",
+     "version",
+     "fields",
+     "flags",
+     "qps",
+     "health_days",
+     "health",
+     "submission_paused",
+     "balance"
+    ],
+    "title": "ProviderOut",
     "type": "object"
    },
    "QuadrantCell": {
@@ -4866,6 +6309,73 @@
     "title": "QueueOut",
     "type": "object"
    },
+   "QueueStatsOut": {
+    "properties": {
+     "broker_queue": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Broker Queue"
+     },
+     "in_flight": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "In Flight",
+      "type": "object"
+     },
+     "jobs": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Jobs",
+      "type": "object"
+     },
+     "last_polled_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Polled At"
+     },
+     "overdue": {
+      "title": "Overdue",
+      "type": "integer"
+     },
+     "submission_paused": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submission Paused"
+     }
+    },
+    "required": [
+     "broker_queue",
+     "in_flight",
+     "overdue",
+     "last_polled_at",
+     "jobs",
+     "submission_paused"
+    ],
+    "title": "QueueStatsOut",
+    "type": "object"
+   },
    "QuotaOut": {
     "properties": {
      "limit": {
@@ -5247,6 +6757,45 @@
     "title": "RegenerateIn",
     "type": "object"
    },
+   "Region": {
+    "properties": {
+     "code": {
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Code",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "name"
+    ],
+    "title": "Region",
+    "type": "object"
+   },
+   "RegionsIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Region"
+      },
+      "maxItems": 1000,
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "RegionsIn",
+    "type": "object"
+   },
    "ResolveIn": {
     "properties": {
      "decision": {
@@ -5302,6 +6851,52 @@
     "title": "ResolveOut",
     "type": "object"
    },
+   "RetryBatchIn": {
+    "properties": {
+     "task_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Task Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "task_ids"
+    ],
+    "title": "RetryBatchIn",
+    "type": "object"
+   },
+   "RetryOut": {
+    "properties": {
+     "action": {
+      "enum": [
+       "repoll",
+       "resubmit",
+       "already_completed"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "task_id": {
+      "title": "Task Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "task_id",
+     "action",
+     "message"
+    ],
+    "title": "RetryOut",
+    "type": "object"
+   },
    "RevokeOut": {
     "properties": {
      "revoked": {
@@ -5324,6 +6919,30 @@
     ],
     "title": "Role",
     "type": "string"
+   },
+   "RuleTypeOut": {
+    "properties": {
+     "fields": {
+      "additionalProperties": true,
+      "title": "Fields",
+      "type": "object"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "rule_type": {
+      "title": "Rule Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rule_type",
+     "label",
+     "fields"
+    ],
+    "title": "RuleTypeOut",
+    "type": "object"
    },
    "RunNowIn": {
     "properties": {
@@ -5597,6 +7216,247 @@
      "task_id"
     ],
     "title": "SuggestionOut",
+    "type": "object"
+   },
+   "TaskCreatedOut": {
+    "properties": {
+     "article_id": {
+      "title": "Article Id",
+      "type": "integer"
+     },
+     "created": {
+      "title": "Created",
+      "type": "boolean"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "article_id",
+     "title",
+     "created"
+    ],
+    "title": "TaskCreatedOut",
+    "type": "object"
+   },
+   "TaskOut": {
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "job_type": {
+      "title": "Job Type",
+      "type": "string"
+     },
+     "progress": {
+      "title": "Progress",
+      "type": "string"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "task_id": {
+      "format": "uuid",
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id",
+     "job_type",
+     "status",
+     "progress",
+     "result",
+     "error"
+    ],
+    "title": "TaskOut",
+    "type": "object"
+   },
+   "TaskRowOut": {
+    "properties": {
+     "actual_cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Actual Cost"
+     },
+     "brand_id": {
+      "title": "Brand Id",
+      "type": "integer"
+     },
+     "brand_name": {
+      "title": "Brand Name",
+      "type": "string"
+     },
+     "completed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completed At"
+     },
+     "consumer_task_id": {
+      "title": "Consumer Task Id",
+      "type": "string"
+     },
+     "error_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Code"
+     },
+     "error_message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Message"
+     },
+     "failed_subtasks": {
+      "title": "Failed Subtasks",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "last_polled_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Polled At"
+     },
+     "retry_count": {
+      "title": "Retry Count",
+      "type": "integer"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "submitted_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submitted At"
+     },
+     "subtask_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subtask Count"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "string"
+     },
+     "timeout_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timeout At"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "workspace_id",
+     "workspace_name",
+     "brand_id",
+     "brand_name",
+     "consumer_task_id",
+     "run_date",
+     "tier",
+     "status",
+     "subtask_count",
+     "failed_subtasks",
+     "submitted_at",
+     "completed_at",
+     "timeout_at",
+     "last_polled_at",
+     "retry_count",
+     "error_code",
+     "error_message",
+     "actual_cost"
+    ],
+    "title": "TaskRowOut",
     "type": "object"
    },
    "TierBreakdown": {
@@ -7271,83 +9131,6 @@
     ],
     "title": "WorkspaceStatusIn",
     "type": "object"
-   },
-   "app__api__admin__operation__TaskOut": {
-    "properties": {
-     "article_id": {
-      "title": "Article Id",
-      "type": "integer"
-     },
-     "created": {
-      "title": "Created",
-      "type": "boolean"
-     },
-     "title": {
-      "title": "Title",
-      "type": "string"
-     }
-    },
-    "required": [
-     "article_id",
-     "title",
-     "created"
-    ],
-    "title": "TaskOut",
-    "type": "object"
-   },
-   "app__api__admin__tasks__TaskOut": {
-    "properties": {
-     "error": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Error"
-     },
-     "job_type": {
-      "title": "Job Type",
-      "type": "string"
-     },
-     "progress": {
-      "title": "Progress",
-      "type": "string"
-     },
-     "result": {
-      "anyOf": [
-       {
-        "additionalProperties": true,
-        "type": "object"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Result"
-     },
-     "status": {
-      "title": "Status",
-      "type": "string"
-     },
-     "task_id": {
-      "format": "uuid",
-      "title": "Task Id",
-      "type": "string"
-     }
-    },
-    "required": [
-     "task_id",
-     "job_type",
-     "status",
-     "progress",
-     "result",
-     "error"
-    ],
-    "title": "TaskOut",
-    "type": "object"
    }
   },
   "securitySchemes": {
@@ -7509,7 +9292,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/app__api__admin__tasks__TaskOut"
+         "$ref": "#/components/schemas/TaskOut"
         }
        }
       },
@@ -9857,7 +11640,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/app__api__admin__operation__TaskOut"
+         "$ref": "#/components/schemas/TaskCreatedOut"
         }
        }
       },
@@ -10174,7 +11957,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/app__api__admin__operation__TaskOut"
+         "$ref": "#/components/schemas/TaskCreatedOut"
         }
        }
       },
@@ -11411,7 +13194,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/app__api__admin__operation__TaskOut"
+         "$ref": "#/components/schemas/TaskCreatedOut"
         }
        }
       },
@@ -12638,6 +14421,656 @@
     ]
    }
   },
+  "/api/system/alert-logs": {
+   "get": {
+    "operationId": "alert_logs_api_system_alert_logs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "level",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "low",
+          "medium",
+          "high",
+          "critical"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Level"
+      }
+     },
+     {
+      "in": "query",
+      "name": "workspace_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Workspace Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 1000,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AlertLogOut"
+         },
+         "title": "Response Alert Logs Api System Alert Logs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Alert Logs",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/alert-rules": {
+   "get": {
+    "description": "全局规则 + 按客户覆盖（客户级优先）。停用的规则不再推送（critical 级除外）。",
+    "operationId": "alert_rules_api_system_alert_rules_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertRulesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Alert Rules",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "description": "按客户覆盖全局阈值；同一客户同一类型只能有一条。",
+    "operationId": "create_alert_rule_api_system_alert_rules_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AlertRuleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertRuleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Alert Rule",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/alert-rules/{rule_id}": {
+   "delete": {
+    "description": "只能删客户级覆盖；全局规则只能停用。",
+    "operationId": "delete_alert_rule_api_system_alert_rules__rule_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rule_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Rule Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Alert Rule",
+    "tags": [
+     "system"
+    ]
+   },
+   "patch": {
+    "operationId": "update_alert_rule_api_system_alert_rules__rule_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rule_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Rule Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AlertRulePatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertRuleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Alert Rule",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/cost/summary": {
+   "get": {
+    "description": "按客户拆分监测与大模型成本，对比月服务费，标出亏钱（预计成本 ≥ 服务费）与利润偏薄（≥ 一半）的客户。",
+    "operationId": "cost_summary_api_system_cost_summary_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "month",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^\\d{4}-\\d{2}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Month"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CostSummaryOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Cost Summary",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/dicts/industries": {
+   "get": {
+    "description": "行业分类：客户资料里选行业用。",
+    "operationId": "industries_api_system_dicts_industries_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Industries Api System Dicts Industries Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Industries",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "operationId": "put_industries_api_system_dicts_industries_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IndustriesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Put Industries Api System Dicts Industries Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Put Industries",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/dicts/platforms": {
+   "get": {
+    "description": "全部平台（含停用的）。停用的平台不再出现在监测配置的可选项里，历史数据不受影响。",
+    "operationId": "dict_platforms_api_system_dicts_platforms_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DictPlatformOut"
+         },
+         "title": "Response Dict Platforms Api System Dicts Platforms Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Dict Platforms",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "description": "供应商新增平台时登记（代码须与供应商一致）。",
+    "operationId": "create_platform_api_system_dicts_platforms_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DictPlatformIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DictPlatformOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Platform",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/dicts/platforms/{code}": {
+   "patch": {
+    "operationId": "update_platform_api_system_dicts_platforms__code__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "code",
+      "required": true,
+      "schema": {
+       "maxLength": 40,
+       "title": "Code",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DictPlatformPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DictPlatformOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Platform",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/dicts/regions": {
+   "get": {
+    "description": "监测地域（regionCode）列表：监测配置里选地域用。",
+    "operationId": "regions_api_system_dicts_regions_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Region"
+         },
+         "title": "Response Regions Api System Dicts Regions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Regions",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "operationId": "put_regions_api_system_dicts_regions_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegionsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Region"
+         },
+         "title": "Response Put Regions Api System Dicts Regions Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Put Regions",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/health": {
+   "get": {
+    "description": "磁盘、内存、数据库、Redis 与队列、轮询与提交。备份与计划任务是否按时执行由外部心跳服务盯着。",
+    "operationId": "system_health_api_system_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "System Health",
+    "tags": [
+     "system"
+    ]
+   }
+  },
   "/api/system/invitations": {
    "post": {
     "description": "返回的 token 只出现这一次，拼成邀请链接发给对方（邮件发送后续接入）。",
@@ -12680,6 +15113,700 @@
      }
     ],
     "summary": "Create Invitation",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/llm-routes": {
+   "get": {
+    "description": "任务 → 模型路由（M3 只读；在线修改随 M4 的 H-14）。",
+    "operationId": "llm_routes_api_system_llm_routes_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LlmRouteOut"
+         },
+         "title": "Response Llm Routes Api System Llm Routes Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Llm Routes",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/llm-usage": {
+   "get": {
+    "description": "按任务 × 模型的调用次数、失败数、token 与成本（每次尝试都算，含重试与切备用模型）。",
+    "operationId": "llm_usage_api_system_llm_usage_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LlmUsageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Llm Usage",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/metric-breaks": {
+   "get": {
+    "description": "口径变更（指标定义、判定逻辑升级）：所有客户的趋势图在这些日期标断层。\n\n换 Provider / 版本、开始补算由系统自动识别，不用登记。",
+    "operationId": "metric_breaks_api_system_metric_breaks_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/MetricBreakOut"
+         },
+         "title": "Response Metric Breaks Api System Metric Breaks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Metric Breaks",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "operationId": "add_metric_break_api_system_metric_breaks_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MetricBreakIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/MetricBreakOut"
+         },
+         "title": "Response Add Metric Break Api System Metric Breaks Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Metric Break",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/metric-breaks/{break_date}": {
+   "delete": {
+    "operationId": "remove_metric_break_api_system_metric_breaks__break_date__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "break_date",
+      "required": true,
+      "schema": {
+       "format": "date",
+       "title": "Break Date",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove Metric Break",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/price-table": {
+   "get": {
+    "description": "各平台各模式的单价：所有成本预估的基准。",
+    "operationId": "price_table_api_system_price_table_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PriceOut"
+         },
+         "title": "Response Price Table Api System Price Table Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Price Table",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "description": "手工修正单价（如供应商调价）；改动前后的值进审计日志。",
+    "operationId": "update_price_table_api_system_price_table_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PricesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PriceOut"
+         },
+         "title": "Response Update Price Table Api System Price Table Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Price Table",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/providers": {
+   "get": {
+    "description": "当前 Provider、能力矩阵（哪些字段缺失、哪些由本地模型补算）、近 N 日按平台的子任务成功率。",
+    "operationId": "provider_api_system_providers_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 30,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProviderOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Provider",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/providers/measure-price": {
+   "post": {
+    "description": "★ 单价实测（异步）：每个平台 × 模式跑一条样本，按实际扣费更新单价表。**会产生真实费用**，不计入客户成本。",
+    "operationId": "measure_api_system_providers_measure_price_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MeasureIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Measure",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/queue/stats": {
+   "get": {
+    "operationId": "queue_stats_api_system_queue_stats_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueStatsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Queue Stats",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/tasks": {
+   "get": {
+    "description": "某天（默认今天）的执行概况：任务与子任务按状态计数，子任务按客户 × 平台拆分。",
+    "operationId": "day_summary_api_system_tasks_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "run_date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Run Date"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DaySummaryOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Day Summary",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/tasks/enqueue": {
+   "post": {
+    "description": "手动触发入队：某客户（某品牌）某层立即跑一次。不看频率是否到期，照样过配额闸，会产生检测费用。",
+    "operationId": "enqueue_api_system_tasks_enqueue_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnqueueIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnqueueOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Enqueue",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/tasks/failed": {
+   "get": {
+    "description": "失败、转 dead、部分失败的任务。",
+    "operationId": "failed_tasks_api_system_tasks_failed_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 60,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TaskRowOut"
+         },
+         "title": "Response Failed Tasks Api System Tasks Failed Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Failed Tasks",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/tasks/pending-timeout": {
+   "get": {
+    "description": "★ 超过 30 分钟仍未完成的任务：跨境回调丢失或供应商处理变慢的直接信号。",
+    "operationId": "pending_timeout_api_system_tasks_pending_timeout_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TaskRowOut"
+         },
+         "title": "Response Pending Timeout Api System Tasks Pending Timeout Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Pending Timeout",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/tasks/retry-batch": {
+   "post": {
+    "operationId": "retry_batch_api_system_tasks_retry_batch_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RetryBatchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RetryOut"
+         },
+         "title": "Response Retry Batch Api System Tasks Retry Batch Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Retry Batch",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/tasks/{provider_task_id}/retry": {
+   "post": {
+    "description": "★ 手动重试：已拿到供应商任务号的重新轮询拉取，没拿到的沿用原 ID 重提（供应商侧幂等）。",
+    "operationId": "retry_task_api_system_tasks__provider_task_id__retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "provider_task_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Provider Task Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RetryOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Retry Task",
     "tags": [
      "system"
     ]
