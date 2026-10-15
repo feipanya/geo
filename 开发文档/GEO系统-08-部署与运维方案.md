@@ -5,6 +5,7 @@
 > 本文讲「怎么配」；故障处置见《运维手册》。选型理由见《技术方案》。
 > 更新于 2026-10-10。第一轮：新增 §3.1 数据库连接预算；`consumerTaskId` 格式加入 `brand_id`；月度建分区须用迁移角色。
 > 第二轮：OSS 私有桶与最小权限（§9）；回调密钥不进日志（§10）；备份加密与防删（§11.1）；外部心跳监控（§13）。
+> 更新于 2026-10-15（M4：§8 计划发布提醒落到命令；§9 embedding 与联网搜索的配置；§11 备份脚本跑完写备份记录）。
 
 ---
 
@@ -317,7 +318,7 @@ maxmemory 1gb
 | 数据库备份 | 每天 05:00 | `bash scripts/backup.sh`（`..._BACKUP`，§11） |
 | 磁盘水位检查 | 每天 08:00 | 宝塔监控 |
 | **月度分区创建** | 每月 25 日（**失败告警 critical**；用迁移角色执行，不能用 `geo_app`） | `create-partitions`（`..._CREATE_PARTITIONS`） |
-| 计划发布扫描 | 每 10 分钟 | M4 实现 |
+| 计划发布提醒 | 每 10 分钟 | `publish-reminders`（`..._PUBLISH_REMINDERS`）：到点的排期推一次提醒（企微 / 飞书，同一条只推一次）；过点 24 小时还没回填链接的再推一次并进总览待办。半自动发布不由系统代发，只提醒（M4） |
 | 日志清理 | 每周（logrotate 留 7 天） | 系统 logrotate |
 
 > 入队、轮询这些命令只负责**投递**，真正的提交、轮询、拉取、截图转存都在 Worker 里执行。Worker 没起来时命令照样成功，但任务会堆在队列里——每天早上看「今日任务进度」与 pending 超时数（《运维手册》§1）。
@@ -354,6 +355,8 @@ maxmemory 1gb
 - [ ] 回调路径不写任何日志（§10）
 - [ ] `.env` 中 `MFA_ENCRYPTION_KEY`、`BACKUP_AGE_RECIPIENT`（备份公钥）已配置；**备份私钥不在服务器上**
 - [ ] **大模型（M3）**：`.env` 配 `ANTHROPIC_API_KEY`（或国内模型的 `LLM_OPENAI_COMPAT`），生产环境不能用 Mock（配成 mock 启动即失败）；部署后 `python -m app.cli sync-prompts` 导入 prompt 基线、`python -m app.cli llm-smoke` 冒烟（每个路由各调一次，打印模型、耗时、token 与成本；会产生极少量费用）。`system_setting.llm_prices` 里的汇率按实际修正
+- [ ] **向量检索（M4）**：`LLM_OPENAI_COMPAT` 里加一个 embedding 服务的配置（推荐百炼，配置名用 `bailian`，地址填百炼的 OpenAI 兼容地址），`.env` 设 `EMBEDDING_PROVIDER=bailian`、`EMBEDDING_MODEL=text-embedding-v3`。不配也能用，知识库检索退化为关键词匹配。配好后跑 `llm-smoke`（含一次 embedding 调用），再跑 `python -m app.cli reembed` 给已有知识库补向量。`llm_prices` 里 embedding 的配置名与模型要与这里一致，否则成本记不上
+- [ ] **联网搜索（M4）**：方向分析用 Claude 的服务端联网搜索，Anthropic 控制台的组织设置里有联网搜索的开关，确认它处于启用状态（被关闭时方向分析会失败并提示原因）；按次计费，每次分析最多 5 次
 - [ ] 定期检查宝塔面板安全更新
 
 ---
@@ -453,6 +456,7 @@ location /api/ {
 2. `.env`、`/www/geo-data/` 下的配置、Nginx 站点配置打包后同样加密（里面全是密钥）
 3. 用 **ossutil** 上传到备份专用 bucket，成功后删除本地文件
 4. 开始 / 成功 / 失败分别向外部心跳报到（§13.1）
+5. 跑完写一条备份记录（`python -m app.cli record-backup`，成功带文件名与大小，失败带出错的步骤；M4）：系统管理的「备份与演练」页（H-17）据此显示最近备份与连续失败，失败记录触发 `backup_failed` 告警。写记录失败不影响备份本身，外部心跳仍是兜底
 
 上传用阿里云官方的 ossutil（有 arm64 版本），而不是应用代码：备份凭证只存在 ossutil 自己的配置里，应用进程不持有。OSS 侧保留 30 天由 bucket 规则负责（§11.1）。脚本的正常与失败路径已用桩命令实测（2026-10-12）。
 

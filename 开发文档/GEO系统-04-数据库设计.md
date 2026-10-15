@@ -5,7 +5,7 @@
 > 更新于 2026-10-10。第一轮：修正 `geo_app` 授权与分区子表权限、`consumer_task_id` 格式、`kb_chunk` 向量索引时机、分区函数的迁移位置与 `::DATE` 调用；新增 §5.1 权限自检、`raw_answer` 子任务唯一索引。
 > 第二轮：租户表复合外键（§3.4）、补齐枚举 CHECK、实际监测模式判定规则、`answer_effective` 校正有效值视图、MFA 恢复码与密钥加密、新增 `direction_analysis` / `report` / `async_job` 表、自检 ④。
 > 本文全部 DDL 已在 PostgreSQL 16 + pgvector 上按 §8 迁移顺序完整跑通，§5.1 自检通过。
-> 更新于 2026-10-13（M3：新增 §4 ⑨ 迁移 012——归因结果的状态与结构化输出、候选池来源平台、本地模型补算标记、路由参数、内容任务去重索引）。
+> 更新于 2026-10-13（M3：新增 §4 ⑨ 迁移 012——归因结果的状态与结构化输出、候选池来源平台、本地模型补算标记、路由参数、内容任务去重索引）。2026-10-15（M4：新增 §4 ⑩ 迁移 013——知识库处理结果、候选池接入语义扩展、文章生成与检测结果、修改快照、发布排期、备份与恢复演练记录）。
 
 ---
 
@@ -1174,6 +1174,124 @@ CREATE UNIQUE INDEX uq_article_task_key ON article (workspace_id, (source_ref->>
 
 迁移 012 同时写入默认数据（不在上面的代码块里，与 011 的种子数据同样处理）：`llm_route_config` 三条默认路由与 `system_setting.llm_prices`（《开发执行方案》§4.1），均 `ON CONFLICT DO NOTHING`，不覆盖线上已改过的配置。
 
+### ⑩ M4 增量（迁移 013）
+
+M4 只新增一张系统级表（备份与恢复演练记录），其余是给已有表补列、补约束、补任务类型：
+
+```sql
+-- 知识库（F-01）：URL 来源、抽取出的纯文本（换 embedding 模型时据此重切重嵌）、
+-- 内容哈希（同一品牌下同一份资料不重复入库）、处理结果
+ALTER TABLE kb_document
+  ADD COLUMN url          TEXT,
+  ADD COLUMN content      TEXT,
+  ADD COLUMN content_hash TEXT,
+  ADD COLUMN chunk_count  INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN error        TEXT,
+  ADD COLUMN created_by   BIGINT REFERENCES app_user(id),
+  ADD COLUMN updated_at   TIMESTAMPTZ NOT NULL DEFAULT now();
+CREATE UNIQUE INDEX uq_kb_document_hash ON kb_document (brand_id, content_hash)
+  WHERE content_hash IS NOT NULL;
+
+-- 切块的标题路径（检索结果与审核台展示用）与嵌入所用模型：换模型后旧向量不可比，检索只用与当前配置一致的
+ALTER TABLE kb_chunk
+  ADD COLUMN heading         TEXT,
+  ADD COLUMN embedding_model TEXT;
+
+-- 方向分析（F-02）：联网搜索的依据与次数（按次计费）
+ALTER TABLE direction_analysis
+  ADD COLUMN evidence     JSONB,                    -- [{claim, url}]
+  ADD COLUMN search_count INTEGER;
+
+-- 问题的核心词分类（F-03，与 keyword.category 同一套取值）
+ALTER TABLE question ADD COLUMN category TEXT CHECK (category IN
+  ('brand_core','scene_pain','competitor_compare','category_industry'));
+
+-- 候选池（F-03 / F-04）：语义扩展的结果也进候选池，与推荐追问同一套采纳 / 拒绝；
+-- 分类与层级建议（classify）人工确认后才生效
+ALTER TABLE question_candidate
+  ADD COLUMN origin          TEXT NOT NULL DEFAULT 'recommended'
+                             CHECK (origin IN ('recommended','expand')),
+  ADD COLUMN keyword_id      BIGINT,
+  ADD COLUMN category        TEXT CHECK (category IN
+                             ('brand_core','scene_pain','competitor_compare','category_industry')),
+  ADD COLUMN tier_suggestion TEXT CHECK (tier_suggestion IN ('core','important','longtail')),
+  ADD CONSTRAINT fk_candidate_keyword FOREIGN KEY (keyword_id, workspace_id)
+      REFERENCES keyword(id, workspace_id) ON DELETE SET NULL (keyword_id);
+
+-- 文章（F-05 – F-08）：备选标题、目标平台与字数、引用的知识库片段、配图位、审核前自动检测的完整结果
+ALTER TABLE article
+  ADD COLUMN alt_titles      TEXT[],
+  ADD COLUMN target_platform TEXT,                  -- 与 publish_account.platform_type 同一套取值
+  ADD COLUMN word_count      INTEGER,               -- 生成时的目标字数
+  ADD COLUMN rag_refs        JSONB,                 -- [{chunk_id, document_id, title, heading, score}]
+  ADD COLUMN images          JSONB,                 -- [{slot, description, oss_key}]：模型建议配图位，人工上传后填 oss_key
+  ADD COLUMN check_report    JSONB,                 -- AI 味逐条问题、查重命中、敏感词、口径检查
+  ADD COLUMN checked_hash    TEXT,                  -- 检测时标题 + 正文的哈希；与当前不一致 = 改过稿，须重新检测
+  ADD COLUMN checked_at      TIMESTAMPTZ;
+
+-- 修改留痕（F-11）：每次保存存一份快照与按字计的增删量；generated = 模型初稿，edit = 人工修改。
+-- 「修改量」是 Prompt A/B 的第二个指标（H-15）
+ALTER TABLE article_revision
+  ADD COLUMN kind          TEXT NOT NULL DEFAULT 'edit' CHECK (kind IN ('generated','edit')),
+  ADD COLUMN snapshot      TEXT,
+  ADD COLUMN chars_added   INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN chars_removed INTEGER NOT NULL DEFAULT 0;
+
+-- 发布（F-12 – F-15）：半自动为主（平台适配器 F-17 是 P3）；到期只提醒一次；
+-- 同一篇文章在同一账号上只能有一条有效排期
+ALTER TABLE publish_plan
+  ADD COLUMN mode         TEXT NOT NULL DEFAULT 'manual' CHECK (mode IN ('manual','api')),
+  ADD COLUMN reminded_at  TIMESTAMPTZ,
+  ADD COLUMN created_by   BIGINT REFERENCES app_user(id),
+  ADD COLUMN published_by BIGINT REFERENCES app_user(id);
+CREATE UNIQUE INDEX uq_plan_article_account ON publish_plan (article_id, account_id)
+  WHERE status IN ('scheduled','publishing','published');
+CREATE INDEX ix_plan_account ON publish_plan (account_id, scheduled_at)
+  WHERE status IN ('scheduled','publishing','published');
+
+-- 知识库入库、文章自动检测、候选问题分类走异步任务
+ALTER TABLE async_job DROP CONSTRAINT async_job_job_type_check;
+ALTER TABLE async_job ADD CONSTRAINT async_job_job_type_check CHECK (job_type IN
+  ('article_generate','report_generate','keyword_expand','direction_analyze',
+   'price_measure','export','monitor_run_now','task_retry','attribution_generate',
+   'kb_ingest','article_check','question_classify'));
+
+-- Prompt 版本可绑定模型（H-13 – H-15）：同一份 prompt 的两个版本各绑一个模型、按 ab_weight 分流，
+-- 就能比较模型的打回率与修改量。为空则按 llm_route_config 路由；绑定的模型失败照常切路由里的备用模型
+ALTER TABLE prompt_template
+  ADD COLUMN provider TEXT,
+  ADD COLUMN model    TEXT,
+  ADD COLUMN note     TEXT,                         -- 这一版改了什么
+  ADD CONSTRAINT ck_prompt_model CHECK ((provider IS NULL) = (model IS NULL));
+
+-- 备份与恢复演练记录（H-17）：备份脚本跑完写一条（成功或失败），恢复演练由 owner 在管理端登记。
+-- 系统级表，不带 workspace_id，只有 /api/system 能访问
+CREATE TABLE backup_record (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kind        TEXT NOT NULL CHECK (kind IN ('backup','restore_drill')),
+  status      TEXT NOT NULL CHECK (status IN ('succeeded','failed')),
+  started_at  TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  file_name   TEXT,                                -- 备份：生成的文件；演练：用的哪一份备份
+  size_bytes  BIGINT,
+  detail      JSONB,                               -- 演练：行数核对、权限自检结果、耗时
+  note        TEXT,
+  created_by  BIGINT REFERENCES app_user(id),      -- 脚本写入为 NULL
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_backup_record ON backup_record (kind, finished_at DESC);
+```
+
+迁移 013 同时写入默认数据（不在上面的代码块里，与 012 同样处理）：`llm_route_config` 五条默认路由（`article_gen` / `ai_detect` / `expand` / `classify` / `direction`，《开发执行方案》§4.1），`system_setting.llm_prices` 补联网搜索的按次单价与 embedding 单价，均不覆盖线上已改过的配置。
+
+**几处取舍**：
+
+- **语义扩展的结果进候选池，不直接进问题表**。问题表里的问题默认参与监测（花钱），扩出来的问题要人工勾选才转正，这与推荐追问回流（B-20）是同一件事，复用 `question_candidate` 的采纳 / 拒绝，`origin` 区分来源
+- **文章的检测结果整份存 `check_report`**，`ai_score` / `duplicate_rate` / `sensitive_hits` 仍是列表页与排序用的摘要列。`checked_hash` 保证「审核前必须跑完」：改过稿就得重新检测才能提交审核
+- **修改留痕存快照**：只存 diff 无法还原「模型初稿 vs 终稿」，而这是判断 prompt 好坏的直接证据；单篇文章几千字、几次修改，快照的体量可以忽略
+- **排期的唯一约束只管有效状态**：取消或失败的排期可以在同一账号重新排
+- **模型 A/B 借 prompt 版本做**：路由是按任务的一对一配置，给 `prompt_template` 加可选的 `provider` / `model`，两个版本绑不同模型、按 `ab_weight` 分流，就不用为 A/B 另建一套路由
+
 ---
 
 ## 5. 行级安全（RLS）
@@ -1377,6 +1495,7 @@ ORDER BY submitted_at LIMIT 200;
 | 010 | partitions_and_rls | **分区函数 + 初始分区**（§6，须在全部分区父表建完后）；所有租户表的 RLS；结束前跑 §5.1 权限自检，不通过则迁移失败 |
 | 011 | seed_dict | 平台字典、默认告警规则（初始 prompt 改由 `python -m app.cli sync-prompts` 从 `app/prompts/` 导入） |
 | 012 | m3_analysis_llm | §4 ⑨：归因结果列、候选池来源平台、`raw_answer.llm_filled`、路由参数、异步任务类型、内容任务去重索引；默认路由与 LLM 单价 |
+| 013 | m4_content_loop | §4 ⑩：知识库与切块补列、方向分析依据、问题分类、候选池接入语义扩展、文章生成与检测列、修改快照、排期补列与唯一约束、prompt 版本绑定模型、异步任务类型、`backup_record`；M4 默认路由与联网搜索 / embedding 单价 |
 
 > **分区表必须在 005 一次建对**（`PARTITION BY` 不能后加），这是整套迁移里唯一不可逆的决定。
 >

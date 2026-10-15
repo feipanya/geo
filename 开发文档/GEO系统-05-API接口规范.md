@@ -5,6 +5,7 @@
 > 更新于 2026-10-10（文件签名 URL；MFA 恢复码；异步任务落表；回调日志要求）。
 > 更新于 2026-10-13（M2 已实现的端点按实际路径修正，标「M2」；与原清单不同的地方逐条说明）。
 > 更新于 2026-10-13（M3 开工：运营中心、竞品与信源、候选池、效果归因、系统管理各端点的计划路径，标「M3」）。
+> 更新于 2026-10-15（M4 开工：知识库、方向分析、词库、文章生成、审核、发布、文章库、Prompt 与路由、分区与备份各端点的计划路径，标「M4」）。
 
 ---
 
@@ -120,28 +121,36 @@
 | GET | `.../brands/{id}/competitors/discovered` — ★ 竞品自动发现（M3）：`allRankings` 里出现过、还没登记的品牌，按出现次数排 |
 | POST | `.../brands/{id}/competitors/discovered/resolve` — `{name, decision: confirm \| ignore}`（M3） |
 | GET/POST/DELETE | `.../brands/{id}/owned-domains` — ★ 自有域名清单 |
-| GET/PUT | `.../brands/{id}/guideline` — 品牌口径与禁用语 |
-| GET/POST/DELETE | `.../brands/{id}/kb-documents` |
+| GET/PUT | `.../brands/{id}/guideline` — 品牌口径与禁用语（M4：`tone`、`must_include[]`、`forbidden_words[]`，整体覆盖保存） |
+| GET/POST | `.../brands/{id}/kb-documents` — 知识库文档列表 / 新建（M4：JSON 建「链接」或「手填」两类，返回文档与入库任务的 `task_id`） |
+| POST | `.../brands/{id}/kb-documents/upload` — 上传文件（M4：multipart，txt / md / docx / pdf，单个 ≤ 10 MB；同一品牌下内容相同的文档 409 并给出已有文档） |
+| GET/DELETE | `.../brands/{id}/kb-documents/{document_id}` — 详情（抽取出的文本、切块）/ 删除（连同切块） |
+| POST | `.../brands/{id}/kb-documents/{document_id}/reprocess` — 重新切分与嵌入（M4，异步） |
+| GET | `.../brands/{id}/kb-search?q=` — 知识库试检索（M4：与文章生成用同一套 RAG，返回片段、得分与检索方式 `vector` / `keyword`） |
 
 ### 客户方向分析
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `.../brands/{id}/direction/analyze` | 触发分析（异步，返回 task_id） |
-| GET | `.../brands/{id}/direction` | 客群分类、应用场景、业务方向 |
-| POST | `.../brands/{id}/direction/to-keywords` | 一键转核心词 |
+| POST | `.../brands/{id}/direction/analyze` | 触发分析（异步，返回 task_id；M4：联网搜索，每次最多 5 次） |
+| GET | `.../brands/{id}/direction` | 客群分类、应用场景、业务方向（M4：默认最新一版，`?analysis_id=` 看历史版本，同时返回版本列表；带联网依据与搜索次数） |
+| POST | `.../brands/{id}/direction/to-keywords` | 一键转核心词（M4：`{keywords: [{term, category}]}`，已存在的跳过，返回新建与跳过的） |
 
 ### 词库
 
 | 方法 | 路径 |
 |---|---|
-| GET/POST/PATCH/DELETE | `.../brands/{id}/keywords` |
-| POST | `.../brands/{id}/keywords/{kid}/expand` — 语义扩展（异步） |
+| GET/POST | `.../brands/{id}/keywords` — 核心词列表（M4：带衍生问题数与待采纳候选数）/ 新建 |
+| PATCH/DELETE | `.../brands/{id}/keywords/{keyword_id}` — 改分类、热度 / 删除（问题与候选上的关联置空） |
+| POST | `.../brands/{id}/keywords/{keyword_id}/expand` — 语义扩展（异步；M4：`{count}`，结果进候选池 `origin='expand'`，入池前去重） |
 | GET/POST/PATCH/DELETE | `.../brands/{id}/questions` |
 | POST | `.../questions/batch-tier` — 批量改 tier |
-| POST | `.../questions/dedupe` — 相似度去重建议 |
+| GET | `.../brands/{id}/questions/duplicates` — 相似度去重建议（M4：按相似度分组，每组建议保留一条，给出相似度） |
+| POST | `.../brands/{id}/questions/dedupe` — 合并重复问题（M4：`{keep_id, remove_ids}`，被合并的软删除，历史检测数据保留） |
 | GET | `.../brands/{id}/question-candidates` — ★ recommendedQuestions 候选池（M3：去重、计频次、记来源平台） |
-| POST | `.../brands/{id}/question-candidates/{candidate_id}/adopt` · `/reject`（M3：采纳即建问题，`source='recommended'`，层级默认长尾） |
+| POST | `.../brands/{id}/question-candidates/{candidate_id}/adopt` · `/reject`（M3：采纳即建问题，`source='recommended'`，层级默认长尾。M4：语义扩展来的候选 `source='expand'`、带上核心词与分类；请求体可带 `tier`，不带时用分类建议，没有建议用长尾） |
+| POST | `.../brands/{id}/question-candidates/adopt-batch` · `/reject-batch`（M4：`{ids, tier?}`，批量勾选加入监控） |
+| POST | `.../brands/{id}/question-candidates/classify` — 候选分类与层级建议（M4，异步，只处理还没有建议的候选） |
 
 > 竞品自动发现原计划是入库时预先写「待确认」的竞品行，再 `POST .../competitors/{cid}/confirm`。实现时改为现算（M3）：待确认队列 = 排名里出现过、竞品表里还没有同名记录的品牌。确认即建竞品（`is_auto_found`），忽略即建一条已删除的标记行，之后不再出现。这样入库路径不用为「同名竞品并发插入」加锁，忽略过的品牌也不会被反复推荐。
 
@@ -244,7 +253,7 @@
 |---|---|---|
 | GET | `.../brands/{id}/search-keywords/graph` | **★ 检索词图谱**（M2）：词频排行 + 同一问题在各平台的改写词；M3 增加改写模式分析（`platform_patterns`：各平台检索词命中推荐 / 对比 / 评测 / 价格 / 年份 / 方法 / 本品名 / 竞品名 / 照搬原问题的个数，分母是该平台检索词总数；`insights`：规则结论，样本 ≥ 20 且高出其他平台平均 15 个百分点才写；每个问题的 `shared` / `union` 跨平台重合度） |
 | GET | `.../brands/{id}/search-keywords/gaps` | **★ 内容缺口**（M2）：高频但信源里从没出现过我的内容、也没有文章以它为目标的检索词 |
-| POST | `.../search-keywords/{kw}/to-article` | 缺口一键建选题（M4，随文章生成上线） |
+| POST | `.../search-keywords/{kw}/to-article` | 缺口一键建选题（不再单独做：M3 的 `search-keywords/to-task` 先建内容任务，M4 在任务上直接生成） |
 | GET | `.../brands/{id}/tracking/articles` | 作品引用追踪列表（M2）：被搜到 / 被引用 / 被引率 / 收录滞后期 / 每日被引 |
 | POST | `.../brands/{id}/tracking/articles` | **外部已发布文章登记**（F-18，M2）：URL、标题、发布时间（必须带时区）、目标问题 |
 | GET/PATCH/DELETE | `.../brands/{id}/tracking/articles/{article_url_id}` | 详情（引用趋势、按平台、目标问题上的四象限、滞后期、最近引用）/ 改标题等 / 取消追踪（M2） |
@@ -255,16 +264,24 @@
 | POST | `.../brands/{id}/search-keywords/to-task` | 缺口一键建选题（M3）：`{keyword}` → 内容任务（原计划 M4 随文章生成上线，改为先建任务） |
 | GET | `.../brands/{id}/content-tasks` | 内容任务列表（M3）：一键动作产生的待生成任务 |
 | DELETE | `.../brands/{id}/content-tasks/{article_id}` | 取消内容任务（M3，软删除） |
-| POST | `.../articles/generate` | 生成文章（异步） |
-| GET/PATCH | `.../articles/{id}` | |
-| POST | `.../articles/{id}/submit-review` | 提交审核 |
-| POST | `.../articles/{id}/approve` · `/reject` | 审核（reject 必须带 `reject_category`） |
-| GET | `.../articles/{id}/revisions` | 修改留痕 |
-| GET | `.../articles/review-stats` | **打回原因分布 → prompt 迭代依据** |
-| GET/POST | `.../publish-accounts` | 发布账号与节奏限流配置 |
-| GET/POST | `.../publish-plans` | 排期（创建时校验节奏限流） |
-| POST | `.../publish-plans/{id}/cancel` | |
-| GET | `.../articles` | 文章库（支持按效果排序） |
+| POST | `.../brands/{id}/articles/generate` | 生成文章（异步，M4）：`{article_id?, question_id?, keywords?, platform?, word_count?, target_message?}`。带 `article_id` 时在已有内容任务上生成（只能是没有正文的 draft），否则新建一篇（手动入口）；上下文（检索词、RAG、口径、诊断结论）由服务端组装 |
+| GET | `.../brands/{id}/articles` | 文章库（M4：按状态、平台、目标问题筛选；`sort=effect` 按效果排序——被引次数、提及变化、收录滞后期，带所属四象限） |
+| GET/PATCH/DELETE | `.../brands/{id}/articles/{article_id}` | 详情（含来源上下文、引用的知识库片段、检测结果）/ 改标题、正文、备选标题（每次保存写一条修改留痕；已提交审核的稿只有审核人能改）/ 软删除 |
+| POST | `.../brands/{id}/articles/{article_id}/check` | 重新跑审核前自动检测（M4，异步；生成完成后会自动跑一次） |
+| POST | `.../brands/{id}/articles/{article_id}/submit-review` | 提交审核（M4：检测没跑完、或检测后又改过稿，409） |
+| POST | `.../brands/{id}/articles/{article_id}/approve` · `/reject` | 审核（reject 必须带 `reject_category`：`fact_error` / `tone_mismatch` / `structure` / `ai_flavor` / `compliance`，可附说明） |
+| GET | `.../brands/{id}/articles/{article_id}/revisions` | 修改留痕（M4：每条带 diff 与按字计的增删量；`?revision_id=` 取快照，用于对比模型初稿与终稿） |
+| POST/DELETE | `.../brands/{id}/articles/{article_id}/images/{slot}` | 上传 / 移除配图（M4：multipart，jpg / png / webp ≤ 5 MB，存 OSS，按签名 URL 展示） |
+| GET | `.../brands/{id}/articles/{article_id}/export` | 导出（M4：`?format=docx` 下载 Word；`markdown` / `text` / `wechat` 返回 `{content}` 供一键复制，`wechat` 为内联样式的公众号 HTML） |
+| GET | `.../brands/{id}/articles/review-stats` | **打回原因分布 → prompt 迭代依据**（M4：按原因 × prompt 版本，带打回率 x/n 与平均修改量） |
+| GET/POST | `.../brands/{id}/publish-accounts` | 发布账号与节奏限流配置（M4：平台类型、账号名、每日上限、最小间隔） |
+| PATCH | `.../brands/{id}/publish-accounts/{account_id}` | 改限流、停用（M4） |
+| GET/POST | `.../brands/{id}/publish-plans` | 排期（M4：`GET ?from=&to=` 日历数据；`POST {article_id, account_id, scheduled_at}`，只有审核通过的文章能排，**后端强校验节奏限流**，超限 409 并说明冲突的排期） |
+| POST | `.../brands/{id}/publish-plans/validate` | 限流预检（M4：同 `POST` 的请求体，只校验不创建，前端拖动日历时即时提示） |
+| PATCH | `.../brands/{id}/publish-plans/{plan_id}` | 改期（M4：同样校验限流） |
+| POST | `.../brands/{id}/publish-plans/{plan_id}/cancel` | 取消排期（M4：文章没有其它有效排期时退回「审核通过」） |
+| POST | `.../brands/{id}/publish-plans/{plan_id}/complete` | **★ 回填发布链接 = 完成发布**（M4，F-14 / F-15）：`{url, published_at?}`，规范化后自动登记 `article_url` 进引用追踪；短链拒绝；链接已被登记过 409 |
+| GET | `.../brands/{id}/publish-plans/due` | 到期未回填的排期（M4：也进总览待办） |
 
 ---
 
@@ -287,12 +304,12 @@
 | 用户与权限 | `GET/POST /api/system/users`<br>`PATCH /api/system/users/{id}`<br>`POST /api/system/users/{id}/roles`<br>`POST /api/system/users/{id}/sessions/revoke`（强制下线）<br>`POST /api/system/invitations` |
 | 成本与配额 | `GET /api/system/cost/summary?month=YYYY-MM`（M3 已实现：按客户拆分监测与大模型成本，当月按已过天数外推到月底，对比月服务费给出 `loss` / `thin` / `ok` / `no_fee`，比值以「预计成本/服务费」两个金额给出）<br>`GET /api/system/cost/records`<br>`GET /api/system/balance`<br>`GET /api/system/reconciliation` |
 | 数据源 | `GET /api/system/providers`（M3：当前 Provider、能力矩阵、近 7 日成功率、限流）<br>`POST /api/system/providers/measure-price` **★ 单价实测**（M3，异步）<br>`GET/PUT /api/system/price-table`（M3）<br>`GET/POST /api/system/metric-breaks`、`DELETE /api/system/metric-breaks/{break_date}`（M3：手工登记口径变更，趋势图标断层，D-07 / H-12；同一天只能登记一条）<br>（M3 已实现以上全部；单价实测返回 `task_id`，结果在异步任务的 `result.measured` 里） |
-| Prompt 与模型 | `GET/POST /api/system/prompts`<br>`POST /api/system/prompts/{id}/activate`<br>`GET /api/system/llm-routes`（M3 已实现，只读；`PUT` 随 M4 的 H-14）<br>`GET /api/system/llm-usage`（M3：按任务 × 模型的调用、token、成本、失败数） |
+| Prompt 与模型 | `GET/POST /api/system/prompts`（M4：列表带启用状态、分流权重、绑定模型、打回率 x/n 与平均修改量；`POST` 在线编辑即新建版本，不原地修改）<br>`GET /api/system/prompts/{prompt_id}`、`GET /api/system/prompts/compare?a=&b=`（M4：两版逐行对比）<br>`POST /api/system/prompts/{prompt_id}/activate`（M4：`{ab_weight}`，同一任务可多版同时启用即 A/B）· `/deactivate`（任务至少保留一个启用版本，回滚 = 启用旧版、停用新版）<br>`GET /api/system/llm-routes`（M3 已实现）· `PUT /api/system/llm-routes/{task_type}`（M4，H-14：主 / 备模型、`max_tokens`、参数；模型须在单价表里有价）<br>`GET /api/system/llm-usage`（M3：按任务 × 模型的调用、token、成本、失败数） |
 | 告警规则 | `GET/POST /api/system/alert-rules`、`PATCH/DELETE /api/system/alert-rules/{rule_id}`（M3 已实现：全局规则 + 按客户覆盖，同一客户同类型一条；阈值按规则类型严格校验，拼错的键也拒绝；全局规则只能停用不能删除，409。`GET` 同时返回各类型阈值字段的 JSON Schema 与可选渠道）<br>`GET /api/system/alert-logs?days=&level=&workspace_id=`（M3 已实现） |
 | 任务与队列 | `GET /api/system/tasks`（M3：今日执行概况，按客户 × 平台）<br>`GET /api/system/tasks/failed`（M3）<br>`POST /api/system/tasks/{provider_task_id}/retry` **★**（M3）· `POST /api/system/tasks/retry-batch`<br>`POST /api/system/tasks/enqueue`（M3：某客户某层立即跑一次）<br>`GET /api/system/queue/stats`（M3）<br>`GET /api/system/tasks/pending-timeout` **★ 跨境回调丢失信号**（M3）<br>（M3 已实现以上全部。重试：已拿到供应商任务号的重新轮询拉取，没拿到的沿用原 ID 重提，返回 `repoll` / `resubmit` / `already_completed`；手动入队请求体 `{ws_id, brand_id?, tier, run_date?}`，照样过配额闸并写审计） |
 | 人工校正 | `GET /api/system/corrections/queue?days=&size=&platforms=`（M3 已实现：跨客户随机抽检队列，每条带客户、品牌与高亮词，校正仍走品牌下的端点）<br>准确率趋势见 §5 `monitor/corrections/accuracy-trend` |
 | 审计日志 | `GET /api/system/audit-logs`（按用户/客户/时间/操作搜索）<br>`GET /api/system/audit-logs/export` |
-| 数据与运维 | `GET /api/system/partitions`<br>`POST /api/system/partitions/create`<br>`GET /api/system/backups`<br>`GET /api/system/health`（M3 已实现：磁盘、内存、数据库、Redis 与队列、轮询与提交，每项 `ok` / `warn` / `error` + 说明；备份与计划任务由外部心跳服务盯，不在这里）<br>`GET/PUT /api/system/settings`<br>`GET/POST /api/system/dicts/platforms`、`PATCH /api/system/dicts/platforms/{code}`，`GET/PUT /api/system/dicts/regions`、`GET/PUT /api/system/dicts/industries`（M3 已实现，H-19；地域与行业整体覆盖保存，存 `system_setting`） |
+| 数据与运维 | `GET /api/system/partitions`（M4，H-16：各分区父表的分区、行数估计、大小、已建到哪个月）<br>`POST /api/system/partitions/create`（M4：补建未来分区，幂等；归档旧分区按《运维手册》手工操作，不做成按钮）<br>`GET /api/system/backups`（M4，H-17：最近备份、连续失败、距上次成功的小时数、恢复演练记录与距上次演练的天数）· `POST /api/system/backups/drills`（M4：登记一次恢复演练）<br>`GET /api/system/health`（M3 已实现：磁盘、内存、数据库、Redis 与队列、轮询与提交，每项 `ok` / `warn` / `error` + 说明；备份与计划任务由外部心跳服务盯，不在这里）<br>`GET/PUT /api/system/settings`<br>`GET/POST /api/system/dicts/platforms`、`PATCH /api/system/dicts/platforms/{code}`，`GET/PUT /api/system/dicts/regions`、`GET/PUT /api/system/dicts/industries`（M3 已实现，H-19；地域与行业整体覆盖保存，存 `system_setting`） |
 
 ---
 
