@@ -135,7 +135,7 @@ const OWNER_COLOR: Record<string, string> = { own: "var(--series-1)", competitor
 
 <style scoped>
 .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
-@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 .kv { display: grid; grid-template-columns: 80px 1fr; gap: 6px 10px; margin: 0; }
 .kv dt { color: var(--ink-2); }
 .kv dd { margin: 0; }

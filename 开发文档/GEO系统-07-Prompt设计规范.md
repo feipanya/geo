@@ -4,7 +4,7 @@
 > ⚠️ **本文档的 prompt 是 v1 初版结构，内容需要 Edward 用实际业务经验校准。**
 > 我能搭结构、定约束，但"什么样的中文内容容易被 AI 引用、什么样的表达有 AI 味"，你的判断比我准。
 > 更新于 2026-09-09。
-> 更新于 2026-10-13（M3：§2.2 补充 front matter 的必填与截断声明；§3.1 归因改为按问题合并当天各平台的回答；§3.2 建议的输入加入规则建议、动作白名单与校验、输出包一层对象；新增 §3.9 能力降级补算。三份 v1 文件见 `app/prompts/v1/`）。
+> 更新于 2026-10-13（M3：§2.2 补充 front matter 的必填与截断声明；§3.1 归因改为按问题合并当天各平台的回答；§3.2 建议的输入加入规则建议、动作白名单与校验、输出包一层对象；新增 §3.9 能力降级补算。三份 v1 文件见 `app/prompts/v1/`）。2026-10-15：三节正文改为与基线文件逐字一致（原稿的行内批注移到各节的「实现」说明里），CI 校验一致性。
 
 ---
 
@@ -62,6 +62,8 @@ output: markdown
 
 `v1` → `v2`：**只要改动可能影响输出质量就升版本**，不要原地改。旧版本保留，便于回滚和 A/B。
 
+> 已有基线文件的任务（§3.1 归因、§3.2 建议、§3.9 补算），本文里的正文与 `app/prompts/v{n}/*.md` 最新版本**逐字一致**，`scripts/check_doc_prompt_sync.py` 在 CI 里校验：改 prompt 要么先改文档再同步文件，要么两处一起改。还没有基线文件的任务（文章生成等）是设计稿。
+
 ---
 
 ## 3. 各任务 Prompt
@@ -75,8 +77,7 @@ output: markdown
 
 ```markdown
 # 角色
-你是资深的 AI 搜索优化（GEO）分析师，擅长从大模型的回答和推理过程中，
-反推它为什么推荐某个品牌。
+你是资深的 AI 搜索优化（GEO）分析师，擅长从大模型的回答和推理过程中，反推它为什么推荐某个品牌。
 
 # 任务
 分析下面这个问题当天在各 AI 平台的回答，判断：
@@ -86,29 +87,34 @@ output: markdown
 
 # 输入
 【提问】{{question}}
-【本品】{{brand_name}}（别名：{{brand_aliases}}）
+【本品】{{brand_name}}
+【本品别名】{{brand_aliases}}
 【已登记的竞品】{{competitors}}
-【各平台回答】{{platform_answers}}
-   ← 每个平台一段：平台与模式、本品位置与上下文、全部品牌排名、回答原文、模型推理过程（仅深度思考模式）
-【被引用的信源】{{citations}}            ← 跨平台统一编号 [1]…[n]，注明平台与归属（我的 / 竞品 / 第三方）
+【各平台回答】
+{{platform_answers}}
+【被引用的信源】{{citations}}
 【搜到但未引用的信源】{{uncited_references}}
 
 # 分析要求
 - **只依据输入中的证据下结论，禁止推测输入里没有的信息**
 - 优先使用「模型推理过程」——那是模型的真实判断依据，比你从回答正文倒推更准
 - 区分三种情况，不要混为一谈：
-  - 本品没有相关内容被搜到
-  - 本品内容被搜到但没被引用（说服力问题）
-  - 本品内容被引用但品牌没露出（绑定问题）
-- 竞品原因要具体到"引用了什么内容、强调了什么属性"，不要写"品牌知名度高"这类空话
+  - 本品没有相关内容被搜到（no_content）
+  - 本品内容被搜到但没被引用，说服力问题（weak_content）
+  - 本品内容被引用但品牌没露出，绑定问题（no_brand_binding）
+  - 几种情况并存时用 mixed
+- 竞品原因要具体到「引用了什么内容、强调了什么属性」，不要写「品牌知名度高」这类空话
+- 某个平台的倾向与其他平台明显不同时，写进 platform_specific；没有就填 null
+- evidence_refs 只能填【被引用的信源】里的编号
+- 输入里没有任何模型推理过程时，confidence 只能是 low
 
 # 输出格式（JSON）
 {
-  "competitor_reason": "竞品被推荐的具体原因，100字内，必须引用证据",
+  "competitor_reason": "竞品被推荐的具体原因，100 字内，必须引用证据",
   "gap_type": "no_content | weak_content | no_brand_binding | mixed",
-  "gap_analysis": "差距分析，100字内",
-  "platform_specific": "该平台的特殊倾向，若无则 null",
-  "evidence_refs": [引用的信源索引号],
+  "gap_analysis": "差距分析，100 字内",
+  "platform_specific": "哪个平台有什么特殊倾向，若无则 null",
+  "evidence_refs": [1, 3],
   "confidence": "high | medium | low"
 }
 ```
@@ -133,26 +139,30 @@ output: markdown
 根据诊断结果，给出 1–3 条可立即执行的优化建议。
 
 # 输入
+【问题】{{question}}
 【归因结论】{{attribution}}
-【四象限诊断】{{quadrant}}            ← 按平台：我的内容被引用 / 被搜到未引用 / 没被搜到，以及本品是否被提及
+【四象限诊断（按平台）】{{quadrant}}
 【模型实际检索词】{{search_keywords}}
-【本品已有内容】{{existing_articles}}  ← 已登记文章，带编号；payload 里只能引用这些编号
-【规则已给出的建议】{{rule_suggestions}}  ← 你的建议用来补充或改写这些，不要原样重复
+【本品已有内容（payload 里的 article_url_id 只能用这里的编号）】{{existing_articles}}
+【规则已给出的建议（用来补充或改写，不要原样重复）】{{rule_suggestions}}
+【可选的平台代码】{{platforms}}
 
 # 约束
-- **每条建议必须对应一个具体动作**，不接受"提升内容质量""加强品牌建设"这类无法执行的表述
-- 建议的动作必须是系统能执行的：生成改写版 / 生成强化版 / 创建新内容 / 换发布平台 / 调整标题
+- **每条建议必须对应一个具体动作**，不接受「提升内容质量」「加强品牌建设」这类无法执行的表述
+- 动作只能是：generate_rewrite（生成改写版）/ generate_enhanced（生成强化版）/ create_new（创建新内容）/ change_platform（换发布平台）/ adjust_title（调整标题）
+- 类型只能是：cited_no_brand / weak_content / no_content / wrong_platform / negative_coverage
 - 最多 3 条，按预期收益排序
 - 若诊断显示已是理想态，返回空数组，不要硬凑建议
+- 用不到的 payload 字段填 null 或空数组
 
 # 输出格式（JSON）
 {
   "suggestions": [
     {
       "type": "cited_no_brand | weak_content | no_content | wrong_platform | negative_coverage",
-      "text": "建议正文，50字内，说清做什么和为什么",
+      "text": "建议正文，50 字内，说清做什么和为什么",
       "action": "generate_rewrite | generate_enhanced | create_new | change_platform | adjust_title",
-      "payload": {"article_url_id": 123, "target_keywords": ["..."], "target_platform": "..."},
+      "payload": {"article_url_id": null, "target_keywords": ["..."], "target_platform": null},
       "expected_impact": "high | medium | low"
     }
   ]
@@ -306,11 +316,13 @@ output: markdown
 
 ```markdown
 # 任务
-判断下面这段 AI 回答是否提到了品牌「{{brand_name}}」（别名：{{brand_aliases}}），以及提到时的位置和情感。
+判断下面这段 AI 回答是否提到了品牌「{{brand_name}}」，以及提到时的位置和情感。
 
 # 输入
+【品牌别名】{{brand_aliases}}
 【提问】{{question}}
-【回答原文】{{answer_text}}
+【回答原文】
+{{answer_text}}
 
 # 规则
 - 只有回答里明确出现品牌名或别名才算提及；同音、近似、泛指品类都不算

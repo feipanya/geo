@@ -176,7 +176,7 @@ const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
 
 <style scoped>
 .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 12px; align-items: start; }
-@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 .tier { padding: 10px 0; border-bottom: 1px solid var(--grid); }
 .plats { margin: 8px 0; }
 .plats .tag { cursor: pointer; }

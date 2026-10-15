@@ -44,7 +44,8 @@ geo/
 │   │                            #   / cost / finance（余额、对账、单价实测）/ alerts / metrics（§9 指标口径的唯一实现）
 │   │                            #   / analysis（四象限、检索词、作品引用）/ overview（跨客户总览）/ workspaces
 │   │                            #   / operation（运营中心规则摘要与建议、内容任务）/ attribution（归因预生成）
-│   │                            #   / competition / media / effect / candidates / llm_admin ...
+│   │                            #   / competition / media / effect / candidates / rewrites（改写模式）/ corrections
+│   │                            #   / llm_admin / ops（任务与队列）/ alert_admin / system_admin / health ...
 │   ├── tasks/                   # Celery 任务：薄壳，只调 services
 │   └── core/                    # money / timeutil / urlnorm / logging / errors / ratelimit（令牌桶）
 │                                #   / storage（OSS 走 S3 兼容接口，开发用本地目录）/ heartbeat / locks（跨进程互斥）
@@ -54,6 +55,7 @@ geo/
 ├── scripts/
 │   ├── check_privileges.sql     # 《数据库设计》§5.1 权限自检
 │   ├── check_doc_sql_sync.py    # 迁移 SQL 与《数据库设计》一致性检查（CI）
+│   ├── check_doc_prompt_sync.py # prompt 基线与《Prompt 设计规范》一致性检查（CI）
 │   ├── check_code_rules.py      # 架构纪律静态检查（CI）
 │   ├── export_openapi.py        # 导出 OpenAPI 给前端生成类型（CI 校验生成物是否最新）
 │   ├── seed_demo.py             # 本地联调的演示数据（两个客户、三周 Mock 数据，走真实管道；生产拒绝执行）

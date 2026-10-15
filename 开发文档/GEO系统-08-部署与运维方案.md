@@ -353,6 +353,7 @@ maxmemory 1gb
 - [ ] **OSS 截图桶、备份桶都设为私有**（禁止公共读写）；应用与备份各用一个 RAM 子账号，只给最小权限（截图访问方式见《技术方案》§5，备份见 §11.1）
 - [ ] 回调路径不写任何日志（§10）
 - [ ] `.env` 中 `MFA_ENCRYPTION_KEY`、`BACKUP_AGE_RECIPIENT`（备份公钥）已配置；**备份私钥不在服务器上**
+- [ ] **大模型（M3）**：`.env` 配 `ANTHROPIC_API_KEY`（或国内模型的 `LLM_OPENAI_COMPAT`），生产环境不能用 Mock（配成 mock 启动即失败）；部署后 `python -m app.cli sync-prompts` 导入 prompt 基线、`python -m app.cli llm-smoke` 冒烟（每个路由各调一次，打印模型、耗时、token 与成本；会产生极少量费用）。`system_setting.llm_prices` 里的汇率按实际修正
 - [ ] 定期检查宝塔面板安全更新
 
 ---
