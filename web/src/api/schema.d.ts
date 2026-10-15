@@ -284,6 +284,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/guideline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Guideline */
+        get: operations["get_guideline_api_admin_workspaces__workspace_id__brands__brand_id__guideline_get"];
+        /** Put Guideline */
+        put: operations["put_guideline_api_admin_workspaces__workspace_id__brands__brand_id__guideline_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Documents */
+        get: operations["list_documents_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_get"];
+        put?: never;
+        /** Create Document */
+        post: operations["create_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-documents/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Document */
+        post: operations["upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Document */
+        get: operations["get_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Document */
+        delete: operations["delete_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-documents/{document_id}/reprocess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reprocess Document */
+        post: operations["reprocess_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__reprocess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description 与文章生成同一套检索，用来检查知识库能不能被找到。
+         */
+        get: operations["search_api_admin_workspaces__workspace_id__brands__brand_id__kb_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor-configs": {
         parameters: {
             query?: never;
@@ -2221,6 +2329,16 @@ export interface components {
             /** Top3 */
             top3: number;
         };
+        /** Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post */
+        Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post: {
+            /**
+             * File
+             * @description txt / md / docx / pdf
+             */
+            file: string;
+            /** Title */
+            title?: string | null;
+        };
         /** BrandBrief */
         BrandBrief: {
             /** Id */
@@ -3017,6 +3135,35 @@ export interface components {
             sample: components["schemas"]["SampleOut"];
             top3_rate: components["schemas"]["RateOut"];
         };
+        /** GuidelineIn */
+        GuidelineIn: {
+            /**
+             * Forbidden Words
+             * @description 禁用表述：生成时禁止、检测时标红
+             */
+            forbidden_words?: string[];
+            /**
+             * Must Include
+             * @description 文章里必须出现的说法
+             */
+            must_include?: string[];
+            /**
+             * Tone
+             * @description 怎么称呼、什么语气、必须带的资质声明
+             */
+            tone?: string | null;
+        };
+        /** GuidelineOut */
+        GuidelineOut: {
+            /** Forbidden Words */
+            forbidden_words: string[];
+            /** Must Include */
+            must_include: string[];
+            /** Tone */
+            tone: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3086,6 +3233,169 @@ export interface components {
              * Task Id
              * Format: uuid
              */
+            task_id: string;
+        };
+        /** KbChunkOut */
+        KbChunkOut: {
+            /** Content */
+            content: string;
+            /**
+             * Embedded
+             * @description 是否已有当前模型的向量
+             */
+            embedded: boolean;
+            /** Heading */
+            heading: string | null;
+            /** Index */
+            index: number;
+            /** Token Count */
+            token_count: number | null;
+        };
+        /** KbDocumentCreated */
+        KbDocumentCreated: {
+            document: components["schemas"]["KbDocumentOut"];
+            /** Task Id */
+            task_id: string;
+        };
+        /** KbDocumentDetail */
+        KbDocumentDetail: {
+            /** Chars */
+            chars: number;
+            /** Chunk Count */
+            chunk_count: number;
+            /** Chunks */
+            chunks: components["schemas"]["KbChunkOut"][];
+            /** Content */
+            content: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Error
+             * @description 失败原因，或成功时的提示（截断、向量化失败暂按关键词检索）
+             */
+            error: string | null;
+            /** Id */
+            id: number;
+            /** Source Type */
+            source_type: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Url */
+            url: string | null;
+        };
+        /** KbDocumentIn */
+        KbDocumentIn: {
+            /** Content */
+            content?: string | null;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "url" | "manual";
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** KbDocumentList */
+        KbDocumentList: {
+            /** Allowed Extensions */
+            allowed_extensions: string[];
+            /** Items */
+            items: components["schemas"]["KbDocumentOut"][];
+            /** Max Upload Mb */
+            max_upload_mb: number;
+            search: components["schemas"]["KbSearchStatus"];
+        };
+        /** KbDocumentOut */
+        KbDocumentOut: {
+            /** Chars */
+            chars: number;
+            /** Chunk Count */
+            chunk_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Error
+             * @description 失败原因，或成功时的提示（截断、向量化失败暂按关键词检索）
+             */
+            error: string | null;
+            /** Id */
+            id: number;
+            /** Source Type */
+            source_type: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Url */
+            url: string | null;
+        };
+        /** KbHitOut */
+        KbHitOut: {
+            /** Chunk Id */
+            chunk_id: number;
+            /** Content */
+            content: string;
+            /** Document Id */
+            document_id: number;
+            /** Heading */
+            heading: string | null;
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
+        };
+        /** KbSearchOut */
+        KbSearchOut: {
+            /** Hits */
+            hits: components["schemas"]["KbHitOut"][];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "vector" | "keyword" | "empty";
+            /** Note */
+            note: string | null;
+        };
+        /** KbSearchStatus */
+        KbSearchStatus: {
+            /** Chunks */
+            chunks: number;
+            /** Embedded Chunks */
+            embedded_chunks: number;
+            /**
+             * Embedding Model
+             * @description 当前生效的 embedding 模型；null = 没配，按关键词检索
+             */
+            embedding_model: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "vector" | "keyword" | "empty";
+        };
+        /** KbTaskOut */
+        KbTaskOut: {
+            /** Task Id */
             task_id: string;
         };
         /** KeywordEvalOut */
@@ -5314,6 +5624,312 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_guideline_api_admin_workspaces__workspace_id__brands__brand_id__guideline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuidelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_guideline_api_admin_workspaces__workspace_id__brands__brand_id__guideline_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuidelineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuidelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_documents_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbDocumentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbDocumentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbDocumentCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbDocumentCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                document_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbDocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                document_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reprocess_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__reprocess_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                document_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbTaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_admin_workspaces__workspace_id__brands__brand_id__kb_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                /** @description 目标词，逗号分隔 */
+                keywords?: string | null;
+                k?: number;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSearchOut"];
+                };
             };
             /** @description Validation Error */
             422: {

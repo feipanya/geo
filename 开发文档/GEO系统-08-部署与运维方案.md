@@ -424,6 +424,7 @@ location /api/ {
     proxy_pass http://127.0.0.1:8000;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 12m;                  # 知识库上传单个文件上限 10 MB（M4），留出表单开销；默认 1m 会直接 413
 }
 ```
 

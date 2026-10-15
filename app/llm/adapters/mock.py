@@ -6,10 +6,12 @@ dict 项原样作为输出（测试业务侧对模型输出的校验）。
 """
 
 import json
+import math
 import threading
+import zlib
 from typing import Any
 
-from app.llm.base import LLMRefusal, LLMRequest, LLMResponse, LLMServerError, LLMTimeout
+from app.llm.base import EmbedResponse, LLMRefusal, LLMRequest, LLMResponse, LLMServerError, LLMTimeout
 
 MOCK_MODEL_SUFFIX = ""  # 实际服务的模型名与请求一致，便于测试按路由断言
 
@@ -54,6 +56,25 @@ class MockLLM:
             text = "不是 JSON 的输出" if behavior == "invalid" else _output(task, req)
         return LLMResponse(text=text, model=req.model, input_tokens=prompt_len // 2, output_tokens=len(text) // 2,
                            stop_reason="end_turn")  # fmt: skip
+
+    def embed(self, model: str, texts: list[str], dimensions: int) -> EmbedResponse:
+        """确定性向量：字与相邻两字哈希进各维再归一化。字面相近的文本向量也相近，检索测试才有意义。
+        故障注入用 script("embed", [...])。"""
+        behavior = _next("embed")
+        if behavior == "timeout":
+            raise LLMTimeout("模拟 embedding 超时")
+        if behavior == "server_error":
+            raise LLMServerError("模拟 embedding 503")
+        return EmbedResponse([_vector(t, dimensions) for t in texts], sum(len(t) for t in texts) // 2)
+
+
+def _vector(text: str, dimensions: int) -> list[float]:
+    vec = [0.0] * dimensions
+    chars = [c for c in text.lower() if not c.isspace()]
+    for gram in chars + ["".join(p) for p in zip(chars, chars[1:], strict=False)]:
+        vec[zlib.crc32(gram.encode()) % dimensions] += 1.0
+    norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+    return [v / norm for v in vec]
 
 
 def _output(task: str, req: LLMRequest) -> str:

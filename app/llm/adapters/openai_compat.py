@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from app.llm.base import LLMError, LLMRequest, LLMResponse, LLMServerError, LLMTimeout
+from app.llm.base import EmbedResponse, LLMError, LLMRequest, LLMResponse, LLMServerError, LLMTimeout
 
 
 class OpenAICompatAdapter:
@@ -19,6 +19,34 @@ class OpenAICompatAdapter:
             headers={"Authorization": f"Bearer {api_key}"},
         )  # fmt: skip
 
+    def _post(self, path: str, body: dict[str, Any], model: str) -> dict[str, Any]:
+        try:
+            resp = self.client.post(path, json=body)
+        except httpx.TimeoutException as exc:
+            raise LLMTimeout(f"{model} 超时") from exc
+        except httpx.HTTPError as exc:
+            raise LLMServerError(f"{model} 连接失败：{type(exc).__name__}") from exc
+        if resp.status_code == 429 or resp.status_code >= 500:
+            raise LLMServerError(f"{model} 返回 {resp.status_code}")
+        if resp.status_code >= 400:
+            raise LLMError(f"{model} 返回 {resp.status_code}：{resp.text[:300]}")
+        try:
+            return json.loads(resp.text)
+        except ValueError as exc:
+            raise LLMServerError(f"{model} 返回了无法解析的响应") from exc
+
+    def embed(self, model: str, texts: list[str], dimensions: int) -> EmbedResponse:
+        """/embeddings：OpenAI 兼容接口的标准格式，按 index 还原输入顺序。"""
+        body = {"model": model, "input": texts, "dimensions": dimensions, "encoding_format": "float"}
+        data = self._post("/embeddings", body, model)
+        try:
+            items = sorted(data["data"], key=lambda d: d["index"])
+            vectors = [[float(x) for x in item["embedding"]] for item in items]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise LLMServerError(f"{model} 返回了无法解析的向量") from exc
+        usage = data.get("usage") or {}
+        return EmbedResponse(vectors, int(usage.get("prompt_tokens") or usage.get("total_tokens") or 0))
+
     def complete(self, req: LLMRequest) -> LLMResponse:
         messages = ([{"role": "system", "content": req.system}] if req.system else []) + list(req.messages)
         body: dict[str, Any] = {"model": req.model, "messages": messages, "max_tokens": req.max_tokens, "stream": False}
@@ -26,21 +54,11 @@ class OpenAICompatAdapter:
             body["temperature"] = req.temperature
         if req.json_schema is not None:
             body["response_format"] = {"type": "json_object"}
+        data = self._post("/chat/completions", body, req.model)
         try:
-            resp = self.client.post("/chat/completions", json=body)
-        except httpx.TimeoutException as exc:
-            raise LLMTimeout(f"{req.model} 超时") from exc
-        except httpx.HTTPError as exc:
-            raise LLMServerError(f"{req.model} 连接失败：{type(exc).__name__}") from exc
-        if resp.status_code == 429 or resp.status_code >= 500:
-            raise LLMServerError(f"{req.model} 返回 {resp.status_code}")
-        if resp.status_code >= 400:
-            raise LLMError(f"{req.model} 返回 {resp.status_code}：{resp.text[:300]}")
-        try:
-            data = json.loads(resp.text)
             choice = data["choices"][0]
             text = choice["message"]["content"] or ""
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
+        except (KeyError, IndexError, TypeError) as exc:
             raise LLMServerError(f"{req.model} 返回了无法解析的响应") from exc
         usage = data.get("usage") or {}
         if choice.get("finish_reason") == "length":

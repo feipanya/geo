@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     # {"deepseek": {"base_url": "...", "api_key": "..."}}，路由里的 provider 名即这里的键
     llm_openai_compat: dict[str, CompatEndpoint] = Field(default_factory=dict)
     llm_timeout_seconds: float = Field(default=120, gt=0, le=600)  # 非流式：归因带思考时单次可能要一两分钟
+    # 向量检索（《开发执行方案》§4.3）：EMBEDDING_PROVIDER 是 LLM_OPENAI_COMPAT 里的配置名，地址与密钥复用。
+    # 不配 = 知识库检索退化为关键词匹配，功能不断；开发与 CI 的 Mock 后端总是可用
+    embedding_provider: str | None = None
+    embedding_model: str = "text-embedding-v3"
 
     # 截图存储：生产必须是 oss；local 只给开发用（B-17）
     storage_backend: Literal["oss", "local"] = "local"
@@ -107,6 +111,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _production_rules(self) -> "Settings":
+        if self.embedding_provider and self.embedding_provider not in self.llm_openai_compat:
+            raise ValueError(f"EMBEDDING_PROVIDER={self.embedding_provider}，但 LLM_OPENAI_COMPAT 里没有这个配置名")
         if self.env is not Env.PRODUCTION:
             return self
         if self.geo_provider is None:

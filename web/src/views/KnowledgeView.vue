@@ -1,12 +1,24 @@
 <script setup lang="ts">
 // B-21 客户知识库基础：品牌别名、竞品（含域名，用于信源三色）、自有内容域名清单（四象限的前提）
-import { reactive, ref } from "vue";
+// F-01（M4）：品牌口径与禁用语、知识库文档（RAG）。三块分页签，页签记在网址上便于从别处直接跳过来
+import { computed, reactive, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { ApiError, api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import GuidelineCard from "../components/GuidelineCard.vue";
+import KbDocuments from "../components/KbDocuments.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
+import { canEditKnowledge } from "../lib/session";
 
 const { path } = useBrand();
+const route = useRoute();
+const router = useRouter();
+const TABS = [["basic", "基本信息"], ["guideline", "品牌口径"], ["docs", "知识库文档"]] as const;
+type Tab = (typeof TABS)[number][0];
+const tab = computed<Tab>(() => (TABS.some(([k]) => k === route.query.tab) ? (route.query.tab as Tab) : "basic"));
+const editable = computed(() => canEditKnowledge(path.value.workspace_id));
+const setTab = (k: Tab) => router.replace({ query: { ...route.query, tab: k === "basic" ? undefined : k } });
 const P = "/api/admin/workspaces/{workspace_id}/brands/{brand_id}" as const;
 const aliases = useAsync(() => unwrap(api.GET(`${P}/aliases`, { params: { path: path.value } })));
 const competitors = useAsync(() => unwrap(api.GET(`${P}/competitors`, { params: { path: path.value } })));
@@ -45,7 +57,13 @@ const PLATFORM: Record<string, string> = { official_site: "官网", wechat_mp: "
 
 <template>
   <div>
-    <div class="page-head"><h1>客户知识库</h1><p class="sub">改了竞品域名或自有域名，历史信源的三色会立即重算</p></div>
+    <div class="page-head"><h1>客户知识库</h1><p class="sub">改了竞品域名或自有域名，历史信源的三色会立即重算；品牌口径与知识库文档供文章生成使用</p></div>
+    <div class="tabs" role="tablist">
+      <button v-for="[k, label] in TABS" :key="k" role="tab" :aria-selected="tab === k" :class="{ on: tab === k }" @click="setTab(k)">{{ label }}</button>
+    </div>
+    <GuidelineCard v-if="tab === 'guideline'" :can-edit="editable" />
+    <KbDocuments v-else-if="tab === 'docs'" :can-edit="editable" />
+    <template v-else>
     <p v-if="error" class="notice err" role="alert">{{ error }}</p>
     <div class="grid grid-2">
       <div class="card">
@@ -101,6 +119,7 @@ const PLATFORM: Record<string, string> = { official_site: "官网", wechat_mp: "
         <button>添加竞品</button>
       </form>
     </div>
+    </template>
   </div>
 </template>
 

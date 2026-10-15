@@ -121,12 +121,12 @@
 | GET | `.../brands/{id}/competitors/discovered` — ★ 竞品自动发现（M3）：`allRankings` 里出现过、还没登记的品牌，按出现次数排 |
 | POST | `.../brands/{id}/competitors/discovered/resolve` — `{name, decision: confirm \| ignore}`（M3） |
 | GET/POST/DELETE | `.../brands/{id}/owned-domains` — ★ 自有域名清单 |
-| GET/PUT | `.../brands/{id}/guideline` — 品牌口径与禁用语（M4：`tone`、`must_include[]`、`forbidden_words[]`，整体覆盖保存） |
+| GET/PUT | `.../brands/{id}/guideline` — 品牌口径与禁用语（M4 已实现：`tone`、`must_include[]`、`forbidden_words[]`，整体覆盖保存；两个列表去空白去重，同一说法既必须又禁用 400） |
 | GET/POST | `.../brands/{id}/kb-documents` — 知识库文档列表 / 新建（M4：JSON 建「链接」或「手填」两类，返回文档与入库任务的 `task_id`） |
 | POST | `.../brands/{id}/kb-documents/upload` — 上传文件（M4：multipart，txt / md / docx / pdf，单个 ≤ 10 MB；同一品牌下内容相同的文档 409 并给出已有文档） |
 | GET/DELETE | `.../brands/{id}/kb-documents/{document_id}` — 详情（抽取出的文本、切块）/ 删除（连同切块） |
 | POST | `.../brands/{id}/kb-documents/{document_id}/reprocess` — 重新切分与嵌入（M4，异步） |
-| GET | `.../brands/{id}/kb-search?q=` — 知识库试检索（M4：与文章生成用同一套 RAG，返回片段、得分与检索方式 `vector` / `keyword`） |
+| GET | `.../brands/{id}/kb-search?q=&keywords=&k=` — 知识库试检索（M4：与文章生成用同一套 RAG，返回片段、得分与检索方式 `vector` / `keyword` / `empty`，退化为关键词时给出原因）<br>（M4 已实现本节知识库全部端点；列表同时返回检索方式与有向量的切块数；链接抓取失败、内容与已有文档重复时，文档状态为 `failed` 并写明原因） |
 
 ### 客户方向分析
 

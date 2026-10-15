@@ -1461,6 +1461,33 @@
     "title": "BoardRow",
     "type": "object"
    },
+   "Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "description": "txt / md / docx / pdf",
+      "title": "File",
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post",
+    "type": "object"
+   },
    "BrandBrief": {
     "properties": {
      "id": {
@@ -4038,6 +4065,90 @@
     "title": "GroupMetrics",
     "type": "object"
    },
+   "GuidelineIn": {
+    "properties": {
+     "forbidden_words": {
+      "description": "禁用表述：生成时禁止、检测时标红",
+      "items": {
+       "type": "string"
+      },
+      "title": "Forbidden Words",
+      "type": "array"
+     },
+     "must_include": {
+      "description": "文章里必须出现的说法",
+      "items": {
+       "type": "string"
+      },
+      "title": "Must Include",
+      "type": "array"
+     },
+     "tone": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "怎么称呼、什么语气、必须带的资质声明",
+      "title": "Tone"
+     }
+    },
+    "title": "GuidelineIn",
+    "type": "object"
+   },
+   "GuidelineOut": {
+    "properties": {
+     "forbidden_words": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Forbidden Words",
+      "type": "array"
+     },
+     "must_include": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Must Include",
+      "type": "array"
+     },
+     "tone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tone"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "required": [
+     "tone",
+     "must_include",
+     "forbidden_words",
+     "updated_at"
+    ],
+    "title": "GuidelineOut",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -4204,6 +4315,478 @@
      "task_id"
     ],
     "title": "JobOut",
+    "type": "object"
+   },
+   "KbChunkOut": {
+    "properties": {
+     "content": {
+      "title": "Content",
+      "type": "string"
+     },
+     "embedded": {
+      "description": "是否已有当前模型的向量",
+      "title": "Embedded",
+      "type": "boolean"
+     },
+     "heading": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heading"
+     },
+     "index": {
+      "title": "Index",
+      "type": "integer"
+     },
+     "token_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Token Count"
+     }
+    },
+    "required": [
+     "index",
+     "heading",
+     "content",
+     "token_count",
+     "embedded"
+    ],
+    "title": "KbChunkOut",
+    "type": "object"
+   },
+   "KbDocumentCreated": {
+    "properties": {
+     "document": {
+      "$ref": "#/components/schemas/KbDocumentOut"
+     },
+     "task_id": {
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document",
+     "task_id"
+    ],
+    "title": "KbDocumentCreated",
+    "type": "object"
+   },
+   "KbDocumentDetail": {
+    "properties": {
+     "chars": {
+      "title": "Chars",
+      "type": "integer"
+     },
+     "chunk_count": {
+      "title": "Chunk Count",
+      "type": "integer"
+     },
+     "chunks": {
+      "items": {
+       "$ref": "#/components/schemas/KbChunkOut"
+      },
+      "title": "Chunks",
+      "type": "array"
+     },
+     "content": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Content"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "失败原因，或成功时的提示（截断、向量化失败暂按关键词检索）",
+      "title": "Error"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "source_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Type"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "source_type",
+     "url",
+     "status",
+     "chunk_count",
+     "chars",
+     "error",
+     "created_at",
+     "updated_at",
+     "content",
+     "chunks"
+    ],
+    "title": "KbDocumentDetail",
+    "type": "object"
+   },
+   "KbDocumentIn": {
+    "properties": {
+     "content": {
+      "anyOf": [
+       {
+        "maxLength": 300000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Content"
+     },
+     "source_type": {
+      "enum": [
+       "url",
+       "manual"
+      ],
+      "title": "Source Type",
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "source_type"
+    ],
+    "title": "KbDocumentIn",
+    "type": "object"
+   },
+   "KbDocumentList": {
+    "properties": {
+     "allowed_extensions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Extensions",
+      "type": "array"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/KbDocumentOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "max_upload_mb": {
+      "title": "Max Upload Mb",
+      "type": "integer"
+     },
+     "search": {
+      "$ref": "#/components/schemas/KbSearchStatus"
+     }
+    },
+    "required": [
+     "items",
+     "search",
+     "allowed_extensions",
+     "max_upload_mb"
+    ],
+    "title": "KbDocumentList",
+    "type": "object"
+   },
+   "KbDocumentOut": {
+    "properties": {
+     "chars": {
+      "title": "Chars",
+      "type": "integer"
+     },
+     "chunk_count": {
+      "title": "Chunk Count",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "失败原因，或成功时的提示（截断、向量化失败暂按关键词检索）",
+      "title": "Error"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "source_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Type"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "source_type",
+     "url",
+     "status",
+     "chunk_count",
+     "chars",
+     "error",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "KbDocumentOut",
+    "type": "object"
+   },
+   "KbHitOut": {
+    "properties": {
+     "chunk_id": {
+      "title": "Chunk Id",
+      "type": "integer"
+     },
+     "content": {
+      "title": "Content",
+      "type": "string"
+     },
+     "document_id": {
+      "title": "Document Id",
+      "type": "integer"
+     },
+     "heading": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heading"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "chunk_id",
+     "document_id",
+     "title",
+     "heading",
+     "content",
+     "score"
+    ],
+    "title": "KbHitOut",
+    "type": "object"
+   },
+   "KbSearchOut": {
+    "properties": {
+     "hits": {
+      "items": {
+       "$ref": "#/components/schemas/KbHitOut"
+      },
+      "title": "Hits",
+      "type": "array"
+     },
+     "mode": {
+      "enum": [
+       "vector",
+       "keyword",
+       "empty"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "required": [
+     "mode",
+     "note",
+     "hits"
+    ],
+    "title": "KbSearchOut",
+    "type": "object"
+   },
+   "KbSearchStatus": {
+    "properties": {
+     "chunks": {
+      "title": "Chunks",
+      "type": "integer"
+     },
+     "embedded_chunks": {
+      "title": "Embedded Chunks",
+      "type": "integer"
+     },
+     "embedding_model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "当前生效的 embedding 模型；null = 没配，按关键词检索",
+      "title": "Embedding Model"
+     },
+     "mode": {
+      "enum": [
+       "vector",
+       "keyword",
+       "empty"
+      ],
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mode",
+     "embedding_model",
+     "chunks",
+     "embedded_chunks"
+    ],
+    "title": "KbSearchStatus",
+    "type": "object"
+   },
+   "KbTaskOut": {
+    "properties": {
+     "task_id": {
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id"
+    ],
+    "title": "KbTaskOut",
     "type": "object"
    },
    "KeywordEvalOut": {
@@ -10657,6 +11240,618 @@
     "summary": "Cancel Content Task",
     "tags": [
      "operation"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/guideline": {
+   "get": {
+    "operationId": "get_guideline_api_admin_workspaces__workspace_id__brands__brand_id__guideline_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GuidelineOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Guideline",
+    "tags": [
+     "knowledge"
+    ]
+   },
+   "put": {
+    "operationId": "put_guideline_api_admin_workspaces__workspace_id__brands__brand_id__guideline_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GuidelineIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GuidelineOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Put Guideline",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-documents": {
+   "get": {
+    "operationId": "list_documents_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KbDocumentList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Documents",
+    "tags": [
+     "knowledge"
+    ]
+   },
+   "post": {
+    "operationId": "create_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KbDocumentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KbDocumentCreated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Document",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-documents/upload": {
+   "post": {
+    "operationId": "upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KbDocumentCreated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upload Document",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-documents/{document_id}": {
+   "delete": {
+    "operationId": "delete_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Document Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Document",
+    "tags": [
+     "knowledge"
+    ]
+   },
+   "get": {
+    "operationId": "get_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Document Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KbDocumentDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Document",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-documents/{document_id}/reprocess": {
+   "post": {
+    "operationId": "reprocess_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents__document_id__reprocess_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Document Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KbTaskOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Reprocess Document",
+    "tags": [
+     "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/kb-search": {
+   "get": {
+    "description": "与文章生成同一套检索，用来检查知识库能不能被找到。",
+    "operationId": "search_api_admin_workspaces__workspace_id__brands__brand_id__kb_search_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 500,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "description": "目标词，逗号分隔",
+      "in": "query",
+      "name": "keywords",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 500,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "目标词，逗号分隔",
+       "title": "Keywords"
+      }
+     },
+     {
+      "in": "query",
+      "name": "k",
+      "required": false,
+      "schema": {
+       "default": 6,
+       "maximum": 20,
+       "minimum": 1,
+       "title": "K",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KbSearchOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Search",
+    "tags": [
+     "knowledge"
     ]
    }
   },

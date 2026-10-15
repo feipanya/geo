@@ -109,3 +109,53 @@ class Question(Base):
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = created_at_column()
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BrandGuideline(Base):
+    """品牌口径与禁用语（《管理端功能设计》§3.1）：文章生成与审核前检测都读它。每个品牌一条。"""
+
+    __tablename__ = "brand_guideline"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    brand_id: Mapped[int] = mapped_column(BigInteger)
+    tone: Mapped[str | None] = mapped_column(Text)
+    must_include: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    forbidden_words: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    updated_at: Mapped[datetime] = created_at_column()
+
+
+class KbDocument(Base):
+    """知识库文档（F-01）：只存抽取出的文本，原文件不留存；切块与向量在 kb_chunk。"""
+
+    __tablename__ = "kb_document"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    brand_id: Mapped[int] = mapped_column(BigInteger)
+    title: Mapped[str] = mapped_column(Text)
+    source_type: Mapped[str | None] = mapped_column(Text)  # upload / url / manual
+    url: Mapped[str | None] = mapped_column(Text)
+    content: Mapped[str | None] = mapped_column(Text)
+    content_hash: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default="pending")  # pending / processing / ready / failed
+    chunk_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = created_at_column()
+
+
+class KbChunk(Base):
+    """切块。向量列 embedding 不映射：读写都走 SQL（`CAST(:v AS vector)`、`<=>`），不为它引入 pgvector 包。"""
+
+    __tablename__ = "kb_chunk"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    document_id: Mapped[int] = mapped_column(BigInteger)
+    chunk_index: Mapped[int] = mapped_column(Integer)
+    heading: Mapped[str | None] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text)
+    token_count: Mapped[int | None] = mapped_column(Integer)
+    embedding_model: Mapped[str | None] = mapped_column(Text)

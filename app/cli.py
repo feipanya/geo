@@ -216,6 +216,18 @@ def cmd_llm_smoke(_: argparse.Namespace) -> None:
         raise SystemExit(f"{failed} 个路由冒烟失败")
 
 
+def cmd_reembed(args: argparse.Namespace) -> None:
+    """配好 / 换了（同维度的）embedding 模型后，给知识库里还没有当前模型向量的切块补上（会产生少量费用）。"""
+    from app.services.knowledge import documents
+
+    r = documents.reembed(limit_documents=args.limit)
+    if r.model_id is None:
+        raise SystemExit("没有配置 EMBEDDING_PROVIDER：知识库按关键词检索，无需补嵌")
+    print(f"embedding 模型 {r.model_id}：补嵌 {r.documents} 份文档、{r.chunks} 个切块；失败 {r.failed} 份")
+    if r.failed:
+        raise SystemExit(f"{r.failed} 份文档补嵌失败，稍后重跑")
+
+
 COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "check-balance": (cmd_check_balance, "查余额（每 6 小时）：不足告警，归零暂停提交，恢复后自动解除"),
     "reconcile": (cmd_reconcile, "每日对账：本地成本与供应商对账汇总比对，差异超 1% 告警"),
@@ -234,6 +246,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "evaluate-alerts": (cmd_evaluate_alerts, "指标类告警每日评估：提及率骤降、负面新增、竞品反超、服务期到期"),
     "sync-prompts": (cmd_sync_prompts, "把 app/prompts/ 的 prompt 基线导入数据库（已存在的版本跳过）"),
     "llm-smoke": (cmd_llm_smoke, "大模型冒烟：每个路由的主模型各调用一次（部署后跑，会产生极少量费用）"),
+    "reembed": (cmd_reembed, "知识库补嵌：没有当前 embedding 模型向量的切块补上（配好或换了模型后跑）"),
 }
 
 
@@ -260,6 +273,8 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--id", type=int, required=True)
         if name == "reconcile":
             p.add_argument("--date", help="YYYY-MM-DD，默认昨天（北京时间）")
+        if name == "reembed":
+            p.add_argument("--limit", type=int, help="最多处理多少份文档，默认全部")
         if name == "measure-price":
             p.add_argument("--platforms", required=True, help="逗号分隔，如 doubao,yuanbao,deepseek")
             p.add_argument("--modes", default="search,reasoning_search")

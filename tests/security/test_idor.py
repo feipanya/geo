@@ -16,6 +16,7 @@ from app.db.models import (
     Brand,
     BrandAlias,
     Competitor,
+    KbDocument,
     OwnedDomain,
     Question,
     QuestionCandidate,
@@ -58,6 +59,14 @@ def victim(make_workspace):
             ),
             "question_id": Question(workspace_id=ws_b, brand_id=brand.id, text="B 的问题", tier="core"),
             "candidate_id": QuestionCandidate(workspace_id=ws_b, brand_id=brand.id, text="B 的候选问题"),
+            "document_id": KbDocument(
+                workspace_id=ws_b,
+                brand_id=brand.id,
+                title="B 文档",
+                source_type="manual",
+                content="B 的资料",
+                status="ready",
+            ),
             "article_url_id": ArticleUrl(
                 workspace_id=ws_b,
                 brand_id=brand.id,

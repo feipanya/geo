@@ -25,6 +25,12 @@ class LLMResponse:
     stop_reason: str | None = None
 
 
+@dataclass(frozen=True)
+class EmbedResponse:
+    vectors: list[list[float]]  # 与输入顺序一致
+    input_tokens: int
+
+
 class LLMError(Exception):
     """retryable：同一模型再试一次可能成功（超时、限流、服务端错误、网络断开）。"""
 

@@ -46,10 +46,12 @@ geo/
 │   │                            #   / analysis（四象限、检索词、作品引用）/ overview（跨客户总览）/ workspaces
 │   │                            #   / operation（运营中心规则摘要与建议、内容任务）/ attribution（归因预生成）
 │   │                            #   / competition / media / effect / candidates / rewrites（改写模式）/ corrections
-│   │                            #   / llm_admin / ops（任务与队列）/ alert_admin / system_admin / health ...
+│   │                            #   / llm_admin / ops（任务与队列）/ alert_admin / system_admin / health
+│   │                            #   / knowledge/（M4：抽取、切分、入库与嵌入、RAG 检索）...
 │   ├── tasks/                   # Celery 任务：薄壳，只调 services
 │   └── core/                    # money / timeutil / urlnorm / logging / errors / ratelimit（令牌桶）
 │                                #   / storage（OSS 走 S3 兼容接口，开发用本地目录）/ heartbeat / locks（跨进程互斥）
+│                                #   / safe_fetch（抓取用户填的网址，防 SSRF）
 ├── migrations/                  # Alembic，按《数据库设计》§8 编号
 │   ├── sql/                     # 每个迁移的 up / down SQL；DDL 块与《数据库设计》逐字一致
 │   └── versions/                # 001–012，只负责执行对应 SQL 文件
@@ -233,6 +235,18 @@ cli ──▶ services
 | 告警规则只按「启用中」查 | 停用一条规则时，`raise_alert` 查不到它就按默认静默期照常推送，**界面上的「停用」什么都没停** | 先找最具体的那条规则（客户级优先，不论是否启用），停用就不记录不推送；critical 级（余额耗尽）不受停用影响（有测试，已反向验证） |
 | 用「缺必填字段」的数据测「多余字段会被拒绝」 | 缺字段本来就会失败，`extra="forbid"` 拿掉后测试照样通过（反向验证时发现） | 用「合法字段 + 一个拼错的键」测 |
 | 两个接口模块里有同名的 Pydantic 模型（`PlatformOut`、`TaskOut`） | OpenAPI 把它们改名成 `app__api__…__PlatformOut`，前端原来引用的类型名悄悄消失，类型检查才报错 | 新模型按用途起名（`DictPlatformOut`、`TaskCreatedOut`）；生成类型后检查 `schema.d.ts` 里没有 `app__api__` 开头的名字 |
+
+### M4 实际踩到
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| 抓取用户填的网址时直接 `httpx.get(url)` | 服务器可被当跳板读内网：数据库、Redis、云厂商元数据地址（169.254.169.254）；只校验一次域名还会被 DNS 重绑定绕过，跟随跳转也会绕过 | `app/core/safe_fetch.py`：解析出的每个地址都必须是公网地址，**直接连校验过的 IP**（`Host` 头与 TLS 证书校验仍用原域名，httpx 的 `sni_hostname`）；不自动跟随跳转、每一跳重新校验；只许默认端口；`trust_env=False` 不走代理（有测试，已反向验证） |
+| API 在请求事务里建好文档再 `.delay` 派发任务 | 测试里 Celery 同步执行，任务另开连接读不到还没提交的行；生产里任务也可能先于提交被 Worker 取走 | 服务层自己开会话写入并提交，API 拿到 id 后再派发（沿用手动补跑的做法） |
+| 必填的查询参数（`?q=`） | 「本客户 + 别人的品牌」的越权用例先撞上参数校验返回 400，不是要求的 404 | 查询参数给默认值，`brand_or_404` 之后再校验并返回 422 |
+| 又一次出现同名 Pydantic 模型（`TaskOut`） | 与 M3 同一个坑：OpenAPI 把两边都改成 `app__api__…` | `scripts/export_openapi.py` 发现改名直接失败（CI 前端检查会跑它）；知识库的模型统一加 `Kb` 前缀 |
+| 为向量列引入 pgvector 的 Python 包 | 多一个依赖，只为一列 | 不映射向量列，读写都走 SQL：`CAST(:v AS vector)`、`<=>` |
+| 部分切块有向量、部分没有时照样走向量检索 | 没向量的切块整片检索不到，而且没人察觉 | 品牌下全部可用切块都有当前模型的向量才用向量检索，否则整体按关键词，并在试检索与列表上注明原因 |
+| Playwright 用中文路径 `setInputFiles` | 文件没选上（`files.length == 0`），页面提示「请选择文件」，看起来像前端的 bug | 验收脚本改用内存文件对象（`{name, mimeType, buffer}`）传中文文件名 |
 
 ### 跨境与前端
 
@@ -671,7 +685,7 @@ result = llm.run(task_type="attribution", variables={...},
 
 - [x] 迁移 013：知识库与切块补列、方向分析依据、问题分类、候选池接入语义扩展、文章生成与检测列、修改快照、排期补列与唯一约束、prompt 版本绑定模型、异步任务类型、`backup_record`；M4 默认路由与联网搜索 / embedding 单价（《数据库设计》§4 ⑩）
 - [x] 五份 prompt 基线：`article_gen`、`ai_detect`、`expand`、`classify`、`direction`（《Prompt 设计规范》§3.3 – §3.7，与文档逐字一致）
-- [ ] F-01 知识库：上传（txt / md / docx / pdf）、链接抓取、手填 → 抽取纯文本 → 切分 → 嵌入（异步 `kb_ingest`）；同一份资料不重复入库；上传处提示「只收录网上可公开获取的资料」；品牌口径与禁用语
+- [x] F-01 知识库：上传（txt / md / docx / pdf）、链接抓取（防 SSRF：只连校验过的公网 IP、每一跳重新校验）、手填 → 抽取纯文本 → 切分 → 嵌入（异步 `kb_ingest`）；同一份资料不重复入库；上传处提示「只收录网上可公开获取的资料」；品牌口径与禁用语；`embed()` 与 Mock 向量、向量 / 关键词两种检索与试检索；`reembed` 补嵌、`llm-smoke` 含 embedding
 - [ ] F-02 方向分析（联网搜索、每次存新版本）+ 一键转核心词；核心词管理（衍生问题数、分类）
 - [ ] F-03 语义扩展进候选池；F-04 相似度去重（入池前去重 + 已有问题的去重建议）；候选分类与层级建议
 - [ ] F-05 文章生成：四种入口（运营建议 / 检索词缺口 / 负面词 / 手动）都带上下文；在已有内容任务上直接生成；prompt 版本与模型记在文章上
@@ -705,6 +719,7 @@ result = llm.run(task_type="attribution", variables={...},
 - [ ] 向供应商确认 `consumerTaskId` 去重 / 查询能力（决定 §3.5 的最终方案）
 - [ ] 核对余额不足的错误码、对账汇总接口的口径（按任务日期还是扣费时间，影响跨零点任务的对账差异）
 - [ ] M2 有意简化、后续补齐：缺口「一键建选题」与负面词「生成应对内容」等 M4 文章生成；检索词聚合表 `search_keyword_stat`、`diagnosis`、`source_platform_weight` 目前现算，数据量上来、查询变慢再启用；人工校正快捷键；跨客户的校正队列（目前按品牌）；服务期到期的主动告警（目前进总览待办）
+- [ ] 推荐追问的短链解析（B-18，`polling.short_link_resolver`）跟随跳转时没有内网地址校验：只对白名单里的短链域名发 HEAD、不回传内容，风险低；接入真实数据后改用 `safe_fetch` 的同一套校验
 - [ ] 负面率标红阈值 20% 已确认（2026-10-13）；个别行业负面讨论天然偏多的客户，在 `alert_rule.negative_spike.threshold.max_rate` 里单独覆盖
 
 ---

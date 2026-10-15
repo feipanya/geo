@@ -76,3 +76,8 @@ export function canCreateTasks(wsId: number): boolean {
   const roles = workspaceById(wsId)?.roles ?? [];
   return roles.includes("owner") || roles.includes("operator");
 }
+
+/** 能否改知识库与品牌口径（后端 EDIT_KNOWLEDGE：owner / operator）。审核员与客户只读。 */
+export function canEditKnowledge(wsId: number): boolean {
+  return canCreateTasks(wsId);
+}

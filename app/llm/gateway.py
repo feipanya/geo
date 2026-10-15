@@ -19,13 +19,22 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from app.config import get_settings
 from app.core.logging import get_logger
 from app.core.timeutil import biz_date, utcnow
 from app.db.models import CostRecord, DailyCostSummary, LlmCallLog, LlmRouteConfig, PromptTemplate, SystemSetting
 from app.db.session import system_session
 from app.llm import prompts
 from app.llm.adapters import get_adapter
-from app.llm.base import LLMError, LLMFailed, LLMNotConfigured, LLMRefusal, LLMRequest, LLMResponse
+from app.llm.base import (
+    EmbedResponse,
+    LLMError,
+    LLMFailed,
+    LLMNotConfigured,
+    LLMRefusal,
+    LLMRequest,
+    LLMResponse,
+)
 from app.llm.schemas import structured_schema
 
 log = get_logger(__name__)
@@ -242,6 +251,89 @@ def run(
     raise LLMFailed(f"{task_type} 调用失败（主模型与备用模型都没成功）：{last_error}")
 
 
+# ---- Embedding（《开发执行方案》§4.3） -----------------------------------------------
+
+EMBED_DIM = 1024  # 与 kb_chunk.embedding vector(1024) 一致；换维度要走迁移
+EMBED_BATCH = 10  # 百炼 text-embedding-v3 单次最多 10 条
+
+
+@dataclass
+class EmbedResult:
+    vectors: list[list[float]]
+    model_id: str  # provider/model，写进 kb_chunk.embedding_model
+    input_tokens: int
+    cost: Decimal | None
+
+
+def embedding_model_id() -> str | None:
+    """当前生效的 embedding 模型（provider/model）；None = 没配，检索退化为关键词。Mock 后端总是可用。"""
+    settings = get_settings()
+    if settings.effective_llm_backend == "mock":
+        return f"mock/{settings.embedding_model}"
+    if not settings.embedding_provider:
+        return None
+    return f"{settings.embedding_provider}/{settings.embedding_model}"
+
+
+def _embed_adapter(provider: str):
+    settings = get_settings()
+    if provider == "mock":
+        from app.llm.adapters.mock import MockLLM
+
+        return MockLLM()
+    endpoint = settings.llm_openai_compat.get(provider)
+    if endpoint is None:
+        raise LLMNotConfigured(f"EMBEDDING_PROVIDER={provider}，但 LLM_OPENAI_COMPAT 里没有它的地址与密钥")
+    from app.llm.adapters.openai_compat import OpenAICompatAdapter
+
+    return OpenAICompatAdapter(endpoint.base_url, endpoint.api_key.get_secret_value(), settings.llm_timeout_seconds)
+
+
+def embed(texts: list[str], *, workspace_id: int | None = None, ref: tuple[str, int] | None = None) -> EmbedResult:
+    """分批调用，每批可重试的错误再试一次；整次调用记一条 llm_call_log（task_type='embed'）与成本。
+    任一批最终失败即整体失败（LLMFailed），不返回半截结果。调用期间不持有数据库连接。"""
+    model_id = embedding_model_id()
+    if model_id is None:
+        raise LLMNotConfigured("没有配置 EMBEDDING_PROVIDER，知识库检索按关键词进行")
+    provider, model = model_id.split("/", 1)
+    target = Target(provider, model)
+    adapter = _embed_adapter(provider)
+    started = time.monotonic()
+    vectors: list[list[float]] = []
+    tokens = 0
+
+    def record(status: str, error: str | None) -> Decimal | None:
+        cost = price_of(load_prices(), provider, model, tokens, 0) if tokens else None
+        if tokens and cost is None and provider != "mock":
+            log.warning("llm_price_missing", provider=provider, model=model)
+        _record(task_type="embed", target=target, prompt_version=None, usage=(tokens, 0), cost=cost,
+                latency_ms=int((time.monotonic() - started) * 1000), status=status, error=error,
+                workspace_id=workspace_id, ref=ref)  # fmt: skip
+        return cost
+
+    for i in range(0, len(texts), EMBED_BATCH):
+        batch = texts[i : i + EMBED_BATCH]
+        resp: EmbedResponse | None = None
+        for attempt in (1, 2):
+            try:
+                resp = adapter.embed(model, batch, EMBED_DIM)
+                break
+            except LLMError as exc:
+                if exc.retryable and attempt == 1:
+                    continue
+                record("error", str(exc))
+                raise LLMFailed(f"embedding 调用失败：{exc}") from exc
+        assert resp is not None
+        tokens += resp.input_tokens
+        if len(resp.vectors) != len(batch) or any(len(v) != EMBED_DIM for v in resp.vectors):
+            problem = f"返回 {len(resp.vectors)} 条向量（应为 {len(batch)} 条、每条 {EMBED_DIM} 维）"
+            record("invalid", problem)
+            raise LLMFailed(f"embedding 返回不符合要求：{problem}")
+        vectors.extend(resp.vectors)
+    cost = record("ok", None) if texts else None
+    return EmbedResult(vectors, model_id, tokens, cost)
+
+
 def _result(task_type, resp, data, target, prompt, totals, cost, attempts, fallback_used) -> LLMResult:
     return LLMResult(
         task_type=task_type, text=resp.text, data=data, provider=target.provider, model=resp.model,
@@ -294,4 +386,15 @@ def smoke() -> list[SmokeResult]:
                 workspace_id=None, ref=None)  # fmt: skip
         out.append(SmokeResult(task_type, target.provider, resp.model, True, latency, resp.input_tokens,
                                resp.output_tokens, cost, None))  # fmt: skip
+    if (model_id := embedding_model_id()) is not None:  # 向量检索配了才测；没配是正常状态（退化为关键词检索）
+        provider, model = model_id.split("/", 1)
+        started = time.monotonic()
+        try:
+            r = embed(["冒烟测试"])
+        except LLMError as exc:
+            out.append(SmokeResult("embed", provider, model, False, int((time.monotonic() - started) * 1000), 0, 0,
+                                   None, str(exc)))  # fmt: skip
+        else:
+            out.append(SmokeResult("embed", provider, model, True, int((time.monotonic() - started) * 1000),
+                                   r.input_tokens, 0, r.cost, None))  # fmt: skip
     return out
