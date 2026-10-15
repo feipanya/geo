@@ -4,6 +4,7 @@
 import { computed, ref } from "vue";
 import { ApiError, api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportPng from "../components/ExportPng.vue";
 import FilterBar from "../components/FilterBar.vue";
 import MeterBar from "../components/MeterBar.vue";
 import { useAsync } from "../lib/async";
@@ -61,7 +62,7 @@ const maxShare = computed(() => Math.max(0.01, ...(s.data.value?.board ?? []).ma
     <AsyncState :s="s" :empty="!s.data.value?.valid_answers" empty-text="这个窗口还没有检测数据">
       <template v-if="s.data.value">
         <div class="card table-wrap">
-          <h2>出现率排行</h2>
+          <div class="spread"><h2>出现率排行</h2><ExportPng name="竞品出现率排行" /></div>
           <table class="data">
             <thead><tr><th>品牌</th><th>出现率</th><th class="r">平均名次</th><th class="r">第 1 名</th><th class="r">前 3 名</th><th class="r">排在本品前</th></tr></thead>
             <tbody>

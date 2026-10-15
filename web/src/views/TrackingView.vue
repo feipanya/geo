@@ -4,6 +4,7 @@ import { reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ApiError, api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportPng from "../components/ExportPng.vue";
 import Sparkbars from "../components/Sparkbars.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
@@ -67,7 +68,7 @@ const MILESTONES = [["referenced", "首次被搜到"], ["cited", "首次被引�
       <div class="row"><button class="primary">登记</button><span v-if="error" class="notice err">{{ error }}</span></div>
     </form>
     <div v-if="lag.data.value?.articles" class="card table-wrap" style="margin-bottom: 12px">
-      <h2>收录滞后期（按平台，{{ lag.data.value.articles }} 篇填了发布时间的文章）</h2>
+      <div class="spread"><h2>收录滞后期（按平台，{{ lag.data.value.articles }} 篇填了发布时间的文章）</h2><ExportPng name="收录滞后期" /></div>
       <table class="data">
         <thead><tr><th>平台</th><th v-for="[k, label] in MILESTONES" :key="k" class="r">{{ label }}（中位数）</th></tr></thead>
         <tbody>

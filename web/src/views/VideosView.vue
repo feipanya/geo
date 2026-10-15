@@ -3,6 +3,7 @@
 import { computed, ref } from "vue";
 import { api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportPng from "../components/ExportPng.vue";
 import FilterBar from "../components/FilterBar.vue";
 import MeterBar from "../components/MeterBar.vue";
 import { useAsync } from "../lib/async";
@@ -40,7 +41,7 @@ const totalRefs = computed(() => Object.values(s.data.value?.sources ?? {}).redu
         </div>
         <div class="grid grid-2" style="margin-top: 12px">
           <div class="card table-wrap">
-            <h2>各平台</h2>
+            <div class="spread"><h2>各平台</h2><ExportPng name="视频各平台" /></div>
             <table class="data">
               <thead><tr><th>平台</th><th>带视频的回答</th><th class="r">视频引用</th><th>主要来源</th></tr></thead>
               <tbody>
@@ -54,7 +55,7 @@ const totalRefs = computed(() => Object.values(s.data.value?.sources ?? {}).redu
             </table>
           </div>
           <div class="card table-wrap">
-            <h2>视频来源（全部平台）</h2>
+            <div class="spread"><h2>视频来源（全部平台）</h2><ExportPng name="视频来源" /></div>
             <p v-if="!totalRefs" class="muted">没有视频引用</p>
             <table v-else class="data">
               <tbody>

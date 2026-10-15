@@ -13,7 +13,7 @@ from app.api.deps import ActorDep, OwnerDep
 from app.core.errors import NotFound
 from app.core.money import to_api_str
 from app.core.timeutil import biz_date
-from app.services import alert_admin, ops
+from app.services import alert_admin, corrections, ops, system_admin
 from app.tasks import monitor as monitor_tasks
 
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -280,3 +280,58 @@ def alert_logs(
 ) -> list[AlertLogOut]:
     rows = alert_admin.list_logs(days=days, level=level, workspace_id=workspace_id, limit=limit)
     return [AlertLogOut(**r.__dict__) for r in rows]
+
+
+# ---- 跨客户人工校正队列（E-14） -------------------------------------------------------------
+
+
+class CrossQueueItem(BaseModel):
+    id: int
+    run_date: date
+    workspace_id: int
+    workspace_name: str
+    brand_id: int
+    brand_name: str
+    question: str
+    platform_code: str
+    platform_name: str
+    answer_text: str | None
+    mention_context: str | None
+    mention_position: int | None
+    sentiment: str | None
+    llm_filled: list[str] | None
+    highlight_own: list[str]
+    highlight_competitors: list[str]
+
+
+class CrossQueueOut(BaseModel):
+    items: list[CrossQueueItem]
+    unreviewed_total: int
+
+
+@router.get("/corrections/queue")
+def cross_client_queue(
+    _owner: OwnerDep,
+    days: int = Query(default=7, ge=1, le=90),
+    size: int = Query(default=20, ge=1, le=100),
+    platforms: str | None = Query(default=None, description="逗号分隔的平台代码"),
+) -> CrossQueueOut:
+    """跨客户随机抽检：每周质量抽检 SOP 一次抽全部在服客户。校正仍提交到各品牌下的校正端点。"""
+    wanted = [p.strip() for p in platforms.split(",") if p.strip()] if platforms else None
+    total, items = corrections.cross_client(biz_date(), days, size, wanted)
+    names = {p.code: p.name for p in system_admin.platforms()}  # 含已停用的平台：历史回答照样要显示名字
+    return CrossQueueOut(
+        unreviewed_total=total,
+        items=[
+            CrossQueueItem(
+                id=it.answer.id, run_date=it.answer.run_date, workspace_id=it.answer.workspace_id,
+                workspace_name=it.workspace_name, brand_id=it.answer.brand_id, brand_name=it.brand_name,
+                question=it.question, platform_code=it.answer.platform_code,
+                platform_name=names.get(it.answer.platform_code, it.answer.platform_code),
+                answer_text=it.answer.answer_text, mention_context=it.answer.mention_context,
+                mention_position=it.answer.mention_position, sentiment=it.answer.sentiment,
+                llm_filled=it.answer.llm_filled, highlight_own=it.own_terms, highlight_competitors=it.competitor_terms,
+            )
+            for it in items
+        ],
+    )  # fmt: skip

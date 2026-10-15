@@ -416,6 +416,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/corrections/accuracy-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Correction Accuracy Trend
+         * @description E-15 准确率趋势：按平台 × 周（按回答的检测日期分周），供应商判定与本地补算分开。
+         *
+         *     默认截止到该品牌最近有数据的一天。某平台持续偏低就调整权重或加一层本地复核。
+         */
+        get: operations["correction_accuracy_trend_api_admin_workspaces__workspace_id__brands__brand_id__monitor_corrections_accuracy_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/corrections/queue": {
         parameters: {
             query?: never;
@@ -804,7 +826,7 @@ export interface paths {
         };
         /**
          * Keyword Graph
-         * @description 词频排行 + 平台对比表（MVP 简化形态，词云与改写模式分析后置）。
+         * @description 词频排行（前端另以词云呈现）、平台改写对比、改写模式分析（各平台检索词的修饰模式占比 + 规则结论）。
          */
         get: operations["keyword_graph_api_admin_workspaces__workspace_id__brands__brand_id__search_keywords_graph_get"];
         put?: never;
@@ -1208,6 +1230,26 @@ export interface paths {
         head?: never;
         /** Update Alert Rule */
         patch: operations["update_alert_rule_api_system_alert_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/system/corrections/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cross Client Queue
+         * @description 跨客户随机抽检：每周质量抽检 SOP 一次抽全部在服客户。校正仍提交到各品牌下的校正端点。
+         */
+        get: operations["cross_client_queue_api_system_corrections_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/system/cost/summary": {
@@ -1723,6 +1765,20 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** AccuracyCell */
+        AccuracyCell: {
+            /** Accuracy */
+            accuracy: number | null;
+            /** Changed */
+            changed: number;
+            /** Reviewed */
+            reviewed: number;
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+        };
         /** AccuracyRow */
         AccuracyRow: {
             /** Accuracy */
@@ -1737,6 +1793,29 @@ export interface components {
             platform_name: string;
             /** Reviewed */
             reviewed: number;
+        };
+        /** AccuracyTrendOut */
+        AccuracyTrendOut: {
+            /** Field */
+            field: string;
+            /** Rows */
+            rows: components["schemas"]["AccuracyTrendRow"][];
+            /** Weeks */
+            weeks: string[];
+        };
+        /** AccuracyTrendRow */
+        AccuracyTrendRow: {
+            /**
+             * Judge
+             * @enum {string}
+             */
+            judge: "provider" | "llm";
+            /** Platform Code */
+            platform_code: string;
+            /** Platform Name */
+            platform_name: string;
+            /** Weeks */
+            weeks: components["schemas"]["AccuracyCell"][];
         };
         /** ActionIn */
         ActionIn: {
@@ -2504,6 +2583,51 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** CrossQueueItem */
+        CrossQueueItem: {
+            /** Answer Text */
+            answer_text: string | null;
+            /** Brand Id */
+            brand_id: number;
+            /** Brand Name */
+            brand_name: string;
+            /** Highlight Competitors */
+            highlight_competitors: string[];
+            /** Highlight Own */
+            highlight_own: string[];
+            /** Id */
+            id: number;
+            /** Llm Filled */
+            llm_filled: string[] | null;
+            /** Mention Context */
+            mention_context: string | null;
+            /** Mention Position */
+            mention_position: number | null;
+            /** Platform Code */
+            platform_code: string;
+            /** Platform Name */
+            platform_name: string;
+            /** Question */
+            question: string;
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /** Sentiment */
+            sentiment: string | null;
+            /** Workspace Id */
+            workspace_id: number;
+            /** Workspace Name */
+            workspace_name: string;
+        };
+        /** CrossQueueOut */
+        CrossQueueOut: {
+            /** Items */
+            items: components["schemas"]["CrossQueueItem"][];
+            /** Unreviewed Total */
+            unreviewed_total: number;
+        };
         /** CrossWorkspaceOut */
         CrossWorkspaceOut: {
             /** Anomalies */
@@ -2998,8 +3122,14 @@ export interface components {
         };
         /** KeywordGraphOut */
         KeywordGraphOut: {
+            /** Insights */
+            insights: string[];
             /** Keywords */
             keywords: components["schemas"]["KeywordStat"][];
+            /** Patterns */
+            patterns: components["schemas"]["PatternDef"][];
+            /** Platform Patterns */
+            platform_patterns: components["schemas"]["PlatformPatternOut"][];
             /** Platforms */
             platforms: {
                 [key: string]: string;
@@ -3435,6 +3565,13 @@ export interface components {
             /** Owner Type */
             owner_type: string;
         };
+        /** PatternDef */
+        PatternDef: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** PlatformCitation */
         PlatformCitation: {
             /** Cited */
@@ -3481,6 +3618,23 @@ export interface components {
             name: string;
             /** Supports Reasoning */
             supports_reasoning: boolean;
+        };
+        /** PlatformPatternOut */
+        PlatformPatternOut: {
+            /** Answers */
+            answers: number;
+            /** Avg Length */
+            avg_length: number;
+            /** Avg Per Answer */
+            avg_per_answer: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Keywords */
+            keywords: number;
+            /** Platform Code */
+            platform_code: string;
         };
         /** PlatformTop */
         PlatformTop: {
@@ -3695,6 +3849,10 @@ export interface components {
             question: string;
             /** Question Id */
             question_id: number;
+            /** Shared */
+            shared: string[];
+            /** Union */
+            union: number;
         };
         /** QueueItem */
         QueueItem: {
@@ -3702,6 +3860,8 @@ export interface components {
             answer_text: string | null;
             /** Id */
             id: number;
+            /** Llm Filled */
+            llm_filled: string[] | null;
             /** Mention Context */
             mention_context: string | null;
             /** Mention Position */
@@ -5456,6 +5616,42 @@ export interface operations {
             };
         };
     };
+    correction_accuracy_trend_api_admin_workspaces__workspace_id__brands__brand_id__monitor_corrections_accuracy_trend_get: {
+        parameters: {
+            query?: {
+                weeks?: number;
+                field?: "mention_position" | "sentiment";
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccuracyTrendOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     correction_queue_api_admin_workspaces__workspace_id__brands__brand_id__monitor_corrections_queue_get: {
         parameters: {
             query?: {
@@ -7122,6 +7318,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cross_client_queue_api_system_corrections_queue_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                size?: number;
+                /** @description 逗号分隔的平台代码 */
+                platforms?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrossQueueOut"];
                 };
             };
             /** @description Validation Error */

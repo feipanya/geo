@@ -184,10 +184,10 @@
 | GET | `.../brands/{id}/monitor/competitors` | 竞品排名 + 正负面关键词标签（M3）：本品按有效值（校正优先），竞品按 `allRankings`；负面词带「生成应对内容」入口 |
 | GET | `.../monitor/sources` | 信源分析 —— 并入 `tracking/platform-weights`（M3） |
 | GET | `.../brands/{id}/monitor/videos` | 视频统计 + 结论式提示（M3）：结论按规则生成，如「豆包 96% 的视频引用来自抖音」 |
-| GET | `.../brands/{id}/monitor/corrections/accuracy-trend` | 校正准确率趋势，按平台 × 周（M3，E-15） |
+| GET | `.../brands/{id}/monitor/corrections/accuracy-trend?weeks=12&field=mention_position&end=` | 校正准确率趋势，按平台 × 周（M3 已实现，E-15）：按回答的检测日期分周，默认截止到该品牌最近有数据的一天；供应商判定与本地模型补算（`judge = provider / llm`）分开；没有抽检的周 `accuracy` 为 null，不是 0 |
 | POST | `.../brands/{id}/monitor/answers/{answer_id}/correct` | 人工校正（M2）：`{field, value, note}`；提交与原判定相同的值 = 确认无误，计入准确率 |
 
-> 人工校正原计划放在 `/api/system/corrections/*`（仅 owner）。实现时改到品牌下（2026-10-13 确认）：reviewer、operator 也有校正权限（`correct_answer`），按客户作用域走 RLS 更稳妥。跨客户的校正队列等有需要再加。
+> 人工校正原计划放在 `/api/system/corrections/*`（仅 owner）。实现时改到品牌下（2026-10-13 确认）：reviewer、operator 也有校正权限（`correct_answer`），按客户作用域走 RLS 更稳妥。跨客户的校正队列 M3 已加在 `/api/system/corrections/queue`（仅 owner，只抽试用 / 正式 / 暂停中的客户），校正照样提交到各品牌下的端点。
 
 **`answers/{id}` 的信源部分**（三色标记在后端算，前端只渲染）：
 
@@ -242,7 +242,7 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `.../brands/{id}/search-keywords/graph` | **★ 检索词图谱**（M2）：词频排行 + 同一问题在各平台的改写词 |
+| GET | `.../brands/{id}/search-keywords/graph` | **★ 检索词图谱**（M2）：词频排行 + 同一问题在各平台的改写词；M3 增加改写模式分析（`platform_patterns`：各平台检索词命中推荐 / 对比 / 评测 / 价格 / 年份 / 方法 / 本品名 / 竞品名 / 照搬原问题的个数，分母是该平台检索词总数；`insights`：规则结论，样本 ≥ 20 且高出其他平台平均 15 个百分点才写；每个问题的 `shared` / `union` 跨平台重合度） |
 | GET | `.../brands/{id}/search-keywords/gaps` | **★ 内容缺口**（M2）：高频但信源里从没出现过我的内容、也没有文章以它为目标的检索词 |
 | POST | `.../search-keywords/{kw}/to-article` | 缺口一键建选题（M4，随文章生成上线） |
 | GET | `.../brands/{id}/tracking/articles` | 作品引用追踪列表（M2）：被搜到 / 被引用 / 被引率 / 收录滞后期 / 每日被引 |
@@ -290,7 +290,7 @@
 | Prompt 与模型 | `GET/POST /api/system/prompts`<br>`POST /api/system/prompts/{id}/activate`<br>`GET /api/system/llm-routes`（M3 已实现，只读；`PUT` 随 M4 的 H-14）<br>`GET /api/system/llm-usage`（M3：按任务 × 模型的调用、token、成本、失败数） |
 | 告警规则 | `GET/POST /api/system/alert-rules`、`PATCH/DELETE /api/system/alert-rules/{rule_id}`（M3 已实现：全局规则 + 按客户覆盖，同一客户同类型一条；阈值按规则类型严格校验，拼错的键也拒绝；全局规则只能停用不能删除，409。`GET` 同时返回各类型阈值字段的 JSON Schema 与可选渠道）<br>`GET /api/system/alert-logs?days=&level=&workspace_id=`（M3 已实现） |
 | 任务与队列 | `GET /api/system/tasks`（M3：今日执行概况，按客户 × 平台）<br>`GET /api/system/tasks/failed`（M3）<br>`POST /api/system/tasks/{provider_task_id}/retry` **★**（M3）· `POST /api/system/tasks/retry-batch`<br>`POST /api/system/tasks/enqueue`（M3：某客户某层立即跑一次）<br>`GET /api/system/queue/stats`（M3）<br>`GET /api/system/tasks/pending-timeout` **★ 跨境回调丢失信号**（M3）<br>（M3 已实现以上全部。重试：已拿到供应商任务号的重新轮询拉取，没拿到的沿用原 ID 重提，返回 `repoll` / `resubmit` / `already_completed`；手动入队请求体 `{ws_id, brand_id?, tier, run_date?}`，照样过配额闸并写审计） |
-| 人工校正 | `GET /api/system/corrections/queue`（M3：跨客户随机抽检队列，校正仍走品牌下的端点）<br>准确率趋势见 §5 `monitor/corrections/accuracy-trend` |
+| 人工校正 | `GET /api/system/corrections/queue?days=&size=&platforms=`（M3 已实现：跨客户随机抽检队列，每条带客户、品牌与高亮词，校正仍走品牌下的端点）<br>准确率趋势见 §5 `monitor/corrections/accuracy-trend` |
 | 审计日志 | `GET /api/system/audit-logs`（按用户/客户/时间/操作搜索）<br>`GET /api/system/audit-logs/export` |
 | 数据与运维 | `GET /api/system/partitions`<br>`POST /api/system/partitions/create`<br>`GET /api/system/backups`<br>`GET /api/system/health`（M3 已实现：磁盘、内存、数据库、Redis 与队列、轮询与提交，每项 `ok` / `warn` / `error` + 说明；备份与计划任务由外部心跳服务盯，不在这里）<br>`GET/PUT /api/system/settings`<br>`GET/POST /api/system/dicts/platforms`、`PATCH /api/system/dicts/platforms/{code}`，`GET/PUT /api/system/dicts/regions`、`GET/PUT /api/system/dicts/industries`（M3 已实现，H-19；地域与行业整体覆盖保存，存 `system_setting`） |
 

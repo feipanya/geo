@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportPng from "../components/ExportPng.vue";
 import QuadrantBar from "../components/QuadrantBar.vue";
 import Sparkbars from "../components/Sparkbars.vue";
 import { useAsync } from "../lib/async";
@@ -60,12 +61,12 @@ async function remove() {
         </div>
         <div class="grid grid-2" style="margin-top: 12px">
           <div class="card">
-            <h2>每日被引用次数</h2>
+            <div class="spread"><h2>每日被引用次数</h2><ExportPng name="每日被引用次数" /></div>
             <Sparkbars :values="cited" :labels="s.data.value.daily.map((d) => shortDate(d.run_date))" unit="次" />
             <p class="muted small">{{ s.data.value.window.start }} — {{ s.data.value.window.end }}</p>
           </div>
           <div class="card">
-            <h2>四象限（{{ s.data.value.quadrant_scope === "target_question" ? "目标问题的回答" : "全部问题的回答" }}）</h2>
+            <div class="spread"><h2>四象限（{{ s.data.value.quadrant_scope === "target_question" ? "目标问题的回答" : "全部问题的回答" }}）</h2><ExportPng name="作品四象限" /></div>
             <QuadrantBar :cells="s.data.value.quadrants" legend />
             <div class="row num" style="margin-top: 8px"><span v-for="(n, q) in s.data.value.quadrants" :key="q" class="tag">{{ QUADRANT_LABEL[q] }} {{ n }}</span></div>
           </div>

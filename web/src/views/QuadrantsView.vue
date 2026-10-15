@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportPng from "../components/ExportPng.vue";
 import FilterBar from "../components/FilterBar.vue";
 import QuadrantBar from "../components/QuadrantBar.vue";
 import { useAsync } from "../lib/async";
@@ -47,7 +48,7 @@ function drill(q: string) {
           </div>
         </div>
         <div class="card table-wrap" style="margin-top: 12px">
-          <h2>按平台</h2>
+          <div class="spread"><h2>按平台</h2><ExportPng name="四象限按平台" /></div>
           <div class="overall"><span class="muted small">整体</span><QuadrantBar :cells="overallCells" legend /></div>
           <table class="data">
             <thead><tr><th>平台</th><th style="width: 40%">构成</th><th v-for="q in ORDER" :key="q" class="r">{{ QUADRANT_LABEL[q] }}</th></tr></thead>
@@ -60,7 +61,7 @@ function drill(q: string) {
           </table>
         </div>
         <div class="card table-wrap" style="margin-top: 12px">
-          <h2>按问题（「没被搜到」占比高的排前面：最该补内容）</h2>
+          <div class="spread"><h2>按问题（「没被搜到」占比高的排前面：最该补内容）</h2><ExportPng name="四象限按问题" /></div>
           <table class="data">
             <thead><tr><th>问题</th><th style="width: 30%">构成</th><th v-for="q in ORDER" :key="q" class="r">{{ QUADRANT_LABEL[q] }}</th></tr></thead>
             <tbody>

@@ -35,6 +35,42 @@
     "title": "AcceptInvitationIn",
     "type": "object"
    },
+   "AccuracyCell": {
+    "properties": {
+     "accuracy": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accuracy"
+     },
+     "changed": {
+      "title": "Changed",
+      "type": "integer"
+     },
+     "reviewed": {
+      "title": "Reviewed",
+      "type": "integer"
+     },
+     "week": {
+      "format": "date",
+      "title": "Week",
+      "type": "string"
+     }
+    },
+    "required": [
+     "week",
+     "reviewed",
+     "changed",
+     "accuracy"
+    ],
+    "title": "AccuracyCell",
+    "type": "object"
+   },
    "AccuracyRow": {
     "properties": {
      "accuracy": {
@@ -78,6 +114,71 @@
      "accuracy"
     ],
     "title": "AccuracyRow",
+    "type": "object"
+   },
+   "AccuracyTrendOut": {
+    "properties": {
+     "field": {
+      "title": "Field",
+      "type": "string"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/AccuracyTrendRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "weeks": {
+      "items": {
+       "format": "date",
+       "type": "string"
+      },
+      "title": "Weeks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "field",
+     "weeks",
+     "rows"
+    ],
+    "title": "AccuracyTrendOut",
+    "type": "object"
+   },
+   "AccuracyTrendRow": {
+    "properties": {
+     "judge": {
+      "enum": [
+       "provider",
+       "llm"
+      ],
+      "title": "Judge",
+      "type": "string"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "weeks": {
+      "items": {
+       "$ref": "#/components/schemas/AccuracyCell"
+      },
+      "title": "Weeks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "platform_code",
+     "platform_name",
+     "judge",
+     "weeks"
+    ],
+    "title": "AccuracyTrendRow",
     "type": "object"
    },
    "ActionIn": {
@@ -2526,6 +2627,160 @@
     "title": "CountOut",
     "type": "object"
    },
+   "CrossQueueItem": {
+    "properties": {
+     "answer_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer Text"
+     },
+     "brand_id": {
+      "title": "Brand Id",
+      "type": "integer"
+     },
+     "brand_name": {
+      "title": "Brand Name",
+      "type": "string"
+     },
+     "highlight_competitors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Highlight Competitors",
+      "type": "array"
+     },
+     "highlight_own": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Highlight Own",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "llm_filled": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Filled"
+     },
+     "mention_context": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Context"
+     },
+     "mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Position"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentiment"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "run_date",
+     "workspace_id",
+     "workspace_name",
+     "brand_id",
+     "brand_name",
+     "question",
+     "platform_code",
+     "platform_name",
+     "answer_text",
+     "mention_context",
+     "mention_position",
+     "sentiment",
+     "llm_filled",
+     "highlight_own",
+     "highlight_competitors"
+    ],
+    "title": "CrossQueueItem",
+    "type": "object"
+   },
+   "CrossQueueOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CrossQueueItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "unreviewed_total": {
+      "title": "Unreviewed Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "unreviewed_total"
+    ],
+    "title": "CrossQueueOut",
+    "type": "object"
+   },
    "CrossWorkspaceOut": {
     "properties": {
      "anomalies": {
@@ -4059,11 +4314,32 @@
    },
    "KeywordGraphOut": {
     "properties": {
+     "insights": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Insights",
+      "type": "array"
+     },
      "keywords": {
       "items": {
        "$ref": "#/components/schemas/KeywordStat"
       },
       "title": "Keywords",
+      "type": "array"
+     },
+     "patterns": {
+      "items": {
+       "$ref": "#/components/schemas/PatternDef"
+      },
+      "title": "Patterns",
+      "type": "array"
+     },
+     "platform_patterns": {
+      "items": {
+       "$ref": "#/components/schemas/PlatformPatternOut"
+      },
+      "title": "Platform Patterns",
       "type": "array"
      },
      "platforms": {
@@ -4093,7 +4369,10 @@
      "platforms",
      "total_answers",
      "keywords",
-     "rewrites"
+     "rewrites",
+     "patterns",
+     "platform_patterns",
+     "insights"
     ],
     "title": "KeywordGraphOut",
     "type": "object"
@@ -5382,6 +5661,24 @@
     "title": "OwnerWeight",
     "type": "object"
    },
+   "PatternDef": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "label"
+    ],
+    "title": "PatternDef",
+    "type": "object"
+   },
    "PlatformCitation": {
     "properties": {
      "cited": {
@@ -5511,6 +5808,47 @@
      "supports_reasoning"
     ],
     "title": "PlatformOut",
+    "type": "object"
+   },
+   "PlatformPatternOut": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "avg_length": {
+      "title": "Avg Length",
+      "type": "number"
+     },
+     "avg_per_answer": {
+      "title": "Avg Per Answer",
+      "type": "number"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "keywords": {
+      "title": "Keywords",
+      "type": "integer"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform_code",
+     "answers",
+     "keywords",
+     "avg_per_answer",
+     "avg_length",
+     "counts"
+    ],
+    "title": "PlatformPatternOut",
     "type": "object"
    },
    "PlatformTop": {
@@ -6180,12 +6518,25 @@
      "question_id": {
       "title": "Question Id",
       "type": "integer"
+     },
+     "shared": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Shared",
+      "type": "array"
+     },
+     "union": {
+      "title": "Union",
+      "type": "integer"
      }
     },
     "required": [
      "question_id",
      "question",
-     "by_platform"
+     "by_platform",
+     "shared",
+     "union"
     ],
     "title": "QuestionRewrite",
     "type": "object"
@@ -6206,6 +6557,20 @@
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "llm_filled": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Filled"
      },
      "mention_context": {
       "anyOf": [
@@ -6267,7 +6632,8 @@
      "answer_text",
      "mention_context",
      "mention_position",
-     "sentiment"
+     "sentiment",
+     "llm_filled"
     ],
     "title": "QueueItem",
     "type": "object"
@@ -11069,6 +11435,108 @@
     ]
    }
   },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/corrections/accuracy-trend": {
+   "get": {
+    "description": "E-15 准确率趋势：按平台 × 周（按回答的检测日期分周），供应商判定与本地补算分开。\n\n默认截止到该品牌最近有数据的一天。某平台持续偏低就调整权重或加一层本地复核。",
+    "operationId": "correction_accuracy_trend_api_admin_workspaces__workspace_id__brands__brand_id__monitor_corrections_accuracy_trend_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "weeks",
+      "required": false,
+      "schema": {
+       "default": 12,
+       "maximum": 52,
+       "minimum": 2,
+       "title": "Weeks",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "field",
+      "required": false,
+      "schema": {
+       "default": "mention_position",
+       "enum": [
+        "mention_position",
+        "sentiment"
+       ],
+       "title": "Field",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccuracyTrendOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Correction Accuracy Trend",
+    "tags": [
+     "monitoring"
+    ]
+   }
+  },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/monitor/corrections/queue": {
    "get": {
     "description": "随机抽检：从近 N 天还没人看过的回答里随机抽 size 条（每周质量抽检 SOP 用）。",
@@ -13023,7 +13491,7 @@
   },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/search-keywords/graph": {
    "get": {
-    "description": "词频排行 + 平台对比表（MVP 简化形态，词云与改写模式分析后置）。",
+    "description": "词频排行（前端另以词云呈现）、平台改写对比、改写模式分析（各平台检索词的修饰模式占比 + 规则结论）。",
     "operationId": "keyword_graph_api_admin_workspaces__workspace_id__brands__brand_id__search_keywords_graph_get",
     "parameters": [
      {
@@ -14691,6 +15159,87 @@
      }
     ],
     "summary": "Update Alert Rule",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/corrections/queue": {
+   "get": {
+    "description": "跨客户随机抽检：每周质量抽检 SOP 一次抽全部在服客户。校正仍提交到各品牌下的校正端点。",
+    "operationId": "cross_client_queue_api_system_corrections_queue_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Size",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "逗号分隔的平台代码",
+      "in": "query",
+      "name": "platforms",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "逗号分隔的平台代码",
+       "title": "Platforms"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CrossQueueOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Cross Client Queue",
     "tags": [
      "system"
     ]

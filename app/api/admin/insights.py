@@ -22,7 +22,7 @@ from app.api.admin.common import (
 from app.api.admin.monitoring import WindowOut
 from app.api.deps import WorkspaceAccess, require
 from app.db.models import Article, Question
-from app.services import analysis, metrics
+from app.services import analysis, metrics, rewrites
 from app.services.metrics import Filters
 from app.services.permissions import Perm
 
@@ -133,6 +133,22 @@ class QuestionRewrite(BaseModel):
     question_id: int
     question: str
     by_platform: dict[str, list[str]]  # 同一问题在各平台被改写成的检索词（高频在前，各取前 5）
+    shared: list[str]  # 两个及以上平台都用过的词
+    union: int  # 各平台检索词并集的大小；重合度 = len(shared) / union
+
+
+class PatternDef(BaseModel):
+    key: str
+    label: str
+
+
+class PlatformPatternOut(BaseModel):
+    platform_code: str
+    answers: int
+    keywords: int  # 改写模式占比的分母
+    avg_per_answer: float
+    avg_length: float
+    counts: dict[str, int]  # 模式 → 命中的检索词数（一个词可命中多个模式）
 
 
 class KeywordGraphOut(BaseModel):
@@ -141,6 +157,9 @@ class KeywordGraphOut(BaseModel):
     total_answers: int
     keywords: list[KeywordStat]
     rewrites: list[QuestionRewrite]
+    patterns: list[PatternDef]
+    platform_patterns: list[PlatformPatternOut]
+    insights: list[str]  # 规则生成的改写模式结论，样本不足时为空
 
 
 @router.get("/search-keywords/graph")
@@ -153,7 +172,7 @@ def keyword_graph(
     platforms: str | None = None,
     limit: int = Query(default=50, ge=1, le=500),
 ) -> KeywordGraphOut:
-    """词频排行 + 平台对比表（MVP 简化形态，词云与改写模式分析后置）。"""
+    """词频排行（前端另以词云呈现）、平台改写对比、改写模式分析（各平台检索词的修饰模式占比 + 规则结论）。"""
     s = access.session
     brand_or_404(access, brand_id)
     f = _filters(access, brand_id, end, days, tiers, platforms)
@@ -176,9 +195,14 @@ def keyword_graph(
         if per_question
         else {}
     )
+    own_terms, comp_terms = analysis.brand_terms(s, brand_id)
+    report = rewrites.analyze(rows, texts, own_terms, comp_terms, names)
     return KeywordGraphOut(
         window=WindowOut(start=f.start, end=f.end),
         platforms={p: names.get(p, p) for p in seen_platforms},
+        patterns=[PatternDef(key=k, label=v) for k, v in rewrites.LABELS.items()],
+        platform_patterns=[PlatformPatternOut(**p.__dict__) for p in report.platforms],
+        insights=report.insights,
         total_answers=len({r.answer_id for r in rows}),
         keywords=[
             KeywordStat(
@@ -195,6 +219,8 @@ def keyword_graph(
                 question_id=qid,
                 question=texts.get(qid, str(qid)),
                 by_platform={p: [k for k, _ in c.most_common(5)] for p, c in sorted(plats.items())},
+                shared=report.overlaps[qid].shared,
+                union=report.overlaps[qid].union,
             )
             for qid, plats in sorted(per_question.items())
         ],  # fmt: skip

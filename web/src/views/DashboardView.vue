@@ -3,6 +3,7 @@
 import { ref } from "vue";
 import { api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportPng from "../components/ExportPng.vue";
 import FilterBar from "../components/FilterBar.vue";
 import SentimentBar from "../components/SentimentBar.vue";
 import StatTile from "../components/StatTile.vue";
@@ -56,7 +57,7 @@ const s = useAsync(
           <StatTile label="负面率（已提及回答）" :rate="s.data.value.negative_rate" :up-is-good="false" />
         </div>
         <div class="grid grid-2" style="margin-top: 12px">
-          <div class="card"><h2>情感分布</h2><SentimentBar :sentiment="s.data.value.sentiment" /></div>
+          <div class="card"><div class="spread"><h2>情感分布</h2><ExportPng name="情感分布" /></div><SentimentBar :sentiment="s.data.value.sentiment" /></div>
           <div v-if="s.data.value.control_baseline" class="card">
             <h2>对照组基线</h2>
             <p class="muted small">对照组不投放内容，不并入客户指标；它的变化就是大盘波动</p>
@@ -69,7 +70,7 @@ const s = useAsync(
         </div>
         <div class="grid grid-2" style="margin-top: 12px">
           <div v-for="g in [{ t: '按平台', rows: s.data.value.by_platform }, { t: '按层级', rows: s.data.value.by_tier }]" :key="g.t" class="card table-wrap">
-            <h2>{{ g.t }}</h2>
+            <div class="spread"><h2>{{ g.t }}</h2><ExportPng :name="`指标${g.t}`" /></div>
             <table class="data">
               <thead><tr><th></th><th class="r">提及率</th><th class="r">平均排名</th><th class="r">Top3</th><th class="r">负面率</th><th class="r">样本</th></tr></thead>
               <tbody>

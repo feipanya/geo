@@ -3,6 +3,7 @@
 import { computed, ref } from "vue";
 import { api, unwrap, type Schemas } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportPng from "../components/ExportPng.vue";
 import FilterBar from "../components/FilterBar.vue";
 import TrendChart, { type TrendPoint } from "../components/TrendChart.vue";
 import { useAsync } from "../lib/async";
@@ -52,6 +53,7 @@ const ticks = computed(() => (isRank.value ? undefined : [0, 0.25, 0.5, 0.75, 1]
     <AsyncState :s="s" :empty="!s.data.value?.points.some((p) => p.sample.valid > 0)" empty-text="这个时间段还没有检测数据" :rows="6">
       <template v-if="s.data.value">
         <div class="card">
+          <div class="export-row"><ExportPng :name="`${METRICS.find((m) => m.key === metric)?.label}趋势`" /></div>
           <div class="tabs" role="tablist">
             <button v-for="m in METRICS" :key="m.key" role="tab" :aria-selected="metric === m.key" :class="{ on: metric === m.key }" @click="metric = m.key">{{ m.label }}</button>
           </div>
@@ -89,4 +91,5 @@ const ticks = computed(() => (isRank.value ? undefined : [0, 0.25, 0.5, 0.75, 1]
 
 <style scoped>
 .small { font-size: 12px; }
+.export-row { display: flex; justify-content: flex-end; margin-bottom: 4px; }
 </style>

@@ -4,12 +4,13 @@
 环比用 7 日滚动并做显著性判定，完成率 < 90% 标「数据不完整」。一个页面一次请求拿全（I-01）。
 """
 
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import Date, case, func, select
 from sqlalchemy.orm import Session
 
 from app.api.admin.common import (
@@ -33,7 +34,7 @@ from app.db.models import (
     Question,
     RawAnswer,
 )
-from app.services import analysis, metrics, settings_store
+from app.services import analysis, corrections, metrics, settings_store
 from app.services.metrics import AE, Counts, Filters, answer_effective
 from app.services.permissions import Perm
 
@@ -607,8 +608,9 @@ class QueueItem(BaseModel):
     platform_name: str
     answer_text: str | None
     mention_context: str | None
-    mention_position: int | None  # 供应商判定
+    mention_position: int | None  # 供应商判定（或本地模型补算，见 llm_filled）
     sentiment: str | None
+    llm_filled: list[str] | None
 
 
 class QueueOut(BaseModel):
@@ -629,21 +631,8 @@ def correction_queue(
     """随机抽检：从近 N 天还没人看过的回答里随机抽 size 条（每周质量抽检 SOP 用）。"""
     s = access.session
     brand_or_404(access, brand_id)
-    end = biz_date()
-    reviewed = select(Correction.answer_id).where(Correction.run_date >= end - timedelta(days=days - 1))
-    q = (
-        select(RawAnswer, Question.text)
-        .join(Question, Question.id == RawAnswer.question_id)
-        .where(
-            RawAnswer.brand_id == brand_id,
-            RawAnswer.run_date.between(end - timedelta(days=days - 1), end),
-            RawAnswer.id.not_in(reviewed),
-            Question.tier != "control",
-        )
-    )
-    if p := csv_param(platforms):
-        q = q.where(RawAnswer.platform_code.in_(p))
-    unreviewed = s.scalar(select(func.count()).select_from(q.subquery())) or 0
+    q = corrections.unreviewed(biz_date(), days, brand_id=brand_id, platforms=csv_param(platforms))
+    unreviewed, sampled = corrections.sample(s, q, size)
     names = platform_names(s)
     own_terms, comp_terms = analysis.brand_terms(s, brand_id)
     items = [
@@ -657,8 +646,9 @@ def correction_queue(
             mention_context=ra.mention_context,
             mention_position=ra.mention_position,
             sentiment=ra.sentiment,
+            llm_filled=ra.llm_filled,
         )  # fmt: skip
-        for ra, text in s.execute(q.order_by(func.random()).limit(size))
+        for ra, text in sampled
     ]
     return QueueOut(items=items, highlight_own=own_terms, highlight_competitors=comp_terms, unreviewed_total=unreviewed)
 
@@ -672,15 +662,9 @@ class AccuracyRow(BaseModel):
     accuracy: float | None
 
 
-@router.get("/corrections/accuracy")
-def correction_accuracy(
-    access: CanView, brand_id: BrandId, days: int = Query(default=30, ge=1, le=365)
-) -> list[AccuracyRow]:
-    """供应商判定准确率 = 1 − 改判数 / 抽检数，按平台 × 字段。正式接客户前要求提及判定 > 90%（§J）。"""
-    s = access.session
-    brand_or_404(access, brand_id)
-    since = biz_date() - timedelta(days=days - 1)
-    latest = (
+def _latest_corrections(since: date):
+    """每条回答每个字段只取最新一次校正：同一判定改了又改，准确率只按最后的结论算。"""
+    return (
         select(
             Correction.answer_id, Correction.run_date, Correction.field, Correction.original_value,
             Correction.corrected_value,
@@ -692,6 +676,16 @@ def correction_accuracy(
         .where(Correction.run_date >= since)
         .subquery()
     )  # fmt: skip
+
+
+@router.get("/corrections/accuracy")
+def correction_accuracy(
+    access: CanView, brand_id: BrandId, days: int = Query(default=30, ge=1, le=365)
+) -> list[AccuracyRow]:
+    """供应商判定准确率 = 1 − 改判数 / 抽检数，按平台 × 字段。正式接客户前要求提及判定 > 90%（§J）。"""
+    s = access.session
+    brand_or_404(access, brand_id)
+    latest = _latest_corrections(biz_date() - timedelta(days=days - 1))
     changed = latest.c.original_value.is_distinct_from(latest.c.corrected_value)
     rows = s.execute(
         select(RawAnswer.platform_code, latest.c.field, func.count(), func.count().filter(changed))
@@ -712,3 +706,70 @@ def correction_accuracy(
         )  # fmt: skip
         for p, fld, n, c in rows
     ]
+
+
+class AccuracyCell(BaseModel):
+    week: date  # 周一（按回答的检测日期分周）
+    reviewed: int
+    changed: int
+    accuracy: float | None
+
+
+class AccuracyTrendRow(BaseModel):
+    platform_code: str
+    platform_name: str
+    judge: Literal["provider", "llm"]  # 被校正的是供应商判定，还是本地模型补算的判定（B-04）
+    weeks: list[AccuracyCell]
+
+
+class AccuracyTrendOut(BaseModel):
+    field: str
+    weeks: list[date]
+    rows: list[AccuracyTrendRow]
+
+
+@router.get("/corrections/accuracy-trend")
+def correction_accuracy_trend(
+    access: CanView,
+    brand_id: BrandId,
+    weeks: int = Query(default=12, ge=2, le=52),
+    field: Literal["mention_position", "sentiment"] = "mention_position",
+    end: date | None = None,
+) -> AccuracyTrendOut:
+    """E-15 准确率趋势：按平台 × 周（按回答的检测日期分周），供应商判定与本地补算分开。
+
+    默认截止到该品牌最近有数据的一天。某平台持续偏低就调整权重或加一层本地复核。
+    """
+    s = access.session
+    brand_or_404(access, brand_id)
+    last = end or metrics.latest_run_date(s, brand_id) or biz_date()
+    first = last - timedelta(days=last.weekday() + 7 * (weeks - 1))
+    latest = _latest_corrections(first)
+    changed = latest.c.original_value.is_distinct_from(latest.c.corrected_value)
+    week = func.date_trunc("week", latest.c.run_date).cast(Date).label("week")
+    judge = case((RawAnswer.llm_filled.any(latest.c.field), "llm"), else_="provider").label("judge")
+    rows = s.execute(
+        select(RawAnswer.platform_code, judge, week, func.count(), func.count().filter(changed))
+        .join(RawAnswer, (RawAnswer.id == latest.c.answer_id) & (RawAnswer.run_date == latest.c.run_date))
+        .where(latest.c.rn == 1, latest.c.field == field, RawAnswer.brand_id == brand_id)
+        .group_by(RawAnswer.platform_code, judge, week)
+    ).all()
+    names = platform_names(s)
+    all_weeks = [first + timedelta(days=7 * i) for i in range(weeks)]
+    cells: dict[tuple[str, str], dict[date, tuple[int, int]]] = defaultdict(dict)
+    for p, j, wk, n, c in rows:
+        cells[(p, j)][wk] = (n, c)
+    return AccuracyTrendOut(
+        field=field, weeks=all_weeks,
+        rows=[
+            AccuracyTrendRow(
+                platform_code=p, platform_name=names.get(p, p), judge=j,
+                weeks=[
+                    AccuracyCell(week=wk, reviewed=n, changed=c, accuracy=metrics.ratio(n - c, n))
+                    for wk in all_weeks
+                    for n, c in [by_week.get(wk, (0, 0))]
+                ],
+            )
+            for (p, j), by_week in sorted(cells.items())
+        ],
+    )  # fmt: skip

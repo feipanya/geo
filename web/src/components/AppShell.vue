@@ -17,6 +17,7 @@ const SYSTEM_NAV = [
   { to: "/system/tasks", label: "任务与队列" },
   { to: "/system/alerts", label: "告警规则" },
   { to: "/system/providers", label: "数据源与单价" },
+  { to: "/system/corrections", label: "跨客户校正队列" },
   { to: "/system/cost", label: "成本与服务费" },
   { to: "/system/health", label: "系统健康与大模型" },
   { to: "/system/dicts", label: "字典维护" },

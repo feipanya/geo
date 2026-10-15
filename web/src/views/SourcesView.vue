@@ -4,6 +4,7 @@
 import { computed, ref } from "vue";
 import { api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportPng from "../components/ExportPng.vue";
 import FilterBar from "../components/FilterBar.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
@@ -42,7 +43,7 @@ const OWNER_DOT: Record<string, string> = { own: "var(--series-1)", competitor: 
     <AsyncState :s="s" :empty="!s.data.value?.domains.length" empty-text="这个窗口还没有信源数据">
       <template v-if="s.data.value">
         <div class="card table-wrap">
-          <h2>按归属：哪类内容最容易被引</h2>
+          <div class="spread"><h2>按归属：哪类内容最容易被引</h2><ExportPng name="信源按归属" /></div>
           <table class="data">
             <thead><tr><th>归属</th><th v-for="p in platformCodes" :key="p" class="r">{{ s.data.value.platforms[p] }}</th></tr></thead>
             <tbody>
@@ -64,6 +65,7 @@ const OWNER_DOT: Record<string, string> = { own: "var(--series-1)", competitor: 
               <span v-for="k in 5" :key="k" class="key" :style="{ background: `var(--seq-${k})` }" />
               <span class="muted">低 → 高；未被引用或出现 &lt; {{ MIN_N }} 次不上色</span>
             </div>
+            <ExportPng name="信源平台权重" />
           </div>
           <table class="data heat">
             <thead><tr><th>域名</th><th class="r">整体被引率</th><th v-for="p in platformCodes" :key="p" class="r">{{ s.data.value.platforms[p] }}</th></tr></thead>
