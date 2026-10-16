@@ -1,5 +1,6 @@
 """M4 内容闭环的异步任务：薄壳，逻辑在 services/knowledge 等。"""
 
+from app.llm.base import LLMError
 from app.services import jobs, lexicon
 from app.services.knowledge import documents
 from app.tasks.celery_app import celery
@@ -23,10 +24,17 @@ def ingest_document(job_id: int, workspace_id: int, document_id: int) -> str:
 
 
 def _run(job_id: int, fn, done) -> None:
-    """通用外壳：mark_running → 执行 → finish / fail。模型没配或调用失败按任务失败处理，写明原因。"""
+    """通用外壳：mark_running → 执行 → finish / fail。
+    预期内的失败（模型没配或调用失败、输出不合格、对象已不存在）只记到任务上给用户看；
+    意外异常照样抛出，进 Worker 日志与 Sentry。"""
+    from app.services.articles.generation import GenerationError
+
     jobs.mark_running(job_id)
     try:
         result = fn()
+    except (LLMError, GenerationError, LookupError) as exc:
+        jobs.fail(job_id, str(exc))
+        return
     except Exception as exc:
         jobs.fail(job_id, f"{type(exc).__name__}: {exc}")
         raise
@@ -52,3 +60,12 @@ def classify_candidates(job_id: int, workspace_id: int, brand_id: int) -> None:
     """候选分类与层级建议（§3.5）：只处理还没有建议的待处理候选。"""
     _run(job_id, lambda: lexicon.classify_candidates(workspace_id, brand_id, beat=lambda: jobs.beat(job_id)),
          lambda r: {"classified": r.classified, "failed_batches": r.failed_batches})  # fmt: skip
+
+
+@celery.task(name="content.generate_article")
+def generate_article(job_id: int, workspace_id: int, article_id: int, params: dict, user_id: int | None) -> None:
+    """文章生成（F-05）：带上下文调用模型，解析标题、正文、备选标题与配图位。"""
+    from app.services.articles import generation
+
+    _run(job_id, lambda: generation.generate(workspace_id, article_id, params, user_id), lambda r: {
+        "article_id": r.article_id, "chars": r.chars, "rag_mode": r.rag_mode, "images": r.images})  # fmt: skip

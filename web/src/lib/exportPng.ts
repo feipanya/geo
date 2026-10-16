@@ -1,6 +1,7 @@
 // D-11 图表导出 PNG（客户报告要用）。不引入依赖：克隆卡片、把计算后的样式逐个内联（CSS 变量随之解析成
 // 当前主题的实际颜色），放进 SVG foreignObject，按 2 倍分辨率画到 canvas 上，再加一行说明（品牌 · 页面 · 时间）。
 // 标了 data-export-ignore 的元素（导出按钮本身、输入框之类）不进图片。
+import { downloadBlob } from "./files";
 
 const SKIP = new Set(["transition", "animation", "cursor", "caret-color", "will-change", "pointer-events"]);
 
@@ -24,19 +25,6 @@ function inline(src: Element, dst: Element): void {
   });
 }
 
-function download(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.style.display = "none";
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    a.remove(); // 立刻移除会让部分浏览器丢掉 download 文件名
-    URL.revokeObjectURL(url);
-  }, 1000);
-}
 
 export async function exportPng(el: HTMLElement, filename: string, caption: string): Promise<void> {
   const rect = el.getBoundingClientRect();
@@ -71,5 +59,5 @@ export async function exportPng(el: HTMLElement, filename: string, caption: stri
   ctx.drawImage(img, 0, 0);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("导出失败");
-  download(blob, filename);
+  downloadBlob(blob, filename);
 }

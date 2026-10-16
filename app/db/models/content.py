@@ -26,10 +26,49 @@ class Article(Base):
     source_ref: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     target_question_id: Mapped[int | None] = mapped_column(BigInteger)
     target_keywords: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # 生成（F-05 / F-06）：prompt 版本与模型记在文章上，A/B 与打回率按它统计
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    alt_titles: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    target_platform: Mapped[str | None] = mapped_column(Text)
+    word_count: Mapped[int | None] = mapped_column(Integer)
+    rag_refs: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    images: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # 审核前自动检测（F-08）
+    ai_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    duplicate_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    sensitive_hits: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    check_report: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    checked_hash: Mapped[str | None] = mapped_column(Text)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 审核（F-09 / F-10）
+    reviewed_by: Mapped[int | None] = mapped_column(BigInteger)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reject_category: Mapped[str | None] = mapped_column(Text)
+    reject_reason: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = created_at_column()
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ArticleRevision(Base):
+    """修改留痕（F-11）：每次保存一份快照与按字计的增删量；generated = 模型初稿，edit = 人工修改。"""
+
+    __tablename__ = "article_revision"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    article_id: Mapped[int] = mapped_column(BigInteger)
+    revision_no: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(Text, server_default="edit")
+    diff: Mapped[str | None] = mapped_column(Text)
+    snapshot: Mapped[str | None] = mapped_column(Text)
+    chars_added: Mapped[int] = mapped_column(Integer, server_default="0")
+    chars_removed: Mapped[int] = mapped_column(Integer, server_default="0")
+    edited_by: Mapped[int | None] = mapped_column(BigInteger)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class ArticleUrl(Base):

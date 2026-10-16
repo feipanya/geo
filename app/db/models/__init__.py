@@ -2,7 +2,7 @@
 
 from app.db.models.base import Base
 from app.db.models.brand import Brand
-from app.db.models.content import Article, ArticleUrl, AttributionAnalysis, Correction
+from app.db.models.content import Article, ArticleRevision, ArticleUrl, AttributionAnalysis, Correction
 from app.db.models.knowledge import (
     BrandAlias,
     BrandGuideline,
@@ -52,8 +52,8 @@ from app.db.models.tenant import (
 
 __all__ = [
     "AlertLog", "AlertRule", "AnswerBrandRanking", "AnswerKeywordEval", "AnswerReference", "AnswerVideo", "AppUser",
-    "Article", "ArticleUrl", "AsyncJob", "AttributionAnalysis", "AuditLog", "Base", "Brand", "BrandAlias",
-    "BrandGuideline", "DirectionAnalysis", "KbChunk", "KbDocument",
+    "Article", "ArticleRevision", "ArticleUrl", "AsyncJob", "AttributionAnalysis", "AuditLog", "Base", "Brand",
+    "BrandAlias", "BrandGuideline", "DirectionAnalysis", "KbChunk", "KbDocument",
     "Competitor", "CompetitorAlias", "Correction", "CostRecord", "DailyCostSummary", "Invitation", "Keyword",
     "LlmCallLog", "LlmRouteConfig", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable",
     "PromptTemplate", "ProviderSubtask", "ProviderTask", "Question", "QuestionCandidate", "RawAnswer",

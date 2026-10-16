@@ -399,6 +399,7 @@ class ContentTaskOut(BaseModel):
     target_question_id: int | None
     target_question: str | None
     target_keywords: list[str]
+    generated: bool = False  # 已经生成过正文（M4）：前端把「生成」换成「打开编辑」
     created_at: datetime
 
 
@@ -421,7 +422,7 @@ def content_tasks(
         ContentTaskOut(
             id=a.id, title=a.title, status=a.status, source_type=a.source_type, source_ref=a.source_ref or {},
             target_question_id=a.target_question_id, target_question=texts.get(a.target_question_id),
-            target_keywords=a.target_keywords or [], created_at=a.created_at,
+            target_keywords=a.target_keywords or [], generated=bool(a.body), created_at=a.created_at,
         )
         for a in rows
     ]  # fmt: skip

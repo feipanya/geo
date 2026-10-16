@@ -139,3 +139,25 @@ def search(s, brand_id: int, query: str, *, keywords=(), k: int = TOP_K, workspa
     else:
         note = f"还有 {cov.total - cov.embedded} 个切块没有向量，暂按关键词检索"
     return SearchResult("keyword", keyword_search(s, brand_id, query, keywords, k), note)
+
+
+def search_detached(workspace_id: int, brand_id: int, query: str, *, keywords=(), k: int = TOP_K) -> SearchResult:
+    """后台任务用：先短会话查覆盖情况，关掉会话再嵌入查询，最后再开会话检索——调用模型期间不持有连接。"""
+    from app.db.session import workspace_session
+
+    with workspace_session(workspace_id) as s:
+        cov = coverage(s, brand_id)
+    vector = None
+    if cov.vector_ready:
+        try:
+            vector = gateway.embed([query_text(query, keywords)], workspace_id=workspace_id,
+                                   ref=("brand", brand_id)).vectors[0]  # fmt: skip
+        except LLMError:
+            vector = None  # search 里会退化为关键词并注明原因
+    with workspace_session(workspace_id) as s:
+        if vector is None and cov.vector_ready:
+            result = SearchResult(
+                "keyword", keyword_search(s, brand_id, query, keywords, k), "查询向量化失败，本次按关键词检索"
+            )
+            return result
+        return search(s, brand_id, query, keywords=keywords, k=k, workspace_id=workspace_id, query_vector=vector)

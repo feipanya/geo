@@ -22,6 +22,8 @@ class ObjectStorage(Protocol):
 
     def signed_url(self, key: str, expires: int = SIGNED_URL_TTL) -> str: ...
 
+    def read(self, key: str) -> bytes: ...
+
 
 class LocalStorage:
     def __init__(self, root: str) -> None:
@@ -72,6 +74,10 @@ class OssStorage:
         return self.client.generate_presigned_url(
             "get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=expires
         )
+
+    def read(self, key: str) -> bytes:
+        """导出 Word 时把文章配图嵌进文档用（M4）。"""
+        return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
 
 
 @lru_cache

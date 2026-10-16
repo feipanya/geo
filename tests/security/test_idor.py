@@ -95,6 +95,7 @@ def victim(make_workspace):
         s.flush()
         ids = {"workspace_id": ws_b, "brand_id": brand.id, "answer_id": answer.id, "article_id": task.id,
                **{k: v.id for k, v in rows.items()}}  # fmt: skip
+    ids["slot"] = 1
     ids["task_id"] = jobs.create("export", workspace_id=ws_b, created_by=None).public_id
     return ids
 

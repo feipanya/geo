@@ -277,6 +277,8 @@
 | GET | `.../brands/{id}/articles/{article_id}/revisions` | 修改留痕（M4：每条带 diff 与按字计的增删量；`?revision_id=` 取快照，用于对比模型初稿与终稿） |
 | POST/DELETE | `.../brands/{id}/articles/{article_id}/images/{slot}` | 上传 / 移除配图（M4：multipart，jpg / png / webp ≤ 5 MB，存 OSS，按签名 URL 展示） |
 | GET | `.../brands/{id}/articles/{article_id}/export` | 导出（M4：`?format=docx` 下载 Word；`markdown` / `text` / `wechat` 返回 `{content}` 供一键复制，`wechat` 为内联样式的公众号 HTML） |
+| GET | `.../brands/{id}/articles/{article_id}/images/{slot}` | 读取配图（M4：鉴权后返回图片内容，前端转 data URL 显示；开发环境的本地存储没有可访问的链接） |
+| — | （说明） | M4 第 3 批已实现：生成、列表（`?status=` 逗号分隔）、详情、编辑、删除、修改留痕、配图上传 / 移除 / 读取、导出。读权限：运营与审核员（客户角色看不到未发布的稿子）；写权限：`GENERATE_ARTICLE`，只能改草稿与被打回的稿子 |
 | GET | `.../brands/{id}/articles/review-stats` | **打回原因分布 → prompt 迭代依据**（M4：按原因 × prompt 版本，带打回率 x/n 与平均修改量） |
 | GET/POST | `.../brands/{id}/publish-accounts` | 发布账号与节奏限流配置（M4：平台类型、账号名、每日上限、最小间隔） |
 | PATCH | `.../brands/{id}/publish-accounts/{account_id}` | 改限流、停用（M4） |

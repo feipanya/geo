@@ -105,6 +105,8 @@ def _output(task: str, req: LLMRequest) -> str:
             return json.dumps({"mention_position": None, "mention_context": None, "sentiment": None})
         return json.dumps({"mention_position": 1, "mention_context": answer[:120], "sentiment": "positive"},
                           ensure_ascii=False)  # fmt: skip
+    if task == "article_gen":
+        return _article(variables)
     if task == "direction":
         brand = str(variables.get("brand_name") or "品牌")
         return "根据搜索结果整理如下：\n" + json.dumps({
@@ -149,3 +151,22 @@ def _output(task: str, req: LLMRequest) -> str:
             items.append({"id": int(num), "category": cat, "tier": tier, "reason": "（模拟）按关键词判断"})
         return json.dumps({"items": items}, ensure_ascii=False)
     return "OK"
+
+
+def _article(v: dict[str, Any]) -> str:
+    """确定性的 Markdown 文章：够目标字数的六成、带一个配图位与三个备选标题，口径里必须出现的说法照写。"""
+    q, brand = str(v.get("question") or "这个问题"), str(v.get("brand_name") or "本品")
+    words = int(v.get("word_count") or 1500)
+    kws = [k for k in str(v.get("search_keywords") or "").split("、") if k][:3] or [q]
+    must = [m for m in str(v.get("must_include") or "").split("；") if m]
+    sections = [f"## {k}：先看结论" for k in kws] + ["## 常见误区"]
+    para = f"（模拟）关于「{q}」，{brand}的做法是先明确目标再选择方案，每一步都有可核对的标准。"
+    body: list[str] = [f"（模拟）{q}——结论先说：按需求选、按标准核对。{'；'.join(must)}"]
+    for i, h in enumerate(sections):
+        body += ["", h, "", para * 2]
+        if i == 0:
+            body += ["", "[配图：（模拟）要点对比示意图]"]
+    while sum(len(x) for x in body) < words * 0.6:
+        body += ["", para * 3]
+    alt = "\n".join(f"{n}. （模拟）{kws[0]}备选标题 {n}" for n in (1, 2, 3))
+    return f"# {kws[0]}：（模拟）{q}\n\n" + "\n".join(body) + f"\n\n---\n备选标题：\n{alt}\n"

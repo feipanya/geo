@@ -171,6 +171,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Articles
+         * @description 有正文的文章（没生成过的内容任务在「内容任务」里）。按效果排序随 F-16 上线。
+         */
+        get: operations["list_articles_api_admin_workspaces__workspace_id__brands__brand_id__articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Article
+         * @description 会产生费用。上下文（检索词、知识库、口径、诊断结论）由服务端组装。
+         */
+        post: operations["generate_article_api_admin_workspaces__workspace_id__brands__brand_id__articles_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Article */
+        get: operations["get_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Article */
+        delete: operations["delete_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Article */
+        patch: operations["update_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Article
+         * @description docx 直接下载（文件名只用 ASCII，部分环境下中文文件名会被换成 download）；其余返回文本供复制。
+         */
+        get: operations["export_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/images/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Image
+         * @description 图片内容（鉴权后读取）：不用签名链接，开发环境的本地存储没有可访问的地址。
+         */
+        get: operations["read_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__get"];
+        put?: never;
+        /** Upload Image */
+        post: operations["upload_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__post"];
+        /** Remove Image */
+        delete: operations["remove_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Revisions */
+        get: operations["list_revisions_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__revisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/competitors": {
         parameters: {
             query?: never;
@@ -2419,6 +2537,113 @@ export interface components {
             total: number;
             window: components["schemas"]["WindowOut"];
         };
+        /** ArticleDetail */
+        ArticleDetail: {
+            /** Alt Titles */
+            alt_titles: string[];
+            /** Body */
+            body: string | null;
+            /** Chars */
+            chars: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Editable */
+            editable: boolean;
+            /**
+             * Generating
+             * @description 正在生成时给出任务 task_id，前端据此轮询
+             */
+            generating: string | null;
+            /** Id */
+            id: number;
+            /** Images */
+            images: components["schemas"]["ImageOut"][];
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Rag Refs */
+            rag_refs: {
+                [key: string]: unknown;
+            }[];
+            /** Revisions */
+            revisions: number;
+            /** Source Ref */
+            source_ref: {
+                [key: string]: unknown;
+            };
+            /** Source Type */
+            source_type: string | null;
+            /** Status */
+            status: string;
+            /** Target Keywords */
+            target_keywords: string[];
+            /** Target Platform */
+            target_platform: string | null;
+            /** Target Question */
+            target_question: string | null;
+            /** Target Question Id */
+            target_question_id: number | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Word Count */
+            word_count: number | null;
+        };
+        /** ArticleItem */
+        ArticleItem: {
+            /** Ai Score */
+            ai_score: number | null;
+            /**
+             * Chars
+             * @description 正文字数（不计标记与空白）
+             */
+            chars: number;
+            /** Id */
+            id: number;
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Source Type */
+            source_type: string | null;
+            /** Status */
+            status: string;
+            /** Target Platform */
+            target_platform: string | null;
+            /** Target Question */
+            target_question: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ArticlePatch */
+        ArticlePatch: {
+            /** Alt Titles */
+            alt_titles?: string[] | null;
+            /** Body */
+            body?: string | null;
+            /**
+             * Note
+             * @description 这次改了什么（可选），记在留痕里
+             */
+            note?: string | null;
+            /** Target Platform */
+            target_platform?: ("wechat_mp" | "zhihu" | "baijiahao" | "toutiao" | "official_site" | "bilibili" | "other") | null;
+            /** Title */
+            title?: string | null;
+        };
         /** AttributionOut */
         AttributionOut: {
             /** Competitor Reason */
@@ -2587,6 +2812,14 @@ export interface components {
             file: string;
             /** Title */
             title?: string | null;
+        };
+        /** Body_upload_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__post */
+        Body_upload_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__post: {
+            /**
+             * File
+             * @description jpg / png / webp，不超过 5 MB
+             */
+            file: string;
         };
         /** BrandBrief */
         BrandBrief: {
@@ -2843,6 +3076,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Generated
+             * @default false
+             */
+            generated: boolean;
             /** Id */
             id: number;
             /** Source Ref */
@@ -3484,6 +3722,13 @@ export interface components {
              */
             count: number;
         };
+        /** ExportOut */
+        ExportOut: {
+            /** Content */
+            content: string;
+            /** Format */
+            format: string;
+        };
         /** ExternalArticleIn */
         ExternalArticleIn: {
             /** Platform Type */
@@ -3522,6 +3767,40 @@ export interface components {
             llm_filled: boolean;
             /** Provided */
             provided: boolean;
+        };
+        /** GenerateIn */
+        GenerateIn: {
+            /**
+             * Article Id
+             * @description 在已有的内容任务 / 草稿上生成；不传则新建一篇
+             */
+            article_id?: number | null;
+            /**
+             * Keywords
+             * @description 额外的目标词
+             */
+            keywords?: string[];
+            /** Platform */
+            platform?: ("wechat_mp" | "zhihu" | "baijiahao" | "toutiao" | "official_site" | "bilibili" | "other") | null;
+            /**
+             * Question Id
+             * @description 新建时的目标问题
+             */
+            question_id?: number | null;
+            /**
+             * Target Message
+             * @description 本次要覆盖的认知
+             */
+            target_message?: string | null;
+            /** Word Count */
+            word_count?: number | null;
+        };
+        /** GenerateOut */
+        GenerateOut: {
+            /** Article Id */
+            article_id: number;
+            /** Task Id */
+            task_id: string;
         };
         /** GroupMetrics */
         GroupMetrics: {
@@ -3586,6 +3865,15 @@ export interface components {
             ignored_at: string;
             /** Name */
             name: string;
+        };
+        /** ImageOut */
+        ImageOut: {
+            /** Description */
+            description: string;
+            /** Slot */
+            slot: number;
+            /** Uploaded */
+            uploaded: boolean;
         };
         /** ImportIn */
         ImportIn: {
@@ -4845,6 +5133,32 @@ export interface components {
             /** Task Id */
             task_id: number;
         };
+        /** RevisionOut */
+        RevisionOut: {
+            /** Chars Added */
+            chars_added: number;
+            /** Chars Removed */
+            chars_removed: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Diff */
+            diff?: string | null;
+            /** Editor */
+            editor: string | null;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Note */
+            note: string | null;
+            /** Revision No */
+            revision_no: number;
+            /** Snapshot */
+            snapshot?: string | null;
+        };
         /** RevokeOut */
         RevokeOut: {
             /** Revoked */
@@ -5852,6 +6166,354 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_articles_api_admin_workspaces__workspace_id__brands__brand_id__articles_get: {
+        parameters: {
+            query?: {
+                /** @description 逗号分隔，如 draft,rejected */
+                status?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_article_api_admin_workspaces__workspace_id__brands__brand_id__articles_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticlePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__export_get: {
+        parameters: {
+            query?: {
+                format?: "docx" | "markdown" | "text" | "wechat";
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                slot: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                slot: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                slot: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_revisions_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__revisions_get: {
+        parameters: {
+            query?: {
+                /** @description 给出时只返回这一条，带快照与 diff */
+                revision_id?: number | null;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
