@@ -280,14 +280,15 @@
 | GET | `.../brands/{id}/articles/{article_id}/images/{slot}` | 读取配图（M4：鉴权后返回图片内容，前端转 data URL 显示；开发环境的本地存储没有可访问的链接） |
 | — | （说明） | M4 第 3 批已实现：生成、列表（`?status=` 逗号分隔）、详情、编辑、删除、修改留痕、配图上传 / 移除 / 读取、导出。读权限：运营与审核员（客户角色看不到未发布的稿子）；写权限：`GENERATE_ARTICLE`，只能改草稿与被打回的稿子；待审核的稿只有审核员能改（审核台）。第 4 批已实现：检测、提交审核、通过、打回、审核统计 |
 | GET | `.../brands/{id}/articles/review-stats` | **打回原因分布 → prompt 迭代依据**（M4：`?days=`（7 – 365，默认 90）；返回 `{days, reviewed, rejected, by_category: [{category, count}], by_version: [{prompt_version, model, reviewed, rejected, reject_rate, avg_chars_changed}]}`，`reviewed` 按审核决定计——同一篇打回后再通过算两次；`avg_chars_changed` 是每次决定时模型初稿之后累计的人工增删字数的平均） |
-| GET/POST | `.../brands/{id}/publish-accounts` | 发布账号与节奏限流配置（M4：平台类型、账号名、每日上限、最小间隔） |
-| PATCH | `.../brands/{id}/publish-accounts/{account_id}` | 改限流、停用（M4） |
-| GET/POST | `.../brands/{id}/publish-plans` | 排期（M4：`GET ?from=&to=` 日历数据；`POST {article_id, account_id, scheduled_at}`，只有审核通过的文章能排，**后端强校验节奏限流**，超限 409 并说明冲突的排期） |
-| POST | `.../brands/{id}/publish-plans/validate` | 限流预检（M4：同 `POST` 的请求体，只校验不创建，前端拖动日历时即时提示） |
-| PATCH | `.../brands/{id}/publish-plans/{plan_id}` | 改期（M4：同样校验限流） |
+| GET/POST | `.../brands/{id}/publish-accounts` | 发布账号与节奏限流配置（M4：`{platform_type, account_name, daily_limit 1–50（默认 3）, min_interval_minutes 0–1440（默认 120）}`；同一平台下账号名重复 409 `DUPLICATE`；列表带待发布 / 已发布条数） |
+| PATCH | `.../brands/{id}/publish-accounts/{account_id}` | 改名、改限流、停用 / 启用（M4：改限流不回头动已有排期；停用的账号不能再排，已有排期照常提醒） |
+| GET/POST | `.../brands/{id}/publish-plans` | 排期（M4：`GET ?from=&to=&status=` 日历数据，`from` / `to` 是北京时间的业务日（默认前 7 天到后 30 天，最长 93 天），默认不含已取消；`POST {article_id, account_id, scheduled_at}`（必须带时区，不能排到过去，容忍 10 分钟，否则 422 `PAST_TIME`），审核通过 / 已排期 / 已发布的文章都能排（同一篇可以排到多个账号，同一账号一条有效排期，重复 409 `DUPLICATE`；其它状态 409 `NOT_APPROVED`），文章与账号不属于该品牌 422、账号停用 422 `ACCOUNT_INACTIVE`；**后端强校验节奏限流**，超限 409 `RATE_LIMIT`，`detail` 与 `validate` 的返回同结构。每条排期带 `due`（到点未回填）、`overdue`（过点 24 小时未回填）与回填后的 `article_url_id`） |
+| POST | `.../brands/{id}/publish-plans/validate` | 限流预检（M4：同 `POST` 的请求体，改期时加 `plan_id` 排除自己；只校验不创建。返回 `{ok, reasons, day_count, daily_limit, min_interval_minutes, nearby: [{id, article_id, title, at, status, same_day, too_close}]}`：同一业务日的有效排期数不含本条，已发布的按实际发布时间、待发布的按排期时间算，间隔跨天也算） |
+| PATCH | `.../brands/{id}/publish-plans/{plan_id}` | 改期 / 换账号（M4：`{scheduled_at?, account_id?}`，只能改待发布的，同样校验限流；改了时间重新提醒） |
 | POST | `.../brands/{id}/publish-plans/{plan_id}/cancel` | 取消排期（M4：文章没有其它有效排期时退回「审核通过」） |
-| POST | `.../brands/{id}/publish-plans/{plan_id}/complete` | **★ 回填发布链接 = 完成发布**（M4，F-14 / F-15）：`{url, published_at?}`，规范化后自动登记 `article_url` 进引用追踪；短链拒绝；链接已被登记过 409 |
-| GET | `.../brands/{id}/publish-plans/due` | 到期未回填的排期（M4：也进总览待办） |
+| POST | `.../brands/{id}/publish-plans/{plan_id}/complete` | **★ 回填发布链接 = 完成发布**（M4，F-14 / F-15）：`{url, published_at?}`，规范化后自动登记 `article_url`（带账号与平台）进引用追踪，同一事务里重算该品牌历史信源；不是 http(s) 链接 422 `BAD_URL`、短链 422 `SHORT_LINK`、发布时间晚于现在 422 `FUTURE_TIME`（默认现在）；链接已被登记过（含 F-18 外部登记）409 `URL_TAKEN`；排期已完成或取消 409 `NOT_SCHEDULED` |
+| GET | `.../brands/{id}/publish-plans/due` | 到点未回填的排期（M4：最早的在前；过点 24 小时的也进总览待办） |
+| — | （说明） | M4 第 5 批已实现以上发布端点。权限 `SCHEDULE_PUBLISH`（owner、operator）；**先认品牌再认权限**：别的客户的品牌一律 404，本客户的审核员与客户 403 |
 
 ---
 

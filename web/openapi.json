@@ -35,6 +35,157 @@
     "title": "AcceptInvitationIn",
     "type": "object"
    },
+   "AccountIn": {
+    "properties": {
+     "account_name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Account Name",
+      "type": "string"
+     },
+     "daily_limit": {
+      "default": 3,
+      "description": "同一业务日（北京时间）最多几条",
+      "maximum": 50.0,
+      "minimum": 1.0,
+      "title": "Daily Limit",
+      "type": "integer"
+     },
+     "min_interval_minutes": {
+      "default": 120,
+      "description": "同账号两次发布的最小间隔",
+      "maximum": 1440.0,
+      "minimum": 0.0,
+      "title": "Min Interval Minutes",
+      "type": "integer"
+     },
+     "platform_type": {
+      "enum": [
+       "wechat_mp",
+       "zhihu",
+       "baijiahao",
+       "toutiao",
+       "official_site",
+       "bilibili",
+       "other"
+      ],
+      "title": "Platform Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform_type",
+     "account_name"
+    ],
+    "title": "AccountIn",
+    "type": "object"
+   },
+   "AccountOut": {
+    "properties": {
+     "account_name": {
+      "title": "Account Name",
+      "type": "string"
+     },
+     "daily_limit": {
+      "title": "Daily Limit",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "min_interval_minutes": {
+      "title": "Min Interval Minutes",
+      "type": "integer"
+     },
+     "platform_type": {
+      "title": "Platform Type",
+      "type": "string"
+     },
+     "published": {
+      "description": "已回填链接的排期数",
+      "title": "Published",
+      "type": "integer"
+     },
+     "upcoming": {
+      "description": "待发布的排期数",
+      "title": "Upcoming",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "platform_type",
+     "account_name",
+     "daily_limit",
+     "min_interval_minutes",
+     "is_active",
+     "upcoming",
+     "published"
+    ],
+    "title": "AccountOut",
+    "type": "object"
+   },
+   "AccountPatch": {
+    "properties": {
+     "account_name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Name"
+     },
+     "daily_limit": {
+      "anyOf": [
+       {
+        "maximum": 50.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Daily Limit"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     },
+     "min_interval_minutes": {
+      "anyOf": [
+       {
+        "maximum": 1440.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Interval Minutes"
+     }
+    },
+    "title": "AccountPatch",
+    "type": "object"
+   },
    "AccuracyCell": {
     "properties": {
      "accuracy": {
@@ -2910,6 +3061,35 @@
      "negative"
     ],
     "title": "CompetitorsOut",
+    "type": "object"
+   },
+   "CompleteIn": {
+    "properties": {
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "实际发布时间，默认现在；滞后期从这里算",
+      "title": "Published At"
+     },
+     "url": {
+      "description": "平台上的原文链接（展开后的，不收短链）",
+      "maxLength": 2000,
+      "minLength": 8,
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "CompleteIn",
     "type": "object"
    },
    "ConcurrentArticle": {
@@ -7318,6 +7498,50 @@
     "title": "MonitorConfigOut",
     "type": "object"
    },
+   "NearbyOut": {
+    "properties": {
+     "article_id": {
+      "title": "Article Id",
+      "type": "integer"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "same_day": {
+      "title": "Same Day",
+      "type": "boolean"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "too_close": {
+      "title": "Too Close",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "article_id",
+     "title",
+     "at",
+     "status",
+     "same_day",
+     "too_close"
+    ],
+    "title": "NearbyOut",
+    "type": "object"
+   },
    "OperationDetail": {
     "properties": {
      "answers": {
@@ -7680,6 +7904,175 @@
      "label"
     ],
     "title": "PatternDef",
+    "type": "object"
+   },
+   "PlanIn": {
+    "properties": {
+     "account_id": {
+      "minimum": 1.0,
+      "title": "Account Id",
+      "type": "integer"
+     },
+     "article_id": {
+      "minimum": 1.0,
+      "title": "Article Id",
+      "type": "integer"
+     },
+     "scheduled_at": {
+      "description": "必须带时区",
+      "format": "date-time",
+      "title": "Scheduled At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "article_id",
+     "account_id",
+     "scheduled_at"
+    ],
+    "title": "PlanIn",
+    "type": "object"
+   },
+   "PlanOut": {
+    "properties": {
+     "account_id": {
+      "title": "Account Id",
+      "type": "integer"
+     },
+     "account_name": {
+      "title": "Account Name",
+      "type": "string"
+     },
+     "article_id": {
+      "title": "Article Id",
+      "type": "integer"
+     },
+     "article_title": {
+      "title": "Article Title",
+      "type": "string"
+     },
+     "article_url_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "回填后登记进引用追踪的那条",
+      "title": "Article Url Id"
+     },
+     "due": {
+      "description": "到点了还没回填",
+      "title": "Due",
+      "type": "boolean"
+     },
+     "executed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Executed At"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "overdue": {
+      "description": "过点 24 小时还没回填",
+      "title": "Overdue",
+      "type": "boolean"
+     },
+     "platform_type": {
+      "title": "Platform Type",
+      "type": "string"
+     },
+     "published_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published Url"
+     },
+     "reminded_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reminded At"
+     },
+     "scheduled_at": {
+      "format": "date-time",
+      "title": "Scheduled At",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "article_id",
+     "article_title",
+     "account_id",
+     "account_name",
+     "platform_type",
+     "scheduled_at",
+     "status",
+     "published_url",
+     "executed_at",
+     "reminded_at",
+     "due",
+     "overdue",
+     "article_url_id"
+    ],
+    "title": "PlanOut",
+    "type": "object"
+   },
+   "PlanPatch": {
+    "properties": {
+     "account_id": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account Id"
+     },
+     "scheduled_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled At"
+     }
+    },
+    "title": "PlanPatch",
     "type": "object"
    },
    "PlatformCitation": {
@@ -8866,6 +9259,52 @@
      "is_known_competitor"
     ],
     "title": "RankingOut",
+    "type": "object"
+   },
+   "RateCheckOut": {
+    "properties": {
+     "daily_limit": {
+      "title": "Daily Limit",
+      "type": "integer"
+     },
+     "day_count": {
+      "description": "这个账号当天已有的有效排期（不含本条）",
+      "title": "Day Count",
+      "type": "integer"
+     },
+     "min_interval_minutes": {
+      "title": "Min Interval Minutes",
+      "type": "integer"
+     },
+     "nearby": {
+      "description": "当天与间隔范围内的有效排期",
+      "items": {
+       "$ref": "#/components/schemas/NearbyOut"
+      },
+      "title": "Nearby",
+      "type": "array"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ok",
+     "reasons",
+     "day_count",
+     "daily_limit",
+     "min_interval_minutes",
+     "nearby"
+    ],
+    "title": "RateCheckOut",
     "type": "object"
    },
    "RateCompare": {
@@ -10800,6 +11239,46 @@
      "breaks"
     ],
     "title": "TrendsOut",
+    "type": "object"
+   },
+   "ValidateIn": {
+    "properties": {
+     "account_id": {
+      "minimum": 1.0,
+      "title": "Account Id",
+      "type": "integer"
+     },
+     "article_id": {
+      "minimum": 1.0,
+      "title": "Article Id",
+      "type": "integer"
+     },
+     "plan_id": {
+      "anyOf": [
+       {
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "改期时传，校验时排除这条自己",
+      "title": "Plan Id"
+     },
+     "scheduled_at": {
+      "description": "必须带时区",
+      "format": "date-time",
+      "title": "Scheduled At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "article_id",
+     "account_id",
+     "scheduled_at"
+    ],
+    "title": "ValidateIn",
     "type": "object"
    },
    "ValidationError": {
@@ -17334,6 +17813,757 @@
     "summary": "Delete Owned Domain",
     "tags": [
      "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-accounts": {
+   "get": {
+    "operationId": "list_accounts_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AccountOut"
+         },
+         "title": "Response List Accounts Api Admin Workspaces  Workspace Id  Brands  Brand Id  Publish Accounts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Accounts",
+    "tags": [
+     "publishing"
+    ]
+   },
+   "post": {
+    "operationId": "create_account_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AccountIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Account",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-accounts/{account_id}": {
+   "patch": {
+    "description": "改限流不回头动已有排期：只影响之后的新建与改期。停用的账号不能再排，已有排期照常提醒。",
+    "operationId": "update_account_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts__account_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "account_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Account Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AccountPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccountOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Account",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans": {
+   "get": {
+    "description": "日历数据：按排期时间落在业务日区间内（北京时间）筛选。",
+    "operationId": "list_plans_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "业务日（北京时间），默认 7 天前",
+      "in": "query",
+      "name": "from",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "业务日（北京时间），默认 7 天前",
+       "title": "From"
+      }
+     },
+     {
+      "description": "业务日（含），默认 30 天后",
+      "in": "query",
+      "name": "to",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "业务日（含），默认 30 天后",
+       "title": "To"
+      }
+     },
+     {
+      "description": "逗号分隔；默认不含已取消",
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "逗号分隔；默认不含已取消",
+       "title": "Status"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PlanOut"
+         },
+         "title": "Response List Plans Api Admin Workspaces  Workspace Id  Brands  Brand Id  Publish Plans Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Plans",
+    "tags": [
+     "publishing"
+    ]
+   },
+   "post": {
+    "operationId": "create_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Plan",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/due": {
+   "get": {
+    "description": "到点还没回填链接的排期（最早的在前）。过点 24 小时的也进总览待办。",
+    "operationId": "due_plans_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_due_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PlanOut"
+         },
+         "title": "Response Due Plans Api Admin Workspaces  Workspace Id  Brands  Brand Id  Publish Plans Due Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Due Plans",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/validate": {
+   "post": {
+    "description": "只校验节奏限流，不写入；账号、文章、时间本身的问题照常返回 422 / 409。",
+    "operationId": "validate_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_validate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ValidateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RateCheckOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Validate Plan",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/{plan_id}": {
+   "patch": {
+    "description": "改期 / 换账号，同样过限流；改了时间就重新提醒。",
+    "operationId": "reschedule_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "plan_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Plan Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Reschedule Plan",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/{plan_id}/cancel": {
+   "post": {
+    "description": "取消待发布的排期；文章没有其它有效排期时退回「审核通过」。已发布的不能取消（到作品追踪里处理）。",
+    "operationId": "cancel_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "plan_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Plan Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Cancel Plan",
+    "tags": [
+     "publishing"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/{plan_id}/complete": {
+   "post": {
+    "description": "★ 回填发布链接 = 完成发布（F-14 / F-15）：同一事务里登记 article_url 进引用追踪，并重算历史信源。",
+    "operationId": "complete_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__complete_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "plan_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Plan Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompleteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Complete Plan",
+    "tags": [
+     "publishing"
     ]
    }
   },

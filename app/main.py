@@ -21,6 +21,7 @@ from app.api.admin import (
     monitoring,
     operation,
     overview,
+    publishing,
     questions,
     tasks,
     tracking,
@@ -49,8 +50,8 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
     for module in (
-        auth_routes, overview, brands, knowledge, kb, lexicon, articles, questions, monitor, monitoring, insights,
-        market, operation, tasks, tracking, system_routes, system_ops, system_platform, hook,
+        auth_routes, overview, brands, knowledge, kb, lexicon, articles, publishing, questions, monitor, monitoring,
+        insights, market, operation, tasks, tracking, system_routes, system_ops, system_platform, hook,
     ):  # fmt: skip
         app.include_router(module.router)
     app.include_router(monitor.run_router)

@@ -14,10 +14,11 @@ import { dateTime } from "../lib/format";
 import { blobToDataUrl, copyText, downloadBlob } from "../lib/files";
 import { waitJob } from "../lib/jobs";
 import { canCreateTasks } from "../lib/session";
+import { ARTICLE_STATUS, PUBLISH_PLATFORM } from "../lib/content";
 
 type Detail = Schemas["ArticleDetail"];
-const STATUS: Record<string, string> = { draft: "草稿", pending_review: "待审核", approved: "审核通过", rejected: "被打回", scheduled: "已排期", publishing: "发布中", published: "已发布", failed: "发布失败" };
-const PLATFORM: Record<string, string> = { wechat_mp: "公众号", zhihu: "知乎", baijiahao: "百家号", toutiao: "头条", official_site: "官网", bilibili: "B 站专栏", other: "其他" };
+const STATUS = ARTICLE_STATUS;
+const PLATFORM = PUBLISH_PLATFORM;
 const SOURCE: Record<string, string> = { operation_suggestion: "运营中心建议", negative_keyword: "负面词应对", keyword_gap: "检索词缺口", manual: "手动新建" };
 
 const REJECT: [string, string][] = [["fact_error", "事实错误"], ["tone_mismatch", "语气不符"], ["structure", "结构问题"], ["ai_flavor", "AI 味重"], ["compliance", "违规风险"]];
@@ -193,6 +194,7 @@ const why = computed(() => {
       </div>
       <div v-if="s.data.value" class="row">
         <span class="tag">{{ STATUS[s.data.value.status] ?? s.data.value.status }}</span>
+        <RouterLink v-if="canWrite && ['approved', 'scheduled', 'published'].includes(s.data.value.status)" class="btn-link" :to="{ name: 'publish', params: { ws: route.params.ws, brand: route.params.brand }, query: { article: s.data.value.id } }">去排期</RouterLink>
         <button :disabled="busy || !s.data.value.body" @click="exportDocx">导出 Word</button>
         <button :disabled="busy || !s.data.value.body" @click="copy('markdown')">复制 Markdown</button>
         <button :disabled="busy || !s.data.value.body" @click="copy('text')">复制纯文本</button>
@@ -339,6 +341,7 @@ const why = computed(() => {
 .reject textarea { width: 100%; box-sizing: border-box; }
 .cats { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .reject button { justify-self: start; }
+.btn-link { padding: 6px 12px; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; font-size: 14px; }
 .title-input { width: 100%; box-sizing: border-box; font-size: 18px; font-weight: 600; margin-bottom: 6px; }
 .alts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
 .body-input { width: 100%; box-sizing: border-box; min-height: 520px; font: 14px/1.8 var(--font); margin-bottom: 8px; }

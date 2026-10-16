@@ -9,6 +9,7 @@ import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
 import { dateTime } from "../lib/format";
 import { canCreateTasks } from "../lib/session";
+import { PUBLISH_PLATFORM } from "../lib/content";
 
 const { path, ws } = useBrand();
 const s = useAsync(() => unwrap(api.GET("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/content-tasks", { params: { path: path.value } })));
@@ -22,7 +23,7 @@ function why(ref: Record<string, unknown>): string {
   return "";
 }
 const router = useRouter();
-const PLATFORM: Record<string, string> = { wechat_mp: "公众号", zhihu: "知乎", baijiahao: "百家号", toutiao: "头条", official_site: "官网", bilibili: "B 站专栏", other: "其他" };
+const PLATFORM = PUBLISH_PLATFORM;
 const platformOf = reactive<Record<number, string>>({});
 const busy = ref(0);
 async function generate(id: number) {

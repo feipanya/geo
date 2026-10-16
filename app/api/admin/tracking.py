@@ -91,7 +91,8 @@ def tracked_out(access: WorkspaceAccess, au: ArticleUrl) -> TrackedArticleOut:
         id=au.id, article_id=au.article_id, url=au.url, url_normalized=au.url_normalized, title=au.title,
         platform_type=au.platform_type, published_at=au.published_at,
         target_question_id=q.id if q else None, target_question=q.text if q else None, link_status=au.link_status,
-        source="external" if article is None or article.source_type == "manual" else "system",
+        # 回填链接发布的带账号（F-14）；手动入口生成的文章 source_type 也是 manual，不能只看它
+        source="system" if au.account_id or (article and article.source_type != "manual") else "external",
     )  # fmt: skip
 
 

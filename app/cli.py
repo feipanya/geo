@@ -187,6 +187,13 @@ def cmd_evaluate_alerts(_: argparse.Namespace) -> None:
     print(f"检查了 {r.checked_brands} 个品牌，新发出告警 {r.raised} 条（静默期内的重复告警不再推送）")
 
 
+def cmd_publish_reminders(args: argparse.Namespace) -> None:
+    """每 10 分钟（F-15）：到点的排期推一次提醒，过点 24 小时还没回填链接的再推一次。只提醒，不代发。"""
+    from app.services import publishing
+
+    print(f"推送发布提醒 {publishing.send_reminders(workspace_id=args.workspace)} 条")
+
+
 def cmd_sync_prompts(_: argparse.Namespace) -> None:
     from app.services import audit, llm_admin
 
@@ -230,7 +237,7 @@ def cmd_reembed(args: argparse.Namespace) -> None:
 
 COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "check-balance": (cmd_check_balance, "查余额（每 6 小时）：不足告警，归零暂停提交，恢复后自动解除"),
-    "reconcile": (cmd_reconcile, "每日对账：本地成本与供应商对账汇总比对，差异超 1% 告警"),
+    "reconcile": (cmd_reconcile, "每日对账：本地成本与供应商对账汇总比对，差异超 1%% 告警"),  # argparse 帮助要写 %%
     "measure-price": (cmd_measure_price, "单价实测：各平台各模式跑一条样本，更新 price_table（会产生费用）"),
     "enqueue": (cmd_enqueue, "按 tier 入队今天到期的检测（计划任务调用，外层加 flock）"),
     "poll": (cmd_poll, "投递一次轮询周期（每 3 分钟）"),
@@ -246,6 +253,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "evaluate-alerts": (cmd_evaluate_alerts, "指标类告警每日评估：提及率骤降、负面新增、竞品反超、服务期到期"),
     "sync-prompts": (cmd_sync_prompts, "把 app/prompts/ 的 prompt 基线导入数据库（已存在的版本跳过）"),
     "llm-smoke": (cmd_llm_smoke, "大模型冒烟：每个路由的主模型各调用一次（部署后跑，会产生极少量费用）"),
+    "publish-reminders": (cmd_publish_reminders, "计划发布提醒：到点推一次，过点 24 小时未回填链接再推一次"),
     "reembed": (cmd_reembed, "知识库补嵌：没有当前 embedding 模型向量的切块补上（配好或换了模型后跑）"),
 }
 
@@ -273,6 +281,8 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--id", type=int, required=True)
         if name == "reconcile":
             p.add_argument("--date", help="YYYY-MM-DD，默认昨天（北京时间）")
+        if name == "publish-reminders":
+            p.add_argument("--workspace", type=int, help="只处理这个客户，默认全部")
         if name == "reembed":
             p.add_argument("--limit", type=int, help="最多处理多少份文档，默认全部")
         if name == "measure-price":

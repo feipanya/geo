@@ -1103,6 +1103,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["list_accounts_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts_get"];
+        put?: never;
+        /** Create Account */
+        post: operations["create_account_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Account
+         * @description 改限流不回头动已有排期：只影响之后的新建与改期。停用的账号不能再排，已有排期照常提醒。
+         */
+        patch: operations["update_account_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts__account_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plans
+         * @description 日历数据：按排期时间落在业务日区间内（北京时间）筛选。
+         */
+        get: operations["list_plans_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_get"];
+        put?: never;
+        /** Create Plan */
+        post: operations["create_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Due Plans
+         * @description 到点还没回填链接的排期（最早的在前）。过点 24 小时的也进总览待办。
+         */
+        get: operations["due_plans_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_due_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Plan
+         * @description 只校验节奏限流，不写入；账号、文章、时间本身的问题照常返回 422 / 409。
+         */
+        post: operations["validate_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Reschedule Plan
+         * @description 改期 / 换账号，同样过限流；改了时间就重新提醒。
+         */
+        patch: operations["reschedule_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/{plan_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Plan
+         * @description 取消待发布的排期；文章没有其它有效排期时退回「审核通过」。已发布的不能取消（到作品追踪里处理）。
+         */
+        post: operations["cancel_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/publish-plans/{plan_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Plan
+         * @description ★ 回填发布链接 = 完成发布（F-14 / F-15）：同一事务里登记 article_url 进引用追踪，并重算历史信源。
+         */
+        post: operations["complete_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/question-candidates": {
         parameters: {
             query?: never;
@@ -2299,6 +2458,64 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** AccountIn */
+        AccountIn: {
+            /** Account Name */
+            account_name: string;
+            /**
+             * Daily Limit
+             * @description 同一业务日（北京时间）最多几条
+             * @default 3
+             */
+            daily_limit: number;
+            /**
+             * Min Interval Minutes
+             * @description 同账号两次发布的最小间隔
+             * @default 120
+             */
+            min_interval_minutes: number;
+            /**
+             * Platform Type
+             * @enum {string}
+             */
+            platform_type: "wechat_mp" | "zhihu" | "baijiahao" | "toutiao" | "official_site" | "bilibili" | "other";
+        };
+        /** AccountOut */
+        AccountOut: {
+            /** Account Name */
+            account_name: string;
+            /** Daily Limit */
+            daily_limit: number;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Min Interval Minutes */
+            min_interval_minutes: number;
+            /** Platform Type */
+            platform_type: string;
+            /**
+             * Published
+             * @description 已回填链接的排期数
+             */
+            published: number;
+            /**
+             * Upcoming
+             * @description 待发布的排期数
+             */
+            upcoming: number;
+        };
+        /** AccountPatch */
+        AccountPatch: {
+            /** Account Name */
+            account_name?: string | null;
+            /** Daily Limit */
+            daily_limit?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Min Interval Minutes */
+            min_interval_minutes?: number | null;
+        };
         /** AccuracyCell */
         AccuracyCell: {
             /** Accuracy */
@@ -3208,6 +3425,19 @@ export interface components {
             /** Valid Answers */
             valid_answers: number;
             window: components["schemas"]["WindowOut"];
+        };
+        /** CompleteIn */
+        CompleteIn: {
+            /**
+             * Published At
+             * @description 实际发布时间，默认现在；滞后期从这里算
+             */
+            published_at?: string | null;
+            /**
+             * Url
+             * @description 平台上的原文链接（展开后的，不收短链）
+             */
+            url: string;
         };
         /** ConcurrentArticle */
         ConcurrentArticle: {
@@ -4661,6 +4891,26 @@ export interface components {
              */
             tier: "core" | "important" | "longtail" | "control";
         };
+        /** NearbyOut */
+        NearbyOut: {
+            /** Article Id */
+            article_id: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Id */
+            id: number;
+            /** Same Day */
+            same_day: boolean;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Too Close */
+            too_close: boolean;
+        };
         /** OperationDetail */
         OperationDetail: {
             /** Answers */
@@ -4775,6 +5025,69 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+        };
+        /** PlanIn */
+        PlanIn: {
+            /** Account Id */
+            account_id: number;
+            /** Article Id */
+            article_id: number;
+            /**
+             * Scheduled At
+             * Format: date-time
+             * @description 必须带时区
+             */
+            scheduled_at: string;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Account Id */
+            account_id: number;
+            /** Account Name */
+            account_name: string;
+            /** Article Id */
+            article_id: number;
+            /** Article Title */
+            article_title: string;
+            /**
+             * Article Url Id
+             * @description 回填后登记进引用追踪的那条
+             */
+            article_url_id: number | null;
+            /**
+             * Due
+             * @description 到点了还没回填
+             */
+            due: boolean;
+            /** Executed At */
+            executed_at: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Overdue
+             * @description 过点 24 小时还没回填
+             */
+            overdue: boolean;
+            /** Platform Type */
+            platform_type: string;
+            /** Published Url */
+            published_url: string | null;
+            /** Reminded At */
+            reminded_at: string | null;
+            /**
+             * Scheduled At
+             * Format: date-time
+             */
+            scheduled_at: string;
+            /** Status */
+            status: string;
+        };
+        /** PlanPatch */
+        PlanPatch: {
+            /** Account Id */
+            account_id?: number | null;
+            /** Scheduled At */
+            scheduled_at?: string | null;
         };
         /** PlatformCitation */
         PlatformCitation: {
@@ -5143,6 +5456,27 @@ export interface components {
             is_own: boolean;
             /** Rank */
             rank: number | null;
+        };
+        /** RateCheckOut */
+        RateCheckOut: {
+            /** Daily Limit */
+            daily_limit: number;
+            /**
+             * Day Count
+             * @description 这个账号当天已有的有效排期（不含本条）
+             */
+            day_count: number;
+            /** Min Interval Minutes */
+            min_interval_minutes: number;
+            /**
+             * Nearby
+             * @description 当天与间隔范围内的有效排期
+             */
+            nearby: components["schemas"]["NearbyOut"][];
+            /** Ok */
+            ok: boolean;
+            /** Reasons */
+            reasons: string[];
         };
         /** RateCompare */
         RateCompare: {
@@ -5748,6 +6082,24 @@ export interface components {
             /** Points */
             points: components["schemas"]["TrendPoint"][];
             window: components["schemas"]["WindowOut"];
+        };
+        /** ValidateIn */
+        ValidateIn: {
+            /** Account Id */
+            account_id: number;
+            /** Article Id */
+            article_id: number;
+            /**
+             * Plan Id
+             * @description 改期时传，校验时排除这条自己
+             */
+            plan_id?: number | null;
+            /**
+             * Scheduled At
+             * Format: date-time
+             * @description 必须带时区
+             */
+            scheduled_at: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -8524,6 +8876,361 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_accounts_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_account_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_account_api_admin_workspaces__workspace_id__brands__brand_id__publish_accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                account_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plans_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_get: {
+        parameters: {
+            query?: {
+                /** @description 业务日（北京时间），默认 7 天前 */
+                from?: string | null;
+                /** @description 业务日（含），默认 30 天后 */
+                to?: string | null;
+                /** @description 逗号分隔；默认不含已取消 */
+                status?: string | null;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    due_plans_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_due_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reschedule_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                plan_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                plan_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_plan_api_admin_workspaces__workspace_id__brands__brand_id__publish_plans__plan_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                plan_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
             };
             /** @description Validation Error */
             422: {

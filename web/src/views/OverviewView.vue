@@ -16,7 +16,10 @@ const s = useAsync(() => unwrap(api.GET("/api/admin/overview/cross-workspace", {
 function open(row: Schemas["OverviewRow"]) {
   void router.push({ name: "dashboard", params: { ws: row.workspace_id, brand: row.brand_id } });
 }
-const TODO_LABEL: Record<string, string> = { failed_tasks: "失败任务", overdue_tasks: "超时任务", service_expiring: "服务期到期" };
+const TODO_LABEL: Record<string, string> = {
+  failed_tasks: "失败任务", overdue_tasks: "超时任务", service_expiring: "服务期到期",
+  pending_review: "待审核", to_schedule: "待排期", publish_overdue: "未回填链接",
+};
 </script>
 
 <template>

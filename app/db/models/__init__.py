@@ -9,6 +9,8 @@ from app.db.models.content import (
     ArticleUrl,
     AttributionAnalysis,
     Correction,
+    PublishAccount,
+    PublishPlan,
 )
 from app.db.models.knowledge import (
     BrandAlias,
@@ -59,10 +61,11 @@ from app.db.models.tenant import (
 
 __all__ = [
     "AlertLog", "AlertRule", "AnswerBrandRanking", "AnswerKeywordEval", "AnswerReference", "AnswerVideo", "AppUser",
-    "Article", "ArticleReview", "ArticleRevision", "ArticleUrl", "AsyncJob", "AttributionAnalysis", "AuditLog", "Base",
-    "Brand", "BrandAlias", "BrandGuideline", "DirectionAnalysis", "KbChunk", "KbDocument",
-    "Competitor", "CompetitorAlias", "Correction", "CostRecord", "DailyCostSummary", "Invitation", "Keyword",
-    "LlmCallLog", "LlmRouteConfig", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable",
-    "PromptTemplate", "ProviderSubtask", "ProviderTask", "Question", "QuestionCandidate", "RawAnswer",
-    "ReconciliationLog", "SystemSetting", "UserSession", "UserWorkspaceRole", "Workspace",
+    "Article", "ArticleReview", "ArticleRevision", "ArticleUrl", "AsyncJob", "AttributionAnalysis", "AuditLog",
+    "Base", "Brand", "BrandAlias", "BrandGuideline", "Competitor", "CompetitorAlias", "Correction", "CostRecord",
+    "DailyCostSummary", "DirectionAnalysis", "Invitation", "KbChunk", "KbDocument", "Keyword", "LlmCallLog",
+    "LlmRouteConfig", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable",
+    "PromptTemplate", "ProviderSubtask", "ProviderTask", "PublishAccount", "PublishPlan", "Question",
+    "QuestionCandidate", "RawAnswer", "ReconciliationLog", "SystemSetting", "UserSession", "UserWorkspaceRole",
+    "Workspace",
 ]  # fmt: skip

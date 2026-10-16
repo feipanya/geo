@@ -8,7 +8,8 @@ import ExportPng from "../components/ExportPng.vue";
 import Sparkbars from "../components/Sparkbars.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
-import { dateTime, pct } from "../lib/format";
+import { PUBLISH_PLATFORM } from "../lib/content";
+import { dateTime, fromBizInput, pct } from "../lib/format";
 
 const router = useRouter();
 const { path, ws, brand } = useBrand();
@@ -26,7 +27,7 @@ async function register() {
     await unwrap(api.POST("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/tracking/articles", {
       params: { path: path.value },
       body: {
-        url: form.url, title: form.title, published_at: new Date(form.published_at).toISOString(),
+        url: form.url, title: form.title, published_at: fromBizInput(form.published_at),
         target_question_id: form.target_question_id ? Number(form.target_question_id) : null,
         platform_type: (form.platform_type || null) as "zhihu" | null,
       },
@@ -61,9 +62,9 @@ const MILESTONES = [["referenced", "首次被搜到"], ["cited", "首次被引�
       <div class="form-grid">
         <label class="field">文章链接 *<input v-model="form.url" type="url" required /></label>
         <label class="field">标题 *<input v-model="form.title" required maxlength="300" /></label>
-        <label class="field">发布时间 *<input v-model="form.published_at" type="datetime-local" required /></label>
+        <label class="field">发布时间（北京时间）*<input v-model="form.published_at" type="datetime-local" required /></label>
         <label class="field">目标问题<select v-model="form.target_question_id"><option value="">不指定</option><option v-for="q in questions.data.value?.items ?? []" :key="q.id" :value="String(q.id)">{{ q.text }}</option></select></label>
-        <label class="field">发布平台<select v-model="form.platform_type"><option value="">—</option><option value="zhihu">知乎</option><option value="wechat_mp">公众号</option><option value="baijiahao">百家号</option><option value="toutiao">头条</option><option value="bilibili">B 站</option><option value="official_site">官网</option><option value="other">其他</option></select></label>
+        <label class="field">发布平台<select v-model="form.platform_type"><option value="">—</option><option v-for="(l, k) in PUBLISH_PLATFORM" :key="k" :value="k">{{ l }}</option></select></label>
       </div>
       <div class="row"><button class="primary">登记</button><span v-if="error" class="notice err">{{ error }}</span></div>
     </form>

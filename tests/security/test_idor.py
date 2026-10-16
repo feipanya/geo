@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 
-from app.core.timeutil import biz_date
+from app.core.timeutil import biz_date, utcnow
 from app.db.models import (
     Article,
     ArticleUrl,
@@ -19,6 +19,8 @@ from app.db.models import (
     KbDocument,
     Keyword,
     OwnedDomain,
+    PublishAccount,
+    PublishPlan,
     Question,
     QuestionCandidate,
     RawAnswer,
@@ -91,10 +93,14 @@ def victim(make_workspace):
         s.add(answer)
         task = Article(workspace_id=ws_b, brand_id=brand.id, title="B 的内容任务", status="draft",
                        source_type="keyword_gap", source_ref={"task_key": "keyword_gap:b"})  # fmt: skip
-        s.add(task)
+        account = PublishAccount(workspace_id=ws_b, brand_id=brand.id, platform_type="zhihu", account_name="B 号")
+        s.add_all([task, account])
+        s.flush()
+        plan = PublishPlan(workspace_id=ws_b, article_id=task.id, account_id=account.id, scheduled_at=utcnow())
+        s.add(plan)
         s.flush()
         ids = {"workspace_id": ws_b, "brand_id": brand.id, "answer_id": answer.id, "article_id": task.id,
-               **{k: v.id for k, v in rows.items()}}  # fmt: skip
+               "account_id": account.id, "plan_id": plan.id, **{k: v.id for k, v in rows.items()}}  # fmt: skip
     ids["slot"] = 1
     ids["task_id"] = jobs.create("export", workspace_id=ws_b, created_by=None).public_id
     return ids

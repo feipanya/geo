@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, Date, DateTime, Integer, Numeric, Text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Integer, Numeric, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -99,6 +99,7 @@ class ArticleUrl(Base):
     article_id: Mapped[int | None] = mapped_column(BigInteger)
     brand_id: Mapped[int] = mapped_column(BigInteger)
     platform_type: Mapped[str | None] = mapped_column(Text)
+    account_id: Mapped[int | None] = mapped_column(BigInteger)  # 系统内发布（F-14）时记发布账号
     url: Mapped[str] = mapped_column(Text)
     url_normalized: Mapped[str] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(Text)
@@ -107,6 +108,42 @@ class ArticleUrl(Base):
     first_cited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_mention_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     link_status: Mapped[str] = mapped_column(Text, server_default="ok")
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class PublishAccount(Base):
+    """发布账号与节奏限流（F-13）。平台凭据（credential_ref）留给 P3 的平台适配器，半自动发布用不到。"""
+
+    __tablename__ = "publish_account"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    brand_id: Mapped[int] = mapped_column(BigInteger)
+    platform_type: Mapped[str] = mapped_column(Text)
+    account_name: Mapped[str] = mapped_column(Text)
+    daily_limit: Mapped[int] = mapped_column(Integer, server_default="3")
+    min_interval_minutes: Mapped[int] = mapped_column(Integer, server_default="120")
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class PublishPlan(Base):
+    """发布排期（F-12）。半自动：到点提醒，人工发到平台后回填链接即完成发布（F-14 / F-15）。"""
+
+    __tablename__ = "publish_plan"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    article_id: Mapped[int] = mapped_column(BigInteger)
+    account_id: Mapped[int] = mapped_column(BigInteger)
+    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text, server_default="scheduled")
+    mode: Mapped[str] = mapped_column(Text, server_default="manual")
+    published_url: Mapped[str | None] = mapped_column(Text)
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 实际发布时间
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 最近一次到期提醒
+    created_by: Mapped[int | None] = mapped_column(BigInteger)
+    published_by: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = created_at_column()
 
 

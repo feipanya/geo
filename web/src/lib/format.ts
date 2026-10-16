@@ -39,6 +39,30 @@ export function dateTime(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString("zh-CN", { hour12: false, timeZone: "Asia/Shanghai" });
 }
 
+// 业务时间一律按北京时间（与后端 BIZ_TZ 一致）：浏览器不在国内时，datetime-local 也按北京时间理解
+const BIZ_TZ = "Asia/Shanghai";
+const isoParts = (d: Date) => d.toLocaleString("sv-SE", { timeZone: BIZ_TZ, hour12: false }); // "YYYY-MM-DD HH:mm:ss"
+
+/** 北京时间的业务日 "YYYY-MM-DD"。 */
+export function bizDay(iso: string | Date): string {
+  return isoParts(new Date(iso)).slice(0, 10);
+}
+
+/** 北京时间 "HH:mm"。 */
+export function bizTime(iso: string | Date): string {
+  return isoParts(new Date(iso)).slice(11, 16);
+}
+
+/** 时间点 → datetime-local 输入框的值（北京时间）。 */
+export function toBizInput(iso: string | Date): string {
+  return isoParts(new Date(iso)).slice(0, 16).replace(" ", "T");
+}
+
+/** datetime-local 输入框的值（北京时间）→ 带时区的 ISO，交给后端。 */
+export function fromBizInput(value: string): string {
+  return `${value.length === 16 ? value + ":00" : value}+08:00`;
+}
+
 export const TIER_LABEL: Record<string, string> = {
   core: "核心层",
   important: "重要层",

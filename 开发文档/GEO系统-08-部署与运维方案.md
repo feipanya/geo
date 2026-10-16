@@ -318,7 +318,7 @@ maxmemory 1gb
 | 数据库备份 | 每天 05:00 | `bash scripts/backup.sh`（`..._BACKUP`，§11） |
 | 磁盘水位检查 | 每天 08:00 | 宝塔监控 |
 | **月度分区创建** | 每月 25 日（**失败告警 critical**；用迁移角色执行，不能用 `geo_app`） | `create-partitions`（`..._CREATE_PARTITIONS`） |
-| 计划发布提醒 | 每 10 分钟 | `publish-reminders`（`..._PUBLISH_REMINDERS`）：到点的排期推一次提醒（企微 / 飞书，同一条只推一次）；过点 24 小时还没回填链接的再推一次并进总览待办。半自动发布不由系统代发，只提醒（M4） |
+| 计划发布提醒 | 每 10 分钟 | `publish-reminders`（`..._PUBLISH_REMINDERS`）：到点的排期推一次提醒（企微 / 飞书，同一条只推一次）；过点 24 小时还没回填链接的再推一次并进总览待办。半自动发布不由系统代发，只提醒（M4）。先用条件 UPDATE 认领再推送，重叠执行不会重复推；`--workspace <id>` 只处理一个客户 |
 | 日志清理 | 每周（logrotate 留 7 天） | 系统 logrotate |
 
 > 入队、轮询这些命令只负责**投递**，真正的提交、轮询、拉取、截图转存都在 Worker 里执行。Worker 没起来时命令照样成功，但任务会堆在队列里——每天早上看「今日任务进度」与 pending 超时数（《运维手册》§1）。

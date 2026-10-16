@@ -17,11 +17,13 @@ from sqlalchemy import func, select
 from app.core.timeutil import biz_date, month_start, utcnow
 from app.db.models import (
     AlertLog,
+    Article,
     Brand,
     DailyCostSummary,
     PlatformDict,
     ProviderSubtask,
     ProviderTask,
+    PublishPlan,
     Question,
     Workspace,
 )
@@ -67,7 +69,7 @@ class Anomaly:
 class Todo:
     workspace_id: int
     workspace_name: str
-    kind: str  # failed_tasks / overdue_tasks / service_expiring / incomplete_data
+    kind: str  # failed_tasks / overdue_tasks / service_expiring / pending_review / to_schedule / publish_overdue
     count: int
     detail: str
 
@@ -230,10 +232,25 @@ def _todos(ws: Workspace, today: date) -> list[Todo]:
             .select_from(ProviderTask)
             .where(ProviderTask.status.in_(("submitted", "processing", "timeout")), ProviderTask.timeout_at < utcnow())
         )
+        # M4 内容闭环：待审核、审核通过还没排期、过点 24 小时还没回填链接（回填即进引用追踪，漏了闭环就断）
+        live = Article.deleted_at.is_(None)
+        reviewing = s.scalar(select(func.count()).where(live, Article.status == "pending_review"))
+        to_schedule = s.scalar(select(func.count()).where(live, Article.status == "approved"))
+        unfilled = s.scalar(
+            select(func.count())
+            .select_from(PublishPlan)
+            .where(PublishPlan.status == "scheduled", PublishPlan.scheduled_at <= utcnow() - timedelta(hours=24))
+        )
     if failed:
         out.append(Todo(ws.id, ws.name, "failed_tasks", failed, "近 7 天有任务失败或部分失败，用 retry-task 处理"))
     if overdue:
         out.append(Todo(ws.id, ws.name, "overdue_tasks", overdue, "有任务超时未完成，排查见《运维手册》§3.1"))
+    if reviewing:
+        out.append(Todo(ws.id, ws.name, "pending_review", reviewing, "有文章等待审核，在「审核」页处理"))
+    if to_schedule:
+        out.append(Todo(ws.id, ws.name, "to_schedule", to_schedule, "审核通过的文章还没排期，在「发布排期」页安排"))
+    if unfilled:
+        out.append(Todo(ws.id, ws.name, "publish_overdue", unfilled, "排期过点 24 小时还没回填链接，回填才进引用追踪"))
     if ws.service_end and ws.status in ("trial", "active") and (ws.service_end - today).days <= EXPIRING_DAYS:
         left = (ws.service_end - today).days
         out.append(Todo(ws.id, ws.name, "service_expiring", 1, f"服务期还剩 {left} 天" if left >= 0 else "服务期已过"))

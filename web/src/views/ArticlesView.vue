@@ -9,9 +9,10 @@ import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
 import { dateTime } from "../lib/format";
 import { canCreateTasks } from "../lib/session";
+import { ARTICLE_STATUS, PUBLISH_PLATFORM } from "../lib/content";
 
-const STATUS: Record<string, string> = { draft: "草稿", pending_review: "待审核", approved: "审核通过", rejected: "被打回", scheduled: "已排期", publishing: "发布中", published: "已发布", failed: "发布失败" };
-const PLATFORM: Record<string, string> = { wechat_mp: "公众号", zhihu: "知乎", baijiahao: "百家号", toutiao: "头条", official_site: "官网", bilibili: "B 站专栏", other: "其他" };
+const STATUS = ARTICLE_STATUS;
+const PLATFORM = PUBLISH_PLATFORM;
 const FILTERS: [string, string][] = [["", "全部"], ["draft,rejected", "草稿与被打回"], ["pending_review", "待审核"], ["approved,scheduled", "待发布"], ["published", "已发布"]];
 
 const { path, ws } = useBrand();

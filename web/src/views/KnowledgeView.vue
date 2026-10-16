@@ -10,6 +10,7 @@ import KbDocuments from "../components/KbDocuments.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
 import { canEditKnowledge } from "../lib/session";
+import { PUBLISH_PLATFORM } from "../lib/content";
 
 const { path } = useBrand();
 const route = useRoute();
@@ -52,7 +53,7 @@ const addDomain = () =>
     domains.reload,
   );
 const delDomain = (id: number) => run(() => unwrap(api.DELETE(`${P}/owned-domains/{domain_id}`, { params: { path: { ...path.value, domain_id: id } } })), domains.reload);
-const PLATFORM: Record<string, string> = { official_site: "官网", wechat_mp: "公众号", zhihu: "知乎", baijiahao: "百家号", bilibili: "B 站", toutiao: "头条", other: "其他" };
+const PLATFORM = PUBLISH_PLATFORM;
 </script>
 
 <template>
