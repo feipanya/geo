@@ -105,6 +105,16 @@ def _output(task: str, req: LLMRequest) -> str:
             return json.dumps({"mention_position": None, "mention_context": None, "sentiment": None})
         return json.dumps({"mention_position": 1, "mention_context": answer[:120], "sentiment": "positive"},
                           ensure_ascii=False)  # fmt: skip
+    if task == "ai_detect":
+        body = str(variables.get("body") or "")
+        first = next((line.strip() for line in body.splitlines() if line.strip() and not line.startswith("#")), "")
+        return json.dumps({
+            "dimensions": {"cliche": 6, "mechanical": 12, "hollow": 8, "repetitive": 25, "impersonal": 5},
+            "issues": [
+                {"dimension": "repetitive", "evidence": first[:20], "suggestion": "（模拟）同一句反复出现"},
+                {"dimension": "cliche", "evidence": "这句话在正文里不存在", "suggestion": "（模拟）编造的证据会丢弃"},
+            ],
+        }, ensure_ascii=False)  # fmt: skip
     if task == "article_gen":
         return _article(variables)
     if task == "direction":

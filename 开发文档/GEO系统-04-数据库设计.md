@@ -1292,6 +1292,45 @@ CREATE INDEX ix_backup_record ON backup_record (kind, finished_at DESC);
 - **排期的唯一约束只管有效状态**：取消或失败的排期可以在同一账号重新排
 - **模型 A/B 借 prompt 版本做**：路由是按任务的一对一配置，给 `prompt_template` 加可选的 `provider` / `model`，两个版本绑不同模型、按 `ab_weight` 分流，就不用为 A/B 另建一套路由
 
+### ⑪ M4 增量（迁移 014）
+
+审核（M4 第 4 批）补一张审核记录表。新建的租户表**不会**被 010 的 RLS 循环覆盖（那是按迁移当时已有的表发现的），在本迁移里显式开启；`tests/integration/test_tenant_isolation.py` 校验每张带 `workspace_id` 的表都已强制 RLS：
+
+```sql
+-- 审核记录（F-10 / F-11 / H-15）：每次通过或打回各记一条。文章上的 reject_category 只留最近一次，
+-- 打回率与打回原因分布要按每次决定算（同一篇被打回两次算两次）；prompt 版本与模型照抄自文章，事后改了也能追溯
+CREATE TABLE article_review (
+  id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  workspace_id    BIGINT NOT NULL,
+  article_id      BIGINT NOT NULL,
+  decision        TEXT NOT NULL CHECK (decision IN ('approved','rejected')),
+  reject_category TEXT CHECK (reject_category IN
+                  ('fact_error','tone_mismatch','structure','ai_flavor','compliance')),
+  reject_reason   TEXT,
+  prompt_version  TEXT,
+  model           TEXT,
+  chars_changed   INTEGER NOT NULL DEFAULT 0,   -- 决定时，模型初稿之后累计的人工增删字数（修改量）
+  reviewed_by     BIGINT REFERENCES app_user(id),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK ((decision = 'rejected') = (reject_category IS NOT NULL)),
+  FOREIGN KEY (article_id, workspace_id) REFERENCES article(id, workspace_id) ON DELETE CASCADE
+);
+CREATE INDEX ix_article_review ON article_review (workspace_id, created_at DESC);
+
+-- 010 的 RLS 是按当时已有的表自动发现的，之后新建的租户表要自己开（写法与 §5 一致）
+ALTER TABLE article_review ENABLE ROW LEVEL SECURITY;
+ALTER TABLE article_review FORCE ROW LEVEL SECURITY;
+CREATE POLICY ws_isolation ON article_review
+  USING (
+    current_setting('app.is_owner', true) = 'on'
+    OR workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::BIGINT
+  )
+  WITH CHECK (
+    current_setting('app.is_owner', true) = 'on'
+    OR workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::BIGINT
+  );
+```
+
 ---
 
 ## 5. 行级安全（RLS）
@@ -1496,6 +1535,7 @@ ORDER BY submitted_at LIMIT 200;
 | 011 | seed_dict | 平台字典、默认告警规则（初始 prompt 改由 `python -m app.cli sync-prompts` 从 `app/prompts/` 导入） |
 | 012 | m3_analysis_llm | §4 ⑨：归因结果列、候选池来源平台、`raw_answer.llm_filled`、路由参数、异步任务类型、内容任务去重索引；默认路由与 LLM 单价 |
 | 013 | m4_content_loop | §4 ⑩：知识库与切块补列、方向分析依据、问题分类、候选池接入语义扩展、文章生成与检测列、修改快照、排期补列与唯一约束、prompt 版本绑定模型、异步任务类型、`backup_record`；M4 默认路由与联网搜索 / embedding 单价 |
+| 014 | m4_review | §4 ⑪：审核记录表（每次通过 / 打回一条，打回率与修改量按它统计）及其 RLS |
 
 > **分区表必须在 005 一次建对**（`PARTITION BY` 不能后加），这是整套迁移里唯一不可逆的决定。
 >

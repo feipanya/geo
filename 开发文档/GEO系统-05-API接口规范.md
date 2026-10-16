@@ -270,16 +270,16 @@
 | DELETE | `.../brands/{id}/content-tasks/{article_id}` | 取消内容任务（M3，软删除） |
 | POST | `.../brands/{id}/articles/generate` | 生成文章（异步，M4）：`{article_id?, question_id?, keywords?, platform?, word_count?, target_message?}`。带 `article_id` 时在已有内容任务上生成（只能是没有正文的 draft），否则新建一篇（手动入口）；上下文（检索词、RAG、口径、诊断结论）由服务端组装 |
 | GET | `.../brands/{id}/articles` | 文章库（M4：按状态、平台、目标问题筛选；`sort=effect` 按效果排序——被引次数、提及变化、收录滞后期，带所属四象限） |
-| GET/PATCH/DELETE | `.../brands/{id}/articles/{article_id}` | 详情（含来源上下文、引用的知识库片段、检测结果）/ 改标题、正文、备选标题（每次保存写一条修改留痕；已提交审核的稿只有审核人能改）/ 软删除 |
+| GET/PATCH/DELETE | `.../brands/{id}/articles/{article_id}` | 详情（含来源上下文、引用的知识库片段、检测结果 `check`、检测是否对应当前稿 `check_current`、正在跑的检测 `checking`、当前用户能否改 `can_edit` / 能否审核 `can_review`）/ 改标题、正文、备选标题（每次保存写一条修改留痕；已提交审核的稿只有审核人能改）/ 软删除 |
 | POST | `.../brands/{id}/articles/{article_id}/check` | 重新跑审核前自动检测（M4，异步；生成完成后会自动跑一次） |
-| POST | `.../brands/{id}/articles/{article_id}/submit-review` | 提交审核（M4：检测没跑完、或检测后又改过稿，409） |
-| POST | `.../brands/{id}/articles/{article_id}/approve` · `/reject` | 审核（reject 必须带 `reject_category`：`fact_error` / `tone_mismatch` / `structure` / `ai_flavor` / `compliance`，可附说明） |
+| POST | `.../brands/{id}/articles/{article_id}/submit-review` | 提交审核（M4：检测没跑完、或检测后又改过稿，409 `CHECK_REQUIRED`；检测标红不拦，由审核员决定） |
+| POST | `.../brands/{id}/articles/{article_id}/approve` · `/reject` | 审核（`REVIEW_ARTICLE`，只能审待审核的稿；approve 同样要求检测对应当前稿，否则 409 `CHECK_REQUIRED`；reject 必须带 `reject_category`：`fact_error` / `tone_mismatch` / `structure` / `ai_flavor` / `compliance`，缺了或不在五类里 400，可附 `reject_reason`）。每次决定写一条审核记录；文章上只留最近一次结论 |
 | GET | `.../brands/{id}/articles/{article_id}/revisions` | 修改留痕（M4：每条带 diff 与按字计的增删量；`?revision_id=` 取快照，用于对比模型初稿与终稿） |
 | POST/DELETE | `.../brands/{id}/articles/{article_id}/images/{slot}` | 上传 / 移除配图（M4：multipart，jpg / png / webp ≤ 5 MB，存 OSS，按签名 URL 展示） |
 | GET | `.../brands/{id}/articles/{article_id}/export` | 导出（M4：`?format=docx` 下载 Word；`markdown` / `text` / `wechat` 返回 `{content}` 供一键复制，`wechat` 为内联样式的公众号 HTML） |
 | GET | `.../brands/{id}/articles/{article_id}/images/{slot}` | 读取配图（M4：鉴权后返回图片内容，前端转 data URL 显示；开发环境的本地存储没有可访问的链接） |
-| — | （说明） | M4 第 3 批已实现：生成、列表（`?status=` 逗号分隔）、详情、编辑、删除、修改留痕、配图上传 / 移除 / 读取、导出。读权限：运营与审核员（客户角色看不到未发布的稿子）；写权限：`GENERATE_ARTICLE`，只能改草稿与被打回的稿子 |
-| GET | `.../brands/{id}/articles/review-stats` | **打回原因分布 → prompt 迭代依据**（M4：按原因 × prompt 版本，带打回率 x/n 与平均修改量） |
+| — | （说明） | M4 第 3 批已实现：生成、列表（`?status=` 逗号分隔）、详情、编辑、删除、修改留痕、配图上传 / 移除 / 读取、导出。读权限：运营与审核员（客户角色看不到未发布的稿子）；写权限：`GENERATE_ARTICLE`，只能改草稿与被打回的稿子；待审核的稿只有审核员能改（审核台）。第 4 批已实现：检测、提交审核、通过、打回、审核统计 |
+| GET | `.../brands/{id}/articles/review-stats` | **打回原因分布 → prompt 迭代依据**（M4：`?days=`（7 – 365，默认 90）；返回 `{days, reviewed, rejected, by_category: [{category, count}], by_version: [{prompt_version, model, reviewed, rejected, reject_rate, avg_chars_changed}]}`，`reviewed` 按审核决定计——同一篇打回后再通过算两次；`avg_chars_changed` 是每次决定时模型初稿之后累计的人工增删字数的平均） |
 | GET/POST | `.../brands/{id}/publish-accounts` | 发布账号与节奏限流配置（M4：平台类型、账号名、每日上限、最小间隔） |
 | PATCH | `.../brands/{id}/publish-accounts/{account_id}` | 改限流、停用（M4） |
 | GET/POST | `.../brands/{id}/publish-plans` | 排期（M4：`GET ?from=&to=` 日历数据；`POST {article_id, account_id, scheduled_at}`，只有审核通过的文章能排，**后端强校验节奏限流**，超限 409 并说明冲突的排期） |

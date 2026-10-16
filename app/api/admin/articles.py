@@ -1,4 +1,4 @@
-"""文章（F-05 – F-07，《API 接口规范》§6）：生成、编辑与留痕、配图、导出。
+"""文章（F-05 – F-11，《API 接口规范》§6）：生成、编辑与留痕、配图、导出、审核前检测与审核。
 
 - 读：运营（GENERATE_ARTICLE）与审核员（REVIEW_ARTICLE）都能看；客户角色看不到未发布的稿子
 - 生成走异步任务；同一篇文章还在生成时不重复创建（409）
@@ -8,7 +8,7 @@
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Path, Query, Response, UploadFile
@@ -20,9 +20,9 @@ from app.api.deps import WorkspaceAccess, require
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from app.core.storage import get_storage
 from app.core.timeutil import utcnow
-from app.db.models import AppUser, Article, ArticleRevision, Question
+from app.db.models import AppUser, Article, ArticleReview, ArticleRevision, Question
 from app.services import jobs
-from app.services.articles import generation, markdown
+from app.services.articles import checks, generation, markdown
 from app.services.permissions import Perm, allowed
 
 router = APIRouter(prefix="/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles", tags=["articles"])
@@ -171,9 +171,28 @@ class ArticleDetail(BaseModel):
     model: str | None
     revisions: int
     generating: str | None = Field(description="正在生成时给出任务 task_id，前端据此轮询")
-    editable: bool
+    editable: bool = Field(description="草稿或被打回：运营可改")
+    # 审核前自动检测（F-08）
+    check: dict[str, Any] | None = Field(description="检测报告：ai / duplicate / sensitive / guideline / overall")
+    check_current: bool = Field(description="检测结果对应当前稿子且四项都完成：可以提交审核 / 通过")
+    checking: str | None = Field(description="检测进行中时给出任务 task_id")
+    checked_at: datetime | None
+    # 审核（F-09 / F-10）
+    reviewed_by: str | None
+    reviewed_at: datetime | None
+    reject_category: str | None
+    reject_reason: str | None
+    can_edit: bool = Field(description="当前用户现在能不能改稿（运营改草稿 / 打回稿，审核员改待审稿）")
+    can_review: bool
     created_at: datetime
     updated_at: datetime
+
+
+def _can_edit(access: WorkspaceAccess, a: Article) -> bool:
+    roles = set(access.roles)
+    if a.status in EDITABLE:
+        return allowed(roles, Perm.GENERATE_ARTICLE)
+    return a.status == "pending_review" and allowed(roles, Perm.REVIEW_ARTICLE)
 
 
 def _detail(access: WorkspaceAccess, a: Article) -> ArticleDetail:
@@ -181,6 +200,8 @@ def _detail(access: WorkspaceAccess, a: Article) -> ArticleDetail:
     qtext = s.scalar(select(Question.text).where(Question.id == a.target_question_id)) if a.target_question_id else None
     revisions = s.scalar(select(func.count()).select_from(ArticleRevision).where(ArticleRevision.article_id == a.id))
     job = jobs.active("article_generate", access.workspace_id, article_id=a.id)
+    check_job = jobs.active("article_check", access.workspace_id, article_id=a.id)
+    reviewer = s.scalar(select(AppUser.email).where(AppUser.id == a.reviewed_by)) if a.reviewed_by else None
     return ArticleDetail(
         id=a.id, title=a.title, body=a.body, status=a.status, source_type=a.source_type, source_ref=a.source_ref or {},
         target_question_id=a.target_question_id, target_question=qtext, target_keywords=a.target_keywords or [],
@@ -190,8 +211,70 @@ def _detail(access: WorkspaceAccess, a: Article) -> ArticleDetail:
                 for i in a.images or []],
         rag_refs=a.rag_refs or [], prompt_version=a.prompt_version, model=a.model, revisions=revisions or 0,
         generating=str(job.public_id) if job else None, editable=a.status in EDITABLE,
+        check=a.check_report, check_current=checks.is_current(a),
+        checking=str(check_job.public_id) if check_job else None,
+        checked_at=a.checked_at, reviewed_by=reviewer, reviewed_at=a.reviewed_at, reject_category=a.reject_category,
+        reject_reason=a.reject_reason, can_edit=_can_edit(access, a),
+        can_review=a.status == "pending_review" and allowed(set(access.roles), Perm.REVIEW_ARTICLE),
         created_at=a.created_at, updated_at=a.updated_at,
     )  # fmt: skip
+
+
+# ---- 打回原因分布与 prompt 版本对比（F-11 / H-15） -----------------------------------------------
+
+REJECT_CATEGORIES = ("fact_error", "tone_mismatch", "structure", "ai_flavor", "compliance")
+
+
+class CategoryCount(BaseModel):
+    category: str
+    count: int
+
+
+class VersionStat(BaseModel):
+    prompt_version: str | None
+    model: str | None
+    reviewed: int = Field(description="审核决定次数（同一篇打回后再提交算两次）")
+    rejected: int
+    reject_rate: float | None = Field(description="rejected / reviewed；没有审核记录为 null")
+    avg_chars_changed: float | None = Field(description="每次审核决定时，模型初稿之后累计的人工增删字数的平均")
+
+
+class ReviewStats(BaseModel):
+    days: int
+    reviewed: int
+    rejected: int
+    by_category: list[CategoryCount]
+    by_version: list[VersionStat]
+
+
+@router.get("/review-stats")
+def review_stats(access: CanRead, brand_id: BrandId, days: Annotated[int, Query(ge=7, le=365)] = 90) -> ReviewStats:
+    """打回原因分布直接指向 prompt 该改哪里；按 prompt 版本 × 模型比较打回率与修改量（A/B 的依据）。"""
+    brand_or_404(access, brand_id)
+    since = utcnow() - timedelta(days=days)
+    rows = access.session.execute(
+        select(ArticleReview.decision, ArticleReview.reject_category, ArticleReview.prompt_version, ArticleReview.model,
+               ArticleReview.chars_changed)
+        .join(Article, Article.id == ArticleReview.article_id)
+        .where(Article.brand_id == brand_id, ArticleReview.created_at >= since)
+    ).all()  # fmt: skip
+    cats = {c: 0 for c in REJECT_CATEGORIES}
+    versions: dict[tuple[str | None, str | None], list] = {}
+    for r in rows:
+        if r.decision == "rejected":
+            cats[r.reject_category] = cats.get(r.reject_category, 0) + 1
+        versions.setdefault((r.prompt_version, r.model), []).append(r)
+    by_version = []
+    for (pv, model), items in sorted(versions.items(), key=lambda kv: (-len(kv[1]), str(kv[0]))):
+        rejected = sum(1 for r in items if r.decision == "rejected")
+        changed = sum(r.chars_changed for r in items) / len(items)
+        by_version.append(VersionStat(prompt_version=pv, model=model, reviewed=len(items), rejected=rejected,
+                                      reject_rate=round(rejected / len(items), 3),
+                                      avg_chars_changed=round(changed, 1)))  # fmt: skip
+    rejected_total = sum(cats.values())
+    return ReviewStats(days=days, reviewed=len(rows), rejected=rejected_total,
+                       by_category=[CategoryCount(category=c, count=n) for c, n in cats.items()],
+                       by_version=by_version)  # fmt: skip
 
 
 @router.get("/{article_id}")
@@ -212,11 +295,16 @@ class ArticlePatch(BaseModel):
 
 
 @router.patch("/{article_id}")
-def update_article(body: ArticlePatch, access: CanWrite, brand_id: BrandId, article_id: ArticleId) -> ArticleDetail:
+def update_article(body: ArticlePatch, access: CanRead, brand_id: BrandId, article_id: ArticleId) -> ArticleDetail:
+    """运营改草稿与被打回的稿子；审核员在审核台上改待审的稿子（F-09 左栏可编辑）。"""
     brand_or_404(access, brand_id)
     a = _article_or_404(access, brand_id, article_id)
-    if a.status not in EDITABLE:
-        raise Conflict("已提交审核或已排期的文章不能直接改", code="NOT_EDITABLE")
+    if not _can_edit(access, a):
+        if a.status in EDITABLE:
+            raise Forbidden()
+        if a.status == "pending_review":
+            raise Conflict("已提交审核，审核员处理之前不能改", code="NOT_EDITABLE")
+        raise Conflict("已审核通过、排期或发布的文章不能直接改", code="NOT_EDITABLE")
     if jobs.active("article_generate", access.workspace_id, article_id=a.id):
         raise Conflict("这篇文章正在生成，生成完再改", code="JOB_RUNNING")
     data = body.model_dump(exclude_unset=True)
@@ -245,6 +333,99 @@ def delete_article(access: CanWrite, brand_id: BrandId, article_id: ArticleId) -
     if a.status not in EDITABLE:
         raise Conflict("已提交审核、排期或发布的文章不能删除", code="NOT_EDITABLE")
     a.deleted_at = a.updated_at = utcnow()
+
+
+# ---- 审核前自动检测与审核流转（F-08 – F-10） ---------------------------------------------------
+
+
+class ArticleJobOut(BaseModel):
+    task_id: str
+
+
+@router.post("/{article_id}/check", status_code=202)
+def check_article(access: CanRead, brand_id: BrandId, article_id: ArticleId) -> ArticleJobOut:
+    """重新跑审核前检测（生成完成后会自动跑一次）。会产生少量费用（AI 味检测调用一次模型）。"""
+    from app.tasks.content import start_check
+
+    brand_or_404(access, brand_id)
+    a = _article_or_404(access, brand_id, article_id)
+    if not _can_edit(access, a):
+        raise Forbidden() if a.status in (*EDITABLE, "pending_review") else Conflict("这个状态下不需要检测")
+    if not a.body:
+        raise Conflict("文章还没有正文", code="EMPTY")
+    if jobs.active("article_check", access.workspace_id, article_id=a.id):
+        raise Conflict("检测还在进行中", code="JOB_RUNNING")
+    return ArticleJobOut(task_id=start_check(access.workspace_id, a.id, access.user.id))
+
+
+def _need_current_check(a: Article) -> None:
+    if not checks.is_current(a):
+        raise Conflict("审核前检测还没跑完，或检测后又改过稿：先重新检测", code="CHECK_REQUIRED")
+
+
+@router.post("/{article_id}/submit-review")
+def submit_review(access: CanWrite, brand_id: BrandId, article_id: ArticleId) -> ArticleDetail:
+    """提交审核：四项检测都跑完、且检测的就是当前这一稿（F-08「必须审核前跑完」）。"""
+    brand_or_404(access, brand_id)
+    a = _article_or_404(access, brand_id, article_id)
+    if a.status not in EDITABLE:
+        raise Conflict("只有草稿和被打回的文章能提交审核", code="NOT_EDITABLE")
+    _need_current_check(a)
+    a.status, a.updated_at = "pending_review", utcnow()
+    access.session.flush()
+    return _detail(access, a)
+
+
+CanReview = Annotated[WorkspaceAccess, Depends(require(Perm.REVIEW_ARTICLE))]
+
+
+class RejectIn(BaseModel):
+    reject_category: Literal["fact_error", "tone_mismatch", "structure", "ai_flavor", "compliance"] = Field(
+        description="必选：事实错误 / 语气不符 / 结构问题 / AI 味重 / 违规风险"
+    )
+    reject_reason: str | None = Field(default=None, max_length=1000)
+
+
+def _decide(access: WorkspaceAccess, a: Article, decision: str, body: RejectIn | None) -> None:
+    """记一条审核记录：修改量 = 最近一次模型初稿之后所有人工修改的增删字数。"""
+    s = access.session
+    last_gen = s.scalar(select(func.max(ArticleRevision.revision_no)).where(
+        ArticleRevision.article_id == a.id, ArticleRevision.kind == "generated")) or 0  # fmt: skip
+    changed = s.scalar(select(func.coalesce(func.sum(ArticleRevision.chars_added + ArticleRevision.chars_removed), 0))
+                       .where(ArticleRevision.article_id == a.id, ArticleRevision.kind == "edit",
+                              ArticleRevision.revision_no > last_gen)) or 0  # fmt: skip
+    s.add(ArticleReview(workspace_id=a.workspace_id, article_id=a.id, decision=decision,
+                        reject_category=body.reject_category if body else None,
+                        reject_reason=(body.reject_reason or "").strip() or None if body else None,
+                        prompt_version=a.prompt_version, model=a.model, chars_changed=int(changed),
+                        reviewed_by=access.user.id))  # fmt: skip
+    a.status = decision
+    a.reviewed_by, a.reviewed_at, a.updated_at = access.user.id, utcnow(), utcnow()
+    a.reject_category = body.reject_category if body else None
+    a.reject_reason = ((body.reject_reason or "").strip() or None) if body else None
+    s.flush()
+
+
+@router.post("/{article_id}/approve")
+def approve_article(access: CanReview, brand_id: BrandId, article_id: ArticleId) -> ArticleDetail:
+    brand_or_404(access, brand_id)
+    a = _article_or_404(access, brand_id, article_id)
+    if a.status != "pending_review":
+        raise Conflict("只有待审核的文章能通过", code="NOT_PENDING")
+    _need_current_check(a)  # 审核员在台上改过稿，要先重新检测
+    _decide(access, a, "approved", None)
+    return _detail(access, a)
+
+
+@router.post("/{article_id}/reject")
+def reject_article(body: RejectIn, access: CanReview, brand_id: BrandId, article_id: ArticleId) -> ArticleDetail:
+    """打回必须选原因分类（F-10）：原因分布指向 prompt 该改哪里。"""
+    brand_or_404(access, brand_id)
+    a = _article_or_404(access, brand_id, article_id)
+    if a.status != "pending_review":
+        raise Conflict("只有待审核的文章能打回", code="NOT_PENDING")
+    _decide(access, a, "rejected", body)
+    return _detail(access, a)
 
 
 class RevisionOut(BaseModel):

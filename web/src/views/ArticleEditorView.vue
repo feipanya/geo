@@ -1,10 +1,13 @@
 <script setup lang="ts">
-// 文章编辑（F-05 – F-07）：左边改稿，右边是生成时带进去的上下文（目标问题、检索词、知识库引用、诊断结论）。
-// 每次保存记一条修改留痕；模型标出的配图位在右侧上传图片；导出 Word、一键复制三种格式（各平台在自己的编辑器里重新上传图片）
+// 文章编辑（F-05 – F-07）与审核台（F-08 – F-10）：同一个页面，两种布局。
+// - 编辑：左边改稿，右边是上下文（目标问题、检索词、知识库引用、诊断结论）、配图、自动检测与提交审核
+// - 审核台（路由 article-review）：三栏——左正文（审核员可改）、中上下文、右自动检测结果与通过 / 打回（必选原因）
+// 每次保存记一条修改留痕；改过稿检测就不算数，提交与通过前要重新检测
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { ApiError, api, unwrap, type Schemas } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import CheckReport from "../components/CheckReport.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
 import { dateTime } from "../lib/format";
@@ -17,7 +20,9 @@ const STATUS: Record<string, string> = { draft: "草稿", pending_review: "待�
 const PLATFORM: Record<string, string> = { wechat_mp: "公众号", zhihu: "知乎", baijiahao: "百家号", toutiao: "头条", official_site: "官网", bilibili: "B 站专栏", other: "其他" };
 const SOURCE: Record<string, string> = { operation_suggestion: "运营中心建议", negative_keyword: "负面词应对", keyword_gap: "检索词缺口", manual: "手动新建" };
 
+const REJECT: [string, string][] = [["fact_error", "事实错误"], ["tone_mismatch", "语气不符"], ["structure", "结构问题"], ["ai_flavor", "AI 味重"], ["compliance", "违规风险"]];
 const route = useRoute();
+const review = computed(() => route.name === "article-review");
 const { path, ws } = useBrand();
 const id = computed(() => Number(route.params.id));
 const P = "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}" as const;
@@ -42,6 +47,32 @@ function load(d: Detail | null) {
 }
 watch(s.data, (d) => load(d));
 watch(() => s.data.value?.generating, (task) => task && void follow(task));
+watch(() => s.data.value?.checking, (task) => task && void followCheck(task));
+
+const checking = ref(false);
+async function followCheck(task: string) {
+  if (checking.value) return;
+  checking.value = true;
+  const job = await waitJob(task, { intervalMs: 2000 });
+  checking.value = false;
+  if (job.status !== "succeeded") error.value = `检测没有完成：${job.error ?? ""}`;
+  await s.reload();
+}
+const recheck = () =>
+  act(async () => {
+    if (dirty.value) throw new ApiError(409, "DIRTY", "先保存修改再检测");
+    const r = await unwrap(api.POST(`${P}/check`, { params: { path: pp.value } }));
+    void followCheck(r.task_id);
+  });
+const submit = () => act(async () => (s.data.value = await unwrap(api.POST(`${P}/submit-review`, { params: { path: pp.value } }))), "已提交审核");
+const approve = () => act(async () => (s.data.value = await unwrap(api.POST(`${P}/approve`, { params: { path: pp.value } }))), "已通过，可以去排期发布");
+const rejectForm = reactive({ category: "", reason: "" });
+const reject = () =>
+  act(async () => {
+    if (!rejectForm.category) throw new ApiError(400, "NO_CATEGORY", "打回必须选原因分类");
+    s.data.value = await unwrap(api.POST(`${P}/reject`, { params: { path: pp.value }, body: { reject_category: rejectForm.category as "ai_flavor", reject_reason: rejectForm.reason || null } }));
+    Object.assign(rejectForm, { category: "", reason: "" });
+  }, "已打回，运营修改后会重新提交");
 
 const generating = ref(false);
 async function follow(task: string) {
@@ -157,7 +188,7 @@ const why = computed(() => {
   <div>
     <div class="page-head spread">
       <div>
-        <p class="crumb small"><RouterLink :to="{ name: 'articles', params: { ws: route.params.ws, brand: route.params.brand } }">文章</RouterLink> / 编辑</p>
+        <p class="crumb small"><RouterLink :to="{ name: review ? 'review' : 'articles', params: { ws: route.params.ws, brand: route.params.brand } }">{{ review ? "审核" : "文章" }}</RouterLink> / {{ review ? "审核台" : "编辑" }}</p>
         <h1>{{ s.data.value?.title ?? "文章" }}</h1>
       </div>
       <div v-if="s.data.value" class="row">
@@ -172,7 +203,7 @@ const why = computed(() => {
     <p v-if="info" class="notice">{{ info }}</p>
 
     <AsyncState :s="s">
-      <div v-if="s.data.value" class="layout">
+      <div v-if="s.data.value" class="layout" :class="{ three: review }">
         <div class="card main">
           <div class="tabs" role="tablist">
             <button role="tab" :aria-selected="tab === 'edit'" :class="{ on: tab === 'edit' }" @click="tab = 'edit'">编辑</button>
@@ -189,15 +220,15 @@ const why = computed(() => {
               <p v-if="canWrite" class="muted">选好平台与字数后生成，会自动带上目标问题、检索词、知识库与品牌口径。</p>
             </div>
             <template v-else>
-              <input v-model="form.title" class="title-input" maxlength="200" :disabled="!s.data.value.editable || !canWrite" aria-label="标题" />
+              <input v-model="form.title" class="title-input" maxlength="200" :disabled="!s.data.value.can_edit" aria-label="标题" />
               <div v-if="s.data.value.alt_titles.length" class="alts small">
                 <span class="muted">备选标题：</span>
-                <button v-for="t in s.data.value.alt_titles" :key="t" class="link" :disabled="!s.data.value.editable" @click="useTitle(t)">{{ t }}</button>
+                <button v-for="t in s.data.value.alt_titles" :key="t" class="link" :disabled="!s.data.value.can_edit" @click="useTitle(t)">{{ t }}</button>
               </div>
-              <textarea v-model="form.body" class="body-input" :disabled="!s.data.value.editable || !canWrite" aria-label="正文（Markdown）" />
+              <textarea v-model="form.body" class="body-input" :disabled="!s.data.value.can_edit" aria-label="正文（Markdown）" />
               <div class="spread small">
                 <span class="muted">Markdown；单独一行「[配图 n：描述]」是配图位 · {{ s.data.value.chars }} 字（保存后更新）<template v-if="s.data.value.word_count"> / 目标 {{ s.data.value.word_count }} 字</template></span>
-                <div v-if="s.data.value.editable && canWrite" class="row">
+                <div v-if="s.data.value.can_edit" class="row">
                   <input v-model="form.note" placeholder="这次改了什么（可选）" maxlength="200" />
                   <button class="primary" :disabled="busy || !dirty" @click="save">保存</button>
                 </div>
@@ -220,8 +251,8 @@ const why = computed(() => {
           </AsyncState>
         </div>
 
-        <div class="side stack">
-          <div v-if="canWrite && s.data.value.editable" class="card">
+        <div class="mid stack">
+          <div v-if="canWrite && s.data.value.editable && !review" class="card">
             <h2>{{ s.data.value.body ? "重新生成" : "生成正文" }}</h2>
             <div class="row">
               <select v-model="gen.platform" aria-label="发布平台"><option value="">平台（可选）</option><option v-for="(l, k) in PLATFORM" :key="k" :value="k">{{ l }}</option></select>
@@ -258,6 +289,37 @@ const why = computed(() => {
             <p class="muted small">jpg / png / webp，不超过 5 MB。导出 Word 时嵌进文档；复制到各平台时保留「此处插入配图」提示，请在平台编辑器里上传</p>
           </div>
         </div>
+
+        <div class="side stack">
+          <div v-if="s.data.value.body" class="card">
+            <div class="spread"><h2>审核前检测</h2><button v-if="s.data.value.can_edit" :disabled="busy || checking" @click="recheck">{{ checking ? "检测中…" : "重新检测" }}</button></div>
+            <CheckReport :report="s.data.value.check ?? null" :current="s.data.value.check_current" :running="checking" :checked-at="s.data.value.checked_at" />
+          </div>
+          <div v-if="s.data.value.reject_category && s.data.value.status === 'rejected'" class="card">
+            <h2>打回原因</h2>
+            <p><span class="tag">{{ REJECT.find(([k]) => k === s.data.value?.reject_category)?.[1] }}</span> {{ s.data.value.reject_reason ?? "" }}</p>
+            <p class="muted small">{{ s.data.value.reviewed_by }} · {{ dateTime(s.data.value.reviewed_at) }}。改好后重新检测、再提交审核</p>
+          </div>
+          <div v-if="canWrite && s.data.value.editable && s.data.value.body" class="card">
+            <h2>提交审核</h2>
+            <p class="muted small">四项检测都跑完、且检测的就是当前这一稿才能提交；标红的项审核员会看到</p>
+            <button class="primary" :disabled="busy || dirty || !s.data.value.check_current" @click="submit">提交审核</button>
+          </div>
+          <div v-if="s.data.value.can_review" class="card">
+            <h2>审核</h2>
+            <p v-if="!s.data.value.check_current" class="notice warn small">改过稿后要重新检测才能通过</p>
+            <button class="primary" :disabled="busy || dirty || !s.data.value.check_current" @click="approve">通过</button>
+            <div class="reject">
+              <div class="small muted">打回必须选原因（原因分布会指向 prompt 该改哪里）</div>
+              <div class="cats">
+                <label v-for="[k, l] in REJECT" :key="k" class="small"><input v-model="rejectForm.category" type="radio" name="reject" :value="k" /> {{ l }}</label>
+              </div>
+              <textarea v-model="rejectForm.reason" rows="2" maxlength="1000" placeholder="具体说明（可选）" />
+              <button class="danger" :disabled="busy" @click="reject">打回</button>
+            </div>
+          </div>
+          <RouterLink v-if="!review && s.data.value.status === 'pending_review' && s.data.value.can_review" class="small" :to="{ name: 'article-review', params: route.params }">到审核台（三栏）→</RouterLink>
+        </div>
       </div>
     </AsyncState>
   </div>
@@ -266,8 +328,17 @@ const why = computed(() => {
 <style scoped>
 .small { font-size: 12px; }
 .crumb { margin: 0 0 4px; }
+/* 编辑：左稿右栏（上下文在上、检测在下）；审核台：三栏——正文 / 上下文 / 检测与决定（F-09） */
 .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 12px; align-items: start; }
-@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.layout > .main { grid-row: span 2; }
+.layout.three { grid-template-columns: minmax(0, 1.6fr) minmax(220px, 0.8fr) minmax(260px, 1fr); }
+.layout.three > .main { grid-row: auto; }
+@media (max-width: 1100px) { .layout.three { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); } .layout.three > .main { grid-row: span 2; } }
+@media (max-width: 960px) { .layout, .layout.three { grid-template-columns: minmax(0, 1fr); } .layout > .main, .layout.three > .main { grid-row: auto; } }
+.reject { border-top: 1px solid var(--grid); margin-top: 10px; padding-top: 8px; display: grid; gap: 6px; }
+.reject textarea { width: 100%; box-sizing: border-box; }
+.cats { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.reject button { justify-self: start; }
 .title-input { width: 100%; box-sizing: border-box; font-size: 18px; font-weight: 600; margin-bottom: 6px; }
 .alts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
 .body-input { width: 100%; box-sizing: border-box; min-height: 520px; font: 14px/1.8 var(--font); margin-bottom: 8px; }

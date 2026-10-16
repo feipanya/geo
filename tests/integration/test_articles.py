@@ -35,22 +35,6 @@ def _png() -> bytes:
 PNG = _png()
 
 
-@pytest.fixture
-def ctx(client, make_workspace, make_user, login):
-    ws = make_workspace()
-    op = login(make_user([("operator", ws)]))
-    rv = login(make_user([("reviewer", ws)]))
-    cl = login(make_user([("client", ws)]))
-    brand = client.post(f"/api/admin/workspaces/{ws}/brands", headers=op, json={"name": "乐朋塔"}).json()["id"]
-    base = f"/api/admin/workspaces/{ws}/brands/{brand}"
-    client.put(f"{base}/guideline", headers=op, json={"tone": "专业克制", "must_include": ["每份含蛋白质 25 克"],
-                                                       "forbidden_words": ["最好"]})  # fmt: skip
-    content = "# 乐朋塔\n\n乐朋塔乳清蛋白粉每份含蛋白质 25 克，适合健身入门。"
-    doc = {"source_type": "manual", "title": "产品手册", "content": content}
-    client.post(f"{base}/kb-documents", headers=op, json=doc)
-    return {"ws": ws, "brand": brand, "base": base, "op": op, "rv": rv, "cl": cl}
-
-
 def _gap_task(client, ctx) -> int:
     r = client.post(f"{ctx['base']}/search-keywords/to-task", headers=ctx["op"], json={"keyword": "新手蛋白粉"})
     if r.status_code == 200 or r.status_code == 201:
@@ -76,7 +60,8 @@ def test_generate_on_content_task_with_full_context(client, ctx):
     task_id = _gap_task(client, ctx)
     article_id, task = _generate(client, ctx, article_id=task_id, platform="zhihu", word_count=1200)
     assert article_id == task_id and task["status"] == "succeeded" and task["result"]["images"] == 1
-    prompt = mock_llm.calls[-1].messages[0]["content"]
+    gen = next(c for c in reversed(mock_llm.calls) if c.meta["task_type"] == "article_gen")  # 之后还跑了检测
+    prompt = gen.messages[0]["content"]
     for expected in ("新手蛋白粉", "专业克制", "每份含蛋白质 25 克", "最好", "知乎", "先给结论", "1200",
                      "搜索", "《产品手册》"):  # fmt: skip
         assert expected in prompt, expected  # 目标词、口径、禁用语、平台写法、字数、缺口背景、知识库片段都带上了

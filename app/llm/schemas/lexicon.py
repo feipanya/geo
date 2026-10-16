@@ -59,3 +59,27 @@ class ClassifyItem(BaseModel):
 
 class ClassifyOut(BaseModel):
     items: list[ClassifyItem] = Field(max_length=100)
+
+
+# ---- AI 味检测（§3.6）：维度分由代码截到 0–20 再求和，不让模型算总分 ------------------------------------
+
+Dimension = Literal["cliche", "mechanical", "hollow", "repetitive", "impersonal"]
+
+
+class AiDimensions(BaseModel):
+    cliche: int
+    mechanical: int
+    hollow: int
+    repetitive: int
+    impersonal: int
+
+
+class AiIssue(BaseModel):
+    dimension: Dimension
+    evidence: str = Field(max_length=400)
+    suggestion: str = Field(max_length=400)
+
+
+class AiDetectOut(BaseModel):
+    dimensions: AiDimensions
+    issues: list[AiIssue] = Field(max_length=12)

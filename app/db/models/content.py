@@ -71,6 +71,24 @@ class ArticleRevision(Base):
     created_at: Mapped[datetime] = created_at_column()
 
 
+class ArticleReview(Base):
+    """审核记录（F-10 / H-15）：每次通过或打回一条，打回率与打回原因分布按它统计。"""
+
+    __tablename__ = "article_review"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    article_id: Mapped[int] = mapped_column(BigInteger)
+    decision: Mapped[str] = mapped_column(Text)  # approved / rejected
+    reject_category: Mapped[str | None] = mapped_column(Text)
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    chars_changed: Mapped[int] = mapped_column(Integer, server_default="0")
+    reviewed_by: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = created_at_column()
+
+
 class ArticleUrl(Base):
     """进入引用追踪的已发布链接：系统内发布由 F-14 自动写入，系统外发布由 F-18 登记。"""
 

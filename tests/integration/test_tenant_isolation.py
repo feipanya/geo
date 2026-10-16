@@ -65,3 +65,16 @@ def test_non_owner_context_cannot_modify_workspace(two_workspaces):
     a, _ = two_workspaces
     with pytest.raises(DBAPIError, match="row-level security"), workspace_session(a) as s, s.begin():
         s.execute(text("UPDATE workspace SET name = 'hacked' WHERE id = :a"), {"a": a})
+
+
+def test_every_tenant_table_forces_rls():
+    """010 的 RLS 循环只覆盖迁移当时已有的表：之后新建的租户表（如 014 的 article_review）必须自己开，漏了这里失败。"""
+    with get_engine().connect() as conn:
+        missing = conn.execute(text("""
+            SELECT c.relname FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'workspace_id' AND NOT a.attisdropped
+            WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND NOT c.relispartition
+              AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
+        """)).scalars().all()  # fmt: skip
+    assert missing == []

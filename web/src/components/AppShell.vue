@@ -52,7 +52,7 @@ function switchWorkspace(ev: Event) {
 }
 function switchBrand(ev: Event) {
   const id = Number((ev.target as HTMLSelectElement).value);
-  const name = route.meta.brandScoped && !["answer", "tracked", "operation-question", "article"].includes(String(route.name)) ? route.name : "dashboard";
+  const name = route.meta.brandScoped && !["answer", "tracked", "operation-question", "article", "article-review"].includes(String(route.name)) ? route.name : "dashboard";
   void router.push({ name: name as string, params: { ws: wsId.value, brand: id } });
 }
 async function logout() {
@@ -68,7 +68,7 @@ const progress = computed(() => {
 // 品牌级导航按《管理端功能设计》§1 的信息架构分组：监测 · 运营与内容 · 策略准备
 const NAV_GROUPS: [string, [string, string][]][] = [
   ["问题监测", [["dashboard", "指标看板"], ["trends", "趋势分析"], ["answers", "问答明细"], ["competitors", "竞品与口碑"], ["videos", "视频统计"], ["corrections", "人工校正"]]],
-  ["运营与内容", [["operation", "运营中心"], ["tasks", "内容任务"], ["articles", "文章"], ["quadrants", "四象限诊断"], ["keywords", "检索词图谱"], ["sources", "信源平台权重"], ["tracking", "作品引用追踪"]]],
+  ["运营与内容", [["operation", "运营中心"], ["tasks", "内容任务"], ["articles", "文章"], ["review", "审核"], ["quadrants", "四象限诊断"], ["keywords", "检索词图谱"], ["sources", "信源平台权重"], ["tracking", "作品引用追踪"]]],
   ["策略准备", [["knowledge", "客户知识库"], ["direction", "方向分析"], ["lexicon", "核心词与扩展"], ["candidates", "候选问题池"], ["questions", "问题与监测配置"]]],
 ];
 // 客户概览页（/w/:ws）路由上没有品牌，导航指向该客户的第一个品牌

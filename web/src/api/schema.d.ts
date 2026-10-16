@@ -211,6 +211,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/review-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Stats
+         * @description 打回原因分布直接指向 prompt 该改哪里；按 prompt 版本 × 模型比较打回率与修改量（A/B 的依据）。
+         */
+        get: operations["review_stats_api_admin_workspaces__workspace_id__brands__brand_id__articles_review_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}": {
         parameters: {
             query?: never;
@@ -226,8 +246,48 @@ export interface paths {
         delete: operations["delete_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__delete"];
         options?: never;
         head?: never;
-        /** Update Article */
+        /**
+         * Update Article
+         * @description 运营改草稿与被打回的稿子；审核员在审核台上改待审的稿子（F-09 左栏可编辑）。
+         */
         patch: operations["update_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Article */
+        post: operations["approve_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Article
+         * @description 重新跑审核前检测（生成完成后会自动跑一次）。会产生少量费用（AI 味检测调用一次模型）。
+         */
+        post: operations["check_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/export": {
@@ -272,6 +332,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Article
+         * @description 打回必须选原因分类（F-10）：原因分布指向 prompt 该改哪里。
+         */
+        post: operations["reject_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/revisions": {
         parameters: {
             query?: never;
@@ -283,6 +363,26 @@ export interface paths {
         get: operations["list_revisions_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__revisions_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Review
+         * @description 提交审核：四项检测都跑完、且检测的就是当前这一稿（F-08「必须审核前跑完」）。
+         */
+        post: operations["submit_review_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__submit_review_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2543,14 +2643,43 @@ export interface components {
             alt_titles: string[];
             /** Body */
             body: string | null;
+            /**
+             * Can Edit
+             * @description 当前用户现在能不能改稿（运营改草稿 / 打回稿，审核员改待审稿）
+             */
+            can_edit: boolean;
+            /** Can Review */
+            can_review: boolean;
             /** Chars */
             chars: number;
+            /**
+             * Check
+             * @description 检测报告：ai / duplicate / sensitive / guideline / overall
+             */
+            check: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Check Current
+             * @description 检测结果对应当前稿子且四项都完成：可以提交审核 / 通过
+             */
+            check_current: boolean;
+            /** Checked At */
+            checked_at: string | null;
+            /**
+             * Checking
+             * @description 检测进行中时给出任务 task_id
+             */
+            checking: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /** Editable */
+            /**
+             * Editable
+             * @description 草稿或被打回：运营可改
+             */
             editable: boolean;
             /**
              * Generating
@@ -2569,6 +2698,14 @@ export interface components {
             rag_refs: {
                 [key: string]: unknown;
             }[];
+            /** Reject Category */
+            reject_category: string | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
             /** Revisions */
             revisions: number;
             /** Source Ref */
@@ -2627,6 +2764,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ArticleJobOut */
+        ArticleJobOut: {
+            /** Task Id */
+            task_id: string;
         };
         /** ArticlePatch */
         ArticlePatch: {
@@ -2947,6 +3089,13 @@ export interface components {
              * @description 本品牌待处理候选里还没有分类建议的条数（不随来源 / 核心词筛选）
              */
             unclassified: number;
+        };
+        /** CategoryCount */
+        CategoryCount: {
+            /** Category */
+            category: string;
+            /** Count */
+            count: number;
         };
         /** ChangePasswordIn */
         ChangePasswordIn: {
@@ -5097,6 +5246,17 @@ export interface components {
             /** Items */
             items: components["schemas"]["Region"][];
         };
+        /** RejectIn */
+        RejectIn: {
+            /**
+             * Reject Category
+             * @description 必选：事实错误 / 语气不符 / 结构问题 / AI 味重 / 违规风险
+             * @enum {string}
+             */
+            reject_category: "fact_error" | "tone_mismatch" | "structure" | "ai_flavor" | "compliance";
+            /** Reject Reason */
+            reject_reason?: string | null;
+        };
         /** ResolveIn */
         ResolveIn: {
             /**
@@ -5132,6 +5292,19 @@ export interface components {
             message: string;
             /** Task Id */
             task_id: number;
+        };
+        /** ReviewStats */
+        ReviewStats: {
+            /** By Category */
+            by_category: components["schemas"]["CategoryCount"][];
+            /** By Version */
+            by_version: components["schemas"]["VersionStat"][];
+            /** Days */
+            days: number;
+            /** Rejected */
+            rejected: number;
+            /** Reviewed */
+            reviewed: number;
         };
         /** RevisionOut */
         RevisionOut: {
@@ -5588,6 +5761,30 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionStat */
+        VersionStat: {
+            /**
+             * Avg Chars Changed
+             * @description 每次审核决定时，模型初稿之后累计的人工增删字数的平均
+             */
+            avg_chars_changed: number | null;
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /**
+             * Reject Rate
+             * @description rejected / reviewed；没有审核记录为 null
+             */
+            reject_rate: number | null;
+            /** Rejected */
+            rejected: number;
+            /**
+             * Reviewed
+             * @description 审核决定次数（同一篇打回后再提交算两次）
+             */
+            reviewed: number;
         };
         /** VideoOut */
         VideoOut: {
@@ -6250,6 +6447,40 @@ export interface operations {
             };
         };
     };
+    review_stats_api_admin_workspaces__workspace_id__brands__brand_id__articles_review_stats_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewStats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__get: {
         parameters: {
             query?: never;
@@ -6338,6 +6569,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArticleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleJobOut"];
                 };
             };
             /** @description Validation Error */
@@ -6490,6 +6787,43 @@ export interface operations {
             };
         };
     };
+    reject_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_revisions_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__revisions_get: {
         parameters: {
             query?: {
@@ -6513,6 +6847,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevisionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_review_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__submit_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                article_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleDetail"];
                 };
             };
             /** @description Validation Error */

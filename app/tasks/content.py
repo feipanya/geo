@@ -64,8 +64,25 @@ def classify_candidates(job_id: int, workspace_id: int, brand_id: int) -> None:
 
 @celery.task(name="content.generate_article")
 def generate_article(job_id: int, workspace_id: int, article_id: int, params: dict, user_id: int | None) -> None:
-    """文章生成（F-05）：带上下文调用模型，解析标题、正文、备选标题与配图位。"""
+    """文章生成（F-05）：带上下文调用模型，解析标题、正文、备选标题与配图位；成功后自动排队跑审核前检测。"""
     from app.services.articles import generation
 
     _run(job_id, lambda: generation.generate(workspace_id, article_id, params, user_id), lambda r: {
         "article_id": r.article_id, "chars": r.chars, "rag_mode": r.rag_mode, "images": r.images})  # fmt: skip
+    if jobs.status_of(job_id) == "succeeded":
+        start_check(workspace_id, article_id, user_id)
+
+
+def start_check(workspace_id: int, article_id: int, user_id: int | None) -> str:
+    job = jobs.create("article_check", workspace_id=workspace_id, created_by=user_id, params={"article_id": article_id})
+    check_article.delay(job.id, workspace_id, article_id)
+    return str(job.public_id)
+
+
+@celery.task(name="content.check_article")
+def check_article(job_id: int, workspace_id: int, article_id: int) -> None:
+    """审核前自动检测（F-08）：AI 味、查重、敏感词、口径。"""
+    from app.services.articles import checks
+
+    _run(job_id, lambda: checks.run(workspace_id, article_id),
+         lambda r: {"article_id": article_id, "complete": r.complete, "overall": r.overall})  # fmt: skip

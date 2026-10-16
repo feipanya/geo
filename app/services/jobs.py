@@ -44,6 +44,11 @@ def active(job_type: str, workspace_id: int, **params: Any) -> AsyncJob | None:
         return s.scalar(q.order_by(AsyncJob.id.desc()).limit(1))
 
 
+def status_of(job_id: int) -> str | None:
+    with system_session() as s:
+        return s.scalar(select(AsyncJob.status).where(AsyncJob.id == job_id))
+
+
 def mark_running(job_id: int, celery_task_id: str | None = None) -> None:
     now = utcnow()
     with system_session() as s, s.begin():

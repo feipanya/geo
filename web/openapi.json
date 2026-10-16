@@ -1101,9 +1101,60 @@
       ],
       "title": "Body"
      },
+     "can_edit": {
+      "description": "当前用户现在能不能改稿（运营改草稿 / 打回稿，审核员改待审稿）",
+      "title": "Can Edit",
+      "type": "boolean"
+     },
+     "can_review": {
+      "title": "Can Review",
+      "type": "boolean"
+     },
      "chars": {
       "title": "Chars",
       "type": "integer"
+     },
+     "check": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "检测报告：ai / duplicate / sensitive / guideline / overall",
+      "title": "Check"
+     },
+     "check_current": {
+      "description": "检测结果对应当前稿子且四项都完成：可以提交审核 / 通过",
+      "title": "Check Current",
+      "type": "boolean"
+     },
+     "checked_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "checking": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "检测进行中时给出任务 task_id",
+      "title": "Checking"
      },
      "created_at": {
       "format": "date-time",
@@ -1111,6 +1162,7 @@
       "type": "string"
      },
      "editable": {
+      "description": "草稿或被打回：运营可改",
       "title": "Editable",
       "type": "boolean"
      },
@@ -1166,6 +1218,51 @@
       },
       "title": "Rag Refs",
       "type": "array"
+     },
+     "reject_category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reject Category"
+     },
+     "reject_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reject Reason"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     },
+     "reviewed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed By"
      },
      "revisions": {
       "title": "Revisions",
@@ -1273,6 +1370,16 @@
      "revisions",
      "generating",
      "editable",
+     "check",
+     "check_current",
+     "checking",
+     "checked_at",
+     "reviewed_by",
+     "reviewed_at",
+     "reject_category",
+     "reject_reason",
+     "can_edit",
+     "can_review",
      "created_at",
      "updated_at"
     ],
@@ -1384,6 +1491,19 @@
      "updated_at"
     ],
     "title": "ArticleItem",
+    "type": "object"
+   },
+   "ArticleJobOut": {
+    "properties": {
+     "task_id": {
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id"
+    ],
+    "title": "ArticleJobOut",
     "type": "object"
    },
    "ArticlePatch": {
@@ -2404,6 +2524,24 @@
      "unclassified"
     ],
     "title": "CandidatePage",
+    "type": "object"
+   },
+   "CategoryCount": {
+    "properties": {
+     "category": {
+      "title": "Category",
+      "type": "string"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "category",
+     "count"
+    ],
+    "title": "CategoryCount",
     "type": "object"
    },
    "ChangePasswordIn": {
@@ -9085,6 +9223,39 @@
     "title": "RegionsIn",
     "type": "object"
    },
+   "RejectIn": {
+    "properties": {
+     "reject_category": {
+      "description": "必选：事实错误 / 语气不符 / 结构问题 / AI 味重 / 违规风险",
+      "enum": [
+       "fact_error",
+       "tone_mismatch",
+       "structure",
+       "ai_flavor",
+       "compliance"
+      ],
+      "title": "Reject Category",
+      "type": "string"
+     },
+     "reject_reason": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reject Reason"
+     }
+    },
+    "required": [
+     "reject_category"
+    ],
+    "title": "RejectIn",
+    "type": "object"
+   },
    "ResolveIn": {
     "properties": {
      "decision": {
@@ -9184,6 +9355,45 @@
      "message"
     ],
     "title": "RetryOut",
+    "type": "object"
+   },
+   "ReviewStats": {
+    "properties": {
+     "by_category": {
+      "items": {
+       "$ref": "#/components/schemas/CategoryCount"
+      },
+      "title": "By Category",
+      "type": "array"
+     },
+     "by_version": {
+      "items": {
+       "$ref": "#/components/schemas/VersionStat"
+      },
+      "title": "By Version",
+      "type": "array"
+     },
+     "days": {
+      "title": "Days",
+      "type": "integer"
+     },
+     "rejected": {
+      "title": "Rejected",
+      "type": "integer"
+     },
+     "reviewed": {
+      "title": "Reviewed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "days",
+     "reviewed",
+     "rejected",
+     "by_category",
+     "by_version"
+    ],
+    "title": "ReviewStats",
     "type": "object"
    },
    "RevisionOut": {
@@ -10630,6 +10840,75 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "VersionStat": {
+    "properties": {
+     "avg_chars_changed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "每次审核决定时，模型初稿之后累计的人工增删字数的平均",
+      "title": "Avg Chars Changed"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "prompt_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Version"
+     },
+     "reject_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "rejected / reviewed；没有审核记录为 null",
+      "title": "Reject Rate"
+     },
+     "rejected": {
+      "title": "Rejected",
+      "type": "integer"
+     },
+     "reviewed": {
+      "description": "审核决定次数（同一篇打回后再提交算两次）",
+      "title": "Reviewed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompt_version",
+     "model",
+     "reviewed",
+     "rejected",
+     "reject_rate",
+     "avg_chars_changed"
+    ],
+    "title": "VersionStat",
     "type": "object"
    },
    "VideoOut": {
@@ -12372,6 +12651,77 @@
     ]
    }
   },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/review-stats": {
+   "get": {
+    "description": "打回原因分布直接指向 prompt 该改哪里；按 prompt 版本 × 模型比较打回率与修改量（A/B 的依据）。",
+    "operationId": "review_stats_api_admin_workspaces__workspace_id__brands__brand_id__articles_review_stats_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 90,
+       "maximum": 365,
+       "minimum": 7,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReviewStats"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Review Stats",
+    "tags": [
+     "articles"
+    ]
+   }
+  },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}": {
    "delete": {
     "operationId": "delete_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__delete",
@@ -12499,6 +12849,7 @@
     ]
    },
    "patch": {
+    "description": "运营改草稿与被打回的稿子；审核员在审核台上改待审的稿子（F-09 左栏可编辑）。",
     "operationId": "update_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__patch",
     "parameters": [
      {
@@ -12570,6 +12921,143 @@
      }
     ],
     "summary": "Update Article",
+    "tags": [
+     "articles"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/approve": {
+   "post": {
+    "operationId": "approve_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__approve_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "article_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Article Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArticleDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Approve Article",
+    "tags": [
+     "articles"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/check": {
+   "post": {
+    "description": "重新跑审核前检测（生成完成后会自动跑一次）。会产生少量费用（AI 味检测调用一次模型）。",
+    "operationId": "check_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__check_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "article_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Article Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArticleJobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Check Article",
     "tags": [
      "articles"
     ]
@@ -12897,6 +13385,85 @@
     ]
    }
   },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/reject": {
+   "post": {
+    "description": "打回必须选原因分类（F-10）：原因分布指向 prompt 该改哪里。",
+    "operationId": "reject_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__reject_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "article_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Article Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RejectIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArticleDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Reject Article",
+    "tags": [
+     "articles"
+    ]
+   }
+  },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/revisions": {
    "get": {
     "operationId": "list_revisions_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__revisions_get",
@@ -12983,6 +13550,75 @@
      }
     ],
     "summary": "List Revisions",
+    "tags": [
+     "articles"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/submit-review": {
+   "post": {
+    "description": "提交审核：四项检测都跑完、且检测的就是当前这一稿（F-08「必须审核前跑完」）。",
+    "operationId": "submit_review_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__submit_review_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "article_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Article Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArticleDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Submit Review",
     "tags": [
      "articles"
     ]

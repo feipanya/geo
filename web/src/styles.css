@@ -152,6 +152,8 @@ input, select, textarea {
   padding: 6px 8px;
 }
 textarea { width: 100%; min-height: 120px; }
+/* 只读的输入框换底色、去掉强边框：审核通过后的稿子一眼能看出不能改，文字保持可读 */
+input:disabled, select:disabled, textarea:disabled { background: var(--surface-2); border-color: var(--grid); cursor: not-allowed; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 
