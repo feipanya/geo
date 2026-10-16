@@ -270,7 +270,7 @@ output: markdown
 {"questions": [{"text": "...", "category": "brand_core | scene_pain | competitor_compare | category_industry"}]}
 ```
 
-> 实现（M4）：结果**进候选池**（`question_candidate.origin = 'expand'`，带核心词与分类），不直接进问题表——问题表里的问题默认参与监测要花钱，必须人工勾选采纳。入池前先与已有问题、已有候选做相似度去重（F-04，§3.5 之外的规则算法，不调用模型）；`existing_questions` 传该核心词下已有的问题（最多 60 条）
+> 实现（M4）：结果**进候选池**（`question_candidate.origin = 'expand'`，带核心词与分类），不直接进问题表——问题表里的问题默认参与监测要花钱，必须人工勾选采纳。入池前与已有问题、已有候选、同批之间做相似度去重（F-04，规则算法、不调用模型：去掉标点空白与句尾语气词后按相邻两字的 Jaccard，≥ 0.6 丢弃）；没登记竞品时丢弃竞品对比类；`existing_questions` 传该核心词下已有的问题（最多 60 条）
 
 ### 3.5 问题分类与打标
 

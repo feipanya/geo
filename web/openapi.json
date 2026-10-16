@@ -211,15 +211,21 @@
    "AdoptIn": {
     "properties": {
      "tier": {
-      "default": "longtail",
-      "enum": [
-       "core",
-       "important",
-       "longtail",
-       "control"
+      "anyOf": [
+       {
+        "enum": [
+         "core",
+         "important",
+         "longtail",
+         "control"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
       ],
-      "title": "Tier",
-      "type": "string"
+      "title": "Tier"
      }
     },
     "title": "AdoptIn",
@@ -1220,6 +1226,58 @@
     "title": "AttributionOut",
     "type": "object"
    },
+   "Audience": {
+    "properties": {
+     "concerns": {
+      "description": "决策关注点",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Concerns",
+      "type": "array"
+     },
+     "keywords": {
+      "description": "核心词，2–8 个字",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 6,
+      "title": "Keywords",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 60,
+      "title": "Name",
+      "type": "string"
+     },
+     "profile": {
+      "description": "画像",
+      "maxLength": 600,
+      "title": "Profile",
+      "type": "string"
+     },
+     "typical_questions": {
+      "description": "真人会向 AI 提的问题",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Typical Questions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "profile",
+     "concerns",
+     "typical_questions",
+     "keywords"
+    ],
+    "title": "Audience",
+    "type": "object"
+   },
    "AvgRankOut": {
     "properties": {
      "n": {
@@ -1260,6 +1318,64 @@
      "previous_n"
     ],
     "title": "AvgRankOut",
+    "type": "object"
+   },
+   "BatchIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Ids",
+      "type": "array"
+     },
+     "tier": {
+      "anyOf": [
+       {
+        "enum": [
+         "core",
+         "important",
+         "longtail",
+         "control"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "只对采纳有效；不传则各条用自己的分类建议",
+      "title": "Tier"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "BatchIn",
+    "type": "object"
+   },
+   "BatchOut": {
+    "properties": {
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "skipped": {
+      "description": "已处理过、或正式库里已有相同问题而跳过的候选",
+      "items": {
+       "type": "integer"
+      },
+      "title": "Skipped",
+      "type": "array"
+     }
+    },
+    "required": [
+     "done",
+     "skipped"
+    ],
+    "title": "BatchOut",
     "type": "object"
    },
    "BatchTierIn": {
@@ -1734,6 +1850,17 @@
    },
    "CandidateOut": {
     "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
      "first_seen_at": {
       "title": "First Seen At",
       "type": "string"
@@ -1741,6 +1868,28 @@
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "keyword": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keyword"
+     },
+     "keyword_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keyword Id"
      },
      "last_seen_at": {
       "title": "Last Seen At",
@@ -1750,12 +1899,40 @@
       "title": "Occurrence Count",
       "type": "integer"
      },
+     "origin": {
+      "description": "recommended：平台推荐追问；expand：语义扩展（F-03）",
+      "title": "Origin",
+      "type": "string"
+     },
      "platforms": {
       "items": {
        "type": "string"
       },
       "title": "Platforms",
       "type": "array"
+     },
+     "similar_question": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "正式问题库里最相近的问题（相似度 ≥ 0.6，F-04）",
+      "title": "Similar Question"
+     },
+     "similarity": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Similarity"
      },
      "status": {
       "title": "Status",
@@ -1764,6 +1941,18 @@
      "text": {
       "title": "Text",
       "type": "string"
+     },
+     "tier_suggestion": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "分类建议给的层级；采纳时不传 tier 就用它，没有建议用长尾",
+      "title": "Tier Suggestion"
      }
     },
     "required": [
@@ -1773,7 +1962,12 @@
      "platforms",
      "first_seen_at",
      "last_seen_at",
-     "status"
+     "status",
+     "origin",
+     "keyword_id",
+     "keyword",
+     "category",
+     "tier_suggestion"
     ],
     "title": "CandidateOut",
     "type": "object"
@@ -1797,12 +1991,18 @@
      "total": {
       "title": "Total",
       "type": "integer"
+     },
+     "unclassified": {
+      "description": "本品牌待处理候选里还没有分类建议的条数（不随来源 / 核心词筛选）",
+      "title": "Unclassified",
+      "type": "integer"
      }
     },
     "required": [
      "items",
      "total",
-     "counts"
+     "counts",
+     "unclassified"
     ],
     "title": "CandidatePage",
     "type": "object"
@@ -1951,6 +2151,19 @@
      "mentioned"
     ],
     "title": "CitingAnswer",
+    "type": "object"
+   },
+   "ClassifyJobOut": {
+    "properties": {
+     "task_id": {
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id"
+    ],
+    "title": "ClassifyJobOut",
     "type": "object"
    },
    "CompetitorIn": {
@@ -3149,6 +3362,47 @@
     "title": "DaySummaryOut",
     "type": "object"
    },
+   "DedupeIn": {
+    "properties": {
+     "keep_id": {
+      "minimum": 1.0,
+      "title": "Keep Id",
+      "type": "integer"
+     },
+     "remove_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Remove Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "keep_id",
+     "remove_ids"
+    ],
+    "title": "DedupeIn",
+    "type": "object"
+   },
+   "DedupeOut": {
+    "properties": {
+     "kept": {
+      "$ref": "#/components/schemas/QuestionOut"
+     },
+     "removed": {
+      "title": "Removed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "kept",
+     "removed"
+    ],
+    "title": "DedupeOut",
+    "type": "object"
+   },
    "DictPlatformIn": {
     "properties": {
      "code": {
@@ -3295,6 +3549,199 @@
     "title": "DictPlatformPatch",
     "type": "object"
    },
+   "Direction": {
+    "properties": {
+     "name": {
+      "maxLength": 60,
+      "title": "Name",
+      "type": "string"
+     },
+     "priority": {
+      "maximum": 10.0,
+      "minimum": 1.0,
+      "title": "Priority",
+      "type": "integer"
+     },
+     "reason": {
+      "maxLength": 600,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "priority",
+     "reason"
+    ],
+    "title": "Direction",
+    "type": "object"
+   },
+   "DirectionDetail": {
+    "properties": {
+     "audiences": {
+      "items": {
+       "$ref": "#/components/schemas/Audience"
+      },
+      "title": "Audiences",
+      "type": "array"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "directions": {
+      "items": {
+       "$ref": "#/components/schemas/Direction"
+      },
+      "title": "Directions",
+      "type": "array"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "prompt_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Version"
+     },
+     "scenarios": {
+      "items": {
+       "$ref": "#/components/schemas/Scenario"
+      },
+      "title": "Scenarios",
+      "type": "array"
+     },
+     "search_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Search Count"
+     }
+    },
+    "required": [
+     "id",
+     "created_at",
+     "model",
+     "search_count",
+     "prompt_version",
+     "audiences",
+     "scenarios",
+     "directions",
+     "evidence"
+    ],
+    "title": "DirectionDetail",
+    "type": "object"
+   },
+   "DirectionVersion": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "search_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Search Count"
+     }
+    },
+    "required": [
+     "id",
+     "created_at",
+     "model",
+     "search_count"
+    ],
+    "title": "DirectionVersion",
+    "type": "object"
+   },
+   "DirectionView": {
+    "properties": {
+     "analysis": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DirectionDetail"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "existing_keywords": {
+      "description": "词库里已有的核心词，前端据此标出「已在词库」",
+      "items": {
+       "type": "string"
+      },
+      "title": "Existing Keywords",
+      "type": "array"
+     },
+     "versions": {
+      "items": {
+       "$ref": "#/components/schemas/DirectionVersion"
+      },
+      "title": "Versions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "analysis",
+     "versions",
+     "existing_keywords"
+    ],
+    "title": "DirectionView",
+    "type": "object"
+   },
    "DiscoveredOut": {
     "properties": {
      "answers": {
@@ -3419,6 +3866,83 @@
      "by_platform"
     ],
     "title": "DomainWeight",
+    "type": "object"
+   },
+   "DupGroupOut": {
+    "properties": {
+     "keep_id": {
+      "description": "建议保留：层级最高、最早建的一条",
+      "title": "Keep Id",
+      "type": "integer"
+     },
+     "members": {
+      "items": {
+       "$ref": "#/components/schemas/DupMemberOut"
+      },
+      "title": "Members",
+      "type": "array"
+     }
+    },
+    "required": [
+     "keep_id",
+     "members"
+    ],
+    "title": "DupGroupOut",
+    "type": "object"
+   },
+   "DupMemberOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "similarity": {
+      "description": "与建议保留的那条的相似度（相邻两字的重合度，0–1）",
+      "title": "Similarity",
+      "type": "number"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "text",
+     "tier",
+     "similarity"
+    ],
+    "title": "DupMemberOut",
+    "type": "object"
+   },
+   "DuplicatesOut": {
+    "properties": {
+     "checked": {
+      "title": "Checked",
+      "type": "integer"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/DupGroupOut"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "threshold": {
+      "title": "Threshold",
+      "type": "number"
+     }
+    },
+    "required": [
+     "threshold",
+     "checked",
+     "groups"
+    ],
+    "title": "DuplicatesOut",
     "type": "object"
    },
    "EnqueueIn": {
@@ -3566,6 +4090,26 @@
      "default_price_used"
     ],
     "title": "EstimateOut",
+    "type": "object"
+   },
+   "Evidence": {
+    "properties": {
+     "claim": {
+      "maxLength": 400,
+      "title": "Claim",
+      "type": "string"
+     },
+     "url": {
+      "maxLength": 2000,
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "claim",
+     "url"
+    ],
+    "title": "Evidence",
     "type": "object"
    },
    "EvidenceItem": {
@@ -3865,6 +4409,19 @@
      "platforms"
     ],
     "title": "EvidenceRef",
+    "type": "object"
+   },
+   "ExpandIn": {
+    "properties": {
+     "count": {
+      "default": 10,
+      "maximum": 30.0,
+      "minimum": 3.0,
+      "title": "Count",
+      "type": "integer"
+     }
+    },
+    "title": "ExpandIn",
     "type": "object"
    },
    "ExternalArticleIn": {
@@ -4960,6 +5517,168 @@
     "title": "KeywordGraphOut",
     "type": "object"
    },
+   "KeywordIn": {
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "enum": [
+         "brand_core",
+         "scene_pain",
+         "competitor_compare",
+         "category_industry"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "heat": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heat"
+     },
+     "is_brand_word": {
+      "default": false,
+      "title": "Is Brand Word",
+      "type": "boolean"
+     },
+     "term": {
+      "maxLength": 50,
+      "minLength": 1,
+      "title": "Term",
+      "type": "string"
+     }
+    },
+    "required": [
+     "term"
+    ],
+    "title": "KeywordIn",
+    "type": "object"
+   },
+   "KeywordOut": {
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "heat": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heat"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_brand_word": {
+      "title": "Is Brand Word",
+      "type": "boolean"
+     },
+     "pending_candidates": {
+      "description": "扩展出来、还没处理的候选数",
+      "title": "Pending Candidates",
+      "type": "integer"
+     },
+     "question_count": {
+      "description": "挂在这个词下的正式问题数（衍生问题数）",
+      "title": "Question Count",
+      "type": "integer"
+     },
+     "term": {
+      "title": "Term",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "term",
+     "category",
+     "heat",
+     "is_brand_word",
+     "question_count",
+     "pending_candidates",
+     "created_at"
+    ],
+    "title": "KeywordOut",
+    "type": "object"
+   },
+   "KeywordPatch": {
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "enum": [
+         "brand_core",
+         "scene_pain",
+         "competitor_compare",
+         "category_industry"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "heat": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heat"
+     },
+     "is_brand_word": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Brand Word"
+     }
+    },
+    "title": "KeywordPatch",
+    "type": "object"
+   },
    "KeywordStat": {
     "properties": {
      "answers": {
@@ -5152,6 +5871,19 @@
      "by_platform"
     ],
     "title": "LagStatsOut",
+    "type": "object"
+   },
+   "LexiconJobOut": {
+    "properties": {
+     "task_id": {
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id"
+    ],
+    "title": "LexiconJobOut",
     "type": "object"
    },
    "LlmRouteOut": {
@@ -6890,6 +7622,23 @@
    },
    "QuestionIn": {
     "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "enum": [
+         "brand_core",
+         "scene_pain",
+         "competitor_compare",
+         "category_industry"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
      "region_code": {
       "anyOf": [
        {
@@ -6933,6 +7682,17 @@
    },
    "QuestionOut": {
     "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
      "id": {
       "title": "Id",
       "type": "integer"
@@ -6940,6 +7700,17 @@
      "is_active": {
       "title": "Is Active",
       "type": "boolean"
+     },
+     "keyword_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keyword Id"
      },
      "region_code": {
       "anyOf": [
@@ -6976,7 +7747,9 @@
      "use_reasoning",
      "region_code",
      "source",
-     "is_active"
+     "is_active",
+     "category",
+     "keyword_id"
     ],
     "title": "QuestionOut",
     "type": "object"
@@ -7014,6 +7787,23 @@
    },
    "QuestionPatch": {
     "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "enum": [
+         "brand_core",
+         "scene_pain",
+         "competitor_compare",
+         "category_industry"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
      "is_active": {
       "anyOf": [
        {
@@ -7965,6 +8755,45 @@
     "title": "SampleOut",
     "type": "object"
    },
+   "Scenario": {
+    "properties": {
+     "description": {
+      "maxLength": 600,
+      "title": "Description",
+      "type": "string"
+     },
+     "keywords": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 6,
+      "title": "Keywords",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 60,
+      "title": "Name",
+      "type": "string"
+     },
+     "priority": {
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ],
+      "title": "Priority",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "description",
+     "priority",
+     "keywords"
+    ],
+    "title": "Scenario",
+    "type": "object"
+   },
    "StatusBarOut": {
     "properties": {
      "alerts": {
@@ -8408,6 +9237,38 @@
     "title": "TaskRowOut",
     "type": "object"
    },
+   "TermIn": {
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "enum": [
+         "brand_core",
+         "scene_pain",
+         "competitor_compare",
+         "category_industry"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "term": {
+      "maxLength": 50,
+      "minLength": 1,
+      "title": "Term",
+      "type": "string"
+     }
+    },
+    "required": [
+     "term"
+    ],
+    "title": "TermIn",
+    "type": "object"
+   },
    "TierBreakdown": {
     "properties": {
      "calls": {
@@ -8456,6 +9317,49 @@
      "cost"
     ],
     "title": "TierBreakdown",
+    "type": "object"
+   },
+   "ToKeywordsIn": {
+    "properties": {
+     "keywords": {
+      "items": {
+       "$ref": "#/components/schemas/TermIn"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Keywords",
+      "type": "array"
+     }
+    },
+    "required": [
+     "keywords"
+    ],
+    "title": "ToKeywordsIn",
+    "type": "object"
+   },
+   "ToKeywordsOut": {
+    "properties": {
+     "created": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Created",
+      "type": "array"
+     },
+     "skipped": {
+      "description": "词库里已有，跳过（不改原分类）",
+      "items": {
+       "type": "string"
+      },
+      "title": "Skipped",
+      "type": "array"
+     }
+    },
+    "required": [
+     "created",
+     "skipped"
+    ],
+    "title": "ToKeywordsOut",
     "type": "object"
    },
    "TodoOut": {
@@ -11243,6 +12147,208 @@
     ]
    }
   },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/direction": {
+   "get": {
+    "operationId": "get_direction_api_admin_workspaces__workspace_id__brands__brand_id__direction_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "analysis_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Analysis Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DirectionView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Direction",
+    "tags": [
+     "lexicon"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/direction/analyze": {
+   "post": {
+    "description": "会产生费用（模型 + 联网搜索，每次最多搜 5 次）。",
+    "operationId": "analyze_direction_api_admin_workspaces__workspace_id__brands__brand_id__direction_analyze_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LexiconJobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Analyze Direction",
+    "tags": [
+     "lexicon"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/direction/to-keywords": {
+   "post": {
+    "operationId": "direction_to_keywords_api_admin_workspaces__workspace_id__brands__brand_id__direction_to_keywords_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ToKeywordsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ToKeywordsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Direction To Keywords",
+    "tags": [
+     "lexicon"
+    ]
+   }
+  },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/guideline": {
    "get": {
     "operationId": "get_guideline_api_admin_workspaces__workspace_id__brands__brand_id__guideline_get",
@@ -11852,6 +12958,351 @@
     "summary": "Search",
     "tags": [
      "knowledge"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/keywords": {
+   "get": {
+    "operationId": "list_keywords_api_admin_workspaces__workspace_id__brands__brand_id__keywords_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/KeywordOut"
+         },
+         "title": "Response List Keywords Api Admin Workspaces  Workspace Id  Brands  Brand Id  Keywords Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Keywords",
+    "tags": [
+     "lexicon"
+    ]
+   },
+   "post": {
+    "operationId": "create_keyword_api_admin_workspaces__workspace_id__brands__brand_id__keywords_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeywordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeywordOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Keyword",
+    "tags": [
+     "lexicon"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/keywords/{keyword_id}": {
+   "delete": {
+    "description": "问题与候选上的关联随外键置空，问题本身不删。",
+    "operationId": "delete_keyword_api_admin_workspaces__workspace_id__brands__brand_id__keywords__keyword_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "keyword_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Keyword Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Keyword",
+    "tags": [
+     "lexicon"
+    ]
+   },
+   "patch": {
+    "operationId": "update_keyword_api_admin_workspaces__workspace_id__brands__brand_id__keywords__keyword_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "keyword_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Keyword Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeywordPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeywordOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Keyword",
+    "tags": [
+     "lexicon"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/keywords/{keyword_id}/expand": {
+   "post": {
+    "description": "会产生费用。结果进候选池（origin='expand'），入池前与已有问题、候选、同批之间去重。",
+    "operationId": "expand_keyword_api_admin_workspaces__workspace_id__brands__brand_id__keywords__keyword_id__expand_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "keyword_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Keyword Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExpandIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LexiconJobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Expand Keyword",
+    "tags": [
+     "lexicon"
     ]
    }
   },
@@ -13839,7 +15290,7 @@
   },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/question-candidates": {
    "get": {
-    "description": "出现次数多的排前面：平台反复推荐的追问，往往就是用户下一步真实会问的。",
+    "description": "出现次数多的排前面：平台反复推荐的追问，往往就是用户下一步真实会问的。\n待处理的候选标出正式问题库里最相近的问题，采纳前就能看到是不是重复（F-04）。",
     "operationId": "list_candidates_api_admin_workspaces__workspace_id__brands__brand_id__question_candidates_get",
     "parameters": [
      {
@@ -13875,6 +15326,43 @@
        ],
        "title": "Status",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "origin",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "recommended",
+          "expand"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Origin"
+      }
+     },
+     {
+      "in": "query",
+      "name": "keyword_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Keyword Id"
       }
      },
      {
@@ -13934,9 +15422,204 @@
     ]
    }
   },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/question-candidates/adopt-batch": {
+   "post": {
+    "description": "批量勾选加入监控（《管理端功能设计》§3.3）。逐条处理，冲突的跳过不中断。",
+    "operationId": "adopt_batch_api_admin_workspaces__workspace_id__brands__brand_id__question_candidates_adopt_batch_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BatchOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Adopt Batch",
+    "tags": [
+     "market"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/question-candidates/classify": {
+   "post": {
+    "description": "候选分类与层级建议（会产生少量费用）：只处理还没有建议的待处理候选，每次最多 200 条。",
+    "operationId": "classify_candidates_api_admin_workspaces__workspace_id__brands__brand_id__question_candidates_classify_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClassifyJobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Classify Candidates",
+    "tags": [
+     "market"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/question-candidates/reject-batch": {
+   "post": {
+    "operationId": "reject_batch_api_admin_workspaces__workspace_id__brands__brand_id__question_candidates_reject_batch_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BatchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BatchOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Reject Batch",
+    "tags": [
+     "market"
+    ]
+   }
+  },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/question-candidates/{candidate_id}/adopt": {
    "post": {
-    "description": "采纳：建正式问题（来源 recommended），默认长尾层——新问题先低频跑，有价值再升层，控成本。",
     "operationId": "adopt_candidate_api_admin_workspaces__workspace_id__brands__brand_id__question_candidates__candidate_id__adopt_post",
     "parameters": [
      {
@@ -14330,6 +16013,146 @@
      }
     ],
     "summary": "Batch Tier",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/questions/dedupe": {
+   "post": {
+    "description": "合并：被合并的软删除（历史检测数据保留）；保留的那条没有核心词或分类时，从被合并的里补上。",
+    "operationId": "dedupe_questions_api_admin_workspaces__workspace_id__brands__brand_id__questions_dedupe_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DedupeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DedupeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Dedupe Questions",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/questions/duplicates": {
+   "get": {
+    "description": "合并建议：语义重复的问题重复监测就是重复花钱。只给建议，合并要人工确认。",
+    "operationId": "question_duplicates_api_admin_workspaces__workspace_id__brands__brand_id__questions_duplicates_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "threshold",
+      "required": false,
+      "schema": {
+       "default": 0.5,
+       "maximum": 0.95,
+       "minimum": 0.4,
+       "title": "Threshold",
+       "type": "number"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DuplicatesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Question Duplicates",
     "tags": [
      "questions"
     ]

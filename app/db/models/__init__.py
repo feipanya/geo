@@ -8,6 +8,7 @@ from app.db.models.knowledge import (
     BrandGuideline,
     Competitor,
     CompetitorAlias,
+    DirectionAnalysis,
     KbChunk,
     KbDocument,
     Keyword,
@@ -52,7 +53,7 @@ from app.db.models.tenant import (
 __all__ = [
     "AlertLog", "AlertRule", "AnswerBrandRanking", "AnswerKeywordEval", "AnswerReference", "AnswerVideo", "AppUser",
     "Article", "ArticleUrl", "AsyncJob", "AttributionAnalysis", "AuditLog", "Base", "Brand", "BrandAlias",
-    "BrandGuideline", "KbChunk", "KbDocument",
+    "BrandGuideline", "DirectionAnalysis", "KbChunk", "KbDocument",
     "Competitor", "CompetitorAlias", "Correction", "CostRecord", "DailyCostSummary", "Invitation", "Keyword",
     "LlmCallLog", "LlmRouteConfig", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable",
     "PromptTemplate", "ProviderSubtask", "ProviderTask", "Question", "QuestionCandidate", "RawAnswer",

@@ -3,11 +3,14 @@
 import { computed, reactive, ref, watch } from "vue";
 import { ApiError, api, unwrap, type Schemas } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import DuplicatesPanel from "../components/DuplicatesPanel.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
+import { canEditKnowledge } from "../lib/session";
 import { TIER_LABEL, money } from "../lib/format";
 
 const { path } = useBrand();
+const editable = computed(() => canEditKnowledge(path.value.workspace_id));
 const P = "/api/admin/workspaces/{workspace_id}/brands/{brand_id}" as const;
 type Tier = "core" | "important" | "longtail" | "control";
 const TIERS: Tier[] = ["core", "important", "longtail", "control"];
@@ -171,6 +174,7 @@ const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
         <button :disabled="!csv.trim()" @click="importCsv">导入</button>
       </details>
     </div>
+    <DuplicatesPanel style="margin-top: 12px" :can-edit="editable" @merged="questions.reload()" />
   </div>
 </template>
 

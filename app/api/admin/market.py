@@ -21,8 +21,8 @@ from app.api.admin.monitoring import RateOut, WindowOut
 from app.api.deps import WorkspaceAccess, require
 from app.core.errors import Conflict, NotFound
 from app.core.timeutil import utcnow
-from app.db.models import Competitor, Question, QuestionCandidate
-from app.services import competition, media, metrics
+from app.db.models import Competitor, Keyword, Question, QuestionCandidate
+from app.services import competition, jobs, lexicon, media, metrics
 from app.services.metrics import Filters
 from app.services.monitoring import sources
 from app.services.permissions import Perm
@@ -295,22 +295,34 @@ class CandidateOut(BaseModel):
     first_seen_at: str
     last_seen_at: str
     status: str
+    origin: str = Field(description="recommended：平台推荐追问；expand：语义扩展（F-03）")
+    keyword_id: int | None
+    keyword: str | None
+    category: str | None
+    tier_suggestion: str | None = Field(description="分类建议给的层级；采纳时不传 tier 就用它，没有建议用长尾")
+    similar_question: str | None = Field(default=None, description="正式问题库里最相近的问题（相似度 ≥ 0.6，F-04）")
+    similarity: float | None = None
 
 
 class CandidatePage(BaseModel):
     items: list[CandidateOut]
     total: int
     counts: dict[str, int]  # pending / adopted / rejected 各多少
+    unclassified: int = Field(description="本品牌待处理候选里还没有分类建议的条数（不随来源 / 核心词筛选）")
 
 
 class AdoptIn(BaseModel):
-    tier: Literal["core", "important", "longtail", "control"] = "longtail"
+    tier: Literal["core", "important", "longtail", "control"] | None = None
 
 
-def _candidate_out(c: QuestionCandidate) -> CandidateOut:
+def _candidate_out(c: QuestionCandidate, keywords: dict[int, str] | None = None,
+                   similar: tuple[str, float] | None = None) -> CandidateOut:  # fmt: skip
     return CandidateOut(
         id=c.id, text=c.text, occurrence_count=c.occurrence_count, platforms=c.platforms or [],
         first_seen_at=c.first_seen_at.isoformat(), last_seen_at=c.last_seen_at.isoformat(), status=c.status,
+        origin=c.origin, keyword_id=c.keyword_id, keyword=(keywords or {}).get(c.keyword_id or 0),
+        category=c.category, tier_suggestion=c.tier_suggestion,
+        similar_question=similar[0] if similar else None, similarity=round(similar[1], 2) if similar else None,
     )  # fmt: skip
 
 
@@ -319,32 +331,43 @@ def list_candidates(
     access: CanView,
     brand_id: BrandId,
     status: Literal["pending", "adopted", "rejected"] = "pending",
+    origin: Literal["recommended", "expand"] | None = None,
+    keyword_id: Annotated[int | None, Query(ge=1)] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
 ) -> CandidatePage:
-    """出现次数多的排前面：平台反复推荐的追问，往往就是用户下一步真实会问的。"""
+    """出现次数多的排前面：平台反复推荐的追问，往往就是用户下一步真实会问的。
+    待处理的候选标出正式问题库里最相近的问题，采纳前就能看到是不是重复（F-04）。"""
     s = access.session
     brand_or_404(access, brand_id)
-    base = select(QuestionCandidate).where(QuestionCandidate.brand_id == brand_id)
+    scope = [QuestionCandidate.brand_id == brand_id]
+    if origin:
+        scope.append(QuestionCandidate.origin == origin)
+    if keyword_id:
+        scope.append(QuestionCandidate.keyword_id == keyword_id)
     counts = dict(
-        s.execute(
-            select(QuestionCandidate.status, func.count())
-            .where(QuestionCandidate.brand_id == brand_id)
-            .group_by(QuestionCandidate.status)
-        ).all()
+        s.execute(select(QuestionCandidate.status, func.count()).where(*scope).group_by(QuestionCandidate.status)).all()
     )
-    rows = s.scalars(
-        base.where(QuestionCandidate.status == status)
-        .order_by(
-            QuestionCandidate.occurrence_count.desc(), QuestionCandidate.last_seen_at.desc(), QuestionCandidate.id
-        )
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    )
+    unclassified = s.scalar(select(func.count()).select_from(QuestionCandidate).where(  # 分类按品牌整体做，不随筛选
+        QuestionCandidate.brand_id == brand_id, QuestionCandidate.status == "pending",
+        QuestionCandidate.tier_suggestion.is_(None))) or 0  # fmt: skip
+    order = (QuestionCandidate.occurrence_count.desc(), QuestionCandidate.last_seen_at.desc(), QuestionCandidate.id)
+    rows = list(s.scalars(
+        select(QuestionCandidate).where(*scope, QuestionCandidate.status == status)
+        .order_by(*order).offset((page - 1) * page_size).limit(page_size)
+    ))  # fmt: skip
+    keywords = dict(s.execute(select(Keyword.id, Keyword.term).where(Keyword.brand_id == brand_id)).all())
+    index = lexicon.Index()
+    if status == "pending" and rows:
+        for text in s.scalars(
+            select(Question.text).where(Question.brand_id == brand_id, Question.deleted_at.is_(None))
+        ):
+            index.add(text)
     return CandidatePage(
-        items=[_candidate_out(c) for c in rows],
+        items=[_candidate_out(c, keywords, index.match(c.text) if index.items else None) for c in rows],
         total=counts.get(status, 0),
         counts={k: counts.get(k, 0) for k in ("pending", "adopted", "rejected")},
+        unclassified=unclassified,
     )
 
 
@@ -355,14 +378,9 @@ def _candidate_or_404(access: WorkspaceAccess, brand_id: int, candidate_id: int)
     return c
 
 
-@router.post("/question-candidates/{candidate_id}/adopt")
-def adopt_candidate(
-    body: AdoptIn, access: CanEditQuestions, brand_id: BrandId, candidate_id: int = Path(ge=1)
-) -> CandidateOut:
-    """采纳：建正式问题（来源 recommended），默认长尾层——新问题先低频跑，有价值再升层，控成本。"""
+def _adopt(access: WorkspaceAccess, brand_id: int, c: QuestionCandidate, tier: str | None) -> None:
+    """采纳：建正式问题。层级优先用请求里的，其次用分类建议，都没有用长尾——新问题先低频跑，有价值再升层，控成本。"""
     s = access.session
-    brand_or_404(access, brand_id)
-    c = _candidate_or_404(access, brand_id, candidate_id)
     if c.status != "pending":
         raise Conflict("这条候选已经处理过")
     exists = s.scalar(
@@ -370,12 +388,84 @@ def adopt_candidate(
     )
     if exists:
         raise Conflict("正式问题库里已有相同的问题")
-    s.add(
-        Question(workspace_id=access.workspace_id, brand_id=brand_id, text=c.text, tier=body.tier, source="recommended")
-    )
+    s.add(Question(
+        workspace_id=access.workspace_id, brand_id=brand_id, text=c.text, tier=tier or c.tier_suggestion or "longtail",
+        source="expand" if c.origin == "expand" else "recommended", keyword_id=c.keyword_id, category=c.category,
+    ))  # fmt: skip
     c.status = "adopted"
-    s.flush()
+
+
+@router.post("/question-candidates/{candidate_id}/adopt")
+def adopt_candidate(
+    body: AdoptIn, access: CanEditQuestions, brand_id: BrandId, candidate_id: int = Path(ge=1)
+) -> CandidateOut:
+    brand_or_404(access, brand_id)
+    c = _candidate_or_404(access, brand_id, candidate_id)
+    _adopt(access, brand_id, c, body.tier)
+    access.session.flush()
     return _candidate_out(c)
+
+
+class BatchIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=200)
+    tier: Literal["core", "important", "longtail", "control"] | None = Field(
+        default=None, description="只对采纳有效；不传则各条用自己的分类建议"
+    )
+
+
+class BatchOut(BaseModel):
+    done: int
+    skipped: list[int] = Field(description="已处理过、或正式库里已有相同问题而跳过的候选")
+
+
+@router.post("/question-candidates/adopt-batch")
+def adopt_batch(body: BatchIn, access: CanEditQuestions, brand_id: BrandId) -> BatchOut:
+    """批量勾选加入监控（《管理端功能设计》§3.3）。逐条处理，冲突的跳过不中断。"""
+    brand_or_404(access, brand_id)
+    out = BatchOut(done=0, skipped=[])
+    for cid in dict.fromkeys(body.ids):
+        c = _candidate_or_404(access, brand_id, cid)
+        try:
+            with access.session.begin_nested():
+                _adopt(access, brand_id, c, body.tier)
+                access.session.flush()
+            out.done += 1
+        except Conflict:
+            out.skipped.append(cid)
+    return out
+
+
+@router.post("/question-candidates/reject-batch")
+def reject_batch(body: BatchIn, access: CanEditQuestions, brand_id: BrandId) -> BatchOut:
+    brand_or_404(access, brand_id)
+    out = BatchOut(done=0, skipped=[])
+    for cid in dict.fromkeys(body.ids):
+        c = _candidate_or_404(access, brand_id, cid)
+        if c.status != "pending":
+            out.skipped.append(cid)
+            continue
+        c.status = "rejected"
+        out.done += 1
+    access.session.flush()
+    return out
+
+
+class ClassifyJobOut(BaseModel):
+    task_id: str
+
+
+@router.post("/question-candidates/classify", status_code=202)
+def classify_candidates(access: CanEditQuestions, brand_id: BrandId) -> ClassifyJobOut:
+    """候选分类与层级建议（会产生少量费用）：只处理还没有建议的待处理候选，每次最多 200 条。"""
+    from app.tasks.content import classify_candidates as task
+
+    brand_or_404(access, brand_id)
+    if jobs.active("question_classify", access.workspace_id, brand_id=brand_id):
+        raise Conflict("分类任务还在进行中", code="JOB_RUNNING")
+    job = jobs.create("question_classify", workspace_id=access.workspace_id, created_by=access.user.id,
+                      params={"brand_id": brand_id})  # fmt: skip
+    task.delay(job.id, access.workspace_id, brand_id)
+    return ClassifyJobOut(task_id=str(job.public_id))
 
 
 @router.post("/question-candidates/{candidate_id}/reject")

@@ -11,7 +11,8 @@
 
 import json
 import time
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -72,6 +73,7 @@ class LLMResult:
     cost: Decimal | None  # 人民币；单价没配时为 None
     attempts: int
     fallback_used: bool
+    tool_calls: dict[str, int] = field(default_factory=dict)  # 服务端工具调用次数，如联网搜索
 
 
 # ---- 配置读取 -------------------------------------------------------------------
@@ -158,11 +160,45 @@ def _record(*, task_type: str, target: Target, prompt_version: str | None, usage
 # ---- 主流程 --------------------------------------------------------------------
 
 
+def _last_json_object(text: str) -> Any:
+    """取文本里最后一个完整的 JSON 对象：联网搜索的任务不能用结构化输出，模型偶尔会在 JSON 前后写几句话。"""
+    decoder = json.JSONDecoder()
+    found, i = None, text.find("{")
+    while i != -1:
+        try:
+            obj, end = decoder.raw_decode(text, i)
+        except ValueError:
+            i = text.find("{", i + 1)
+            continue
+        if isinstance(obj, dict):
+            found = obj
+        i = text.find("{", end)
+    if found is None:
+        raise ValueError("输出里没有 JSON 对象")
+    return found
+
+
 def _parse(text: str, schema: type[BaseModel]) -> BaseModel:
     raw = text.strip()
     if raw.startswith("```"):  # 兼容接口偶尔会包一层代码块
         raw = raw.strip("`").removeprefix("json").strip()
-    return schema.model_validate(json.loads(raw))
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = _last_json_object(raw)
+    return schema.model_validate(data)
+
+
+def tool_cost(prices: dict[str, Any], provider: str, tool_calls: dict[str, int]) -> Decimal | None:
+    """服务端工具按次计费（llm_prices.tools，如联网搜索每次 $0.01）；任一工具没配单价返回 None。"""
+    total = Decimal(0)
+    for name, n in tool_calls.items():
+        item = (prices.get("tools") or {}).get(f"{provider}/{name}")
+        if not item:
+            return None
+        rate = Decimal(str((prices.get("fx") or {}).get(item.get("currency", "CNY"), "1")))
+        total += Decimal(str(item["per_call"])) * n * rate
+    return total.quantize(FOUR, rounding=ROUND_HALF_UP)
 
 
 def run(
@@ -183,10 +219,19 @@ def run(
     attempts = 0
     last_error = "未调用"
     targets = [route.primary] + ([route.fallback] if route.fallback else [])
+    tools_used: Counter[str] = Counter()
 
-    def account(target: Target, usage: tuple[int, int] | None, status: str, error: str | None, started: float):
+    def account(target: Target, usage: tuple[int, int] | None, status: str, error: str | None, started: float,
+                tool_calls: dict[str, int] | None = None):  # fmt: skip
         nonlocal total_cost
         cost = price_of(prices, target.provider, target.model, *usage) if usage else None
+        if tool_calls:
+            tools_used.update(tool_calls)
+            extra = tool_cost(prices, target.provider, tool_calls)
+            if extra is None:
+                log.warning("llm_tool_price_missing", provider=target.provider, tools=sorted(tool_calls))
+            elif cost is not None:
+                cost += extra
         if usage:
             totals[0] += usage[0]
             totals[1] += usage[1]
@@ -233,21 +278,23 @@ def run(
                 break
             usage = (resp.input_tokens, resp.output_tokens)
             if schema is None:
-                account(target, usage, "ok", None, started)
-                return _result(task_type, resp, None, target, prompt, totals, total_cost, attempts, index > 0)
+                account(target, usage, "ok", None, started, resp.tool_calls)
+                return _result(task_type, resp, None, target, prompt, totals, total_cost, attempts, index > 0,
+                               dict(tools_used))  # fmt: skip
             try:
                 data = _parse(resp.text, schema)
             except (ValueError, ValidationError) as exc:
                 problem = str(exc)[:1500]
-                account(target, usage, "invalid", problem, started)
+                account(target, usage, "invalid", problem, started, resp.tool_calls)
                 if corrected:
                     raise LLMFailed(f"{task_type} 输出两次都不符合格式：{problem}") from exc
                 corrected = True  # 把校验错误附在消息里，同一模型重试一次
                 fix = f"上面的输出不符合要求的 JSON 格式：{problem}\n请只输出符合格式的 JSON，不要任何其他文字。"
                 messages += [{"role": "assistant", "content": resp.text or "（空）"}, {"role": "user", "content": fix}]
                 continue
-            account(target, usage, "ok", None, started)
-            return _result(task_type, resp, data, target, prompt, totals, total_cost, attempts, index > 0)
+            account(target, usage, "ok", None, started, resp.tool_calls)
+            return _result(task_type, resp, data, target, prompt, totals, total_cost, attempts, index > 0,
+                           dict(tools_used))  # fmt: skip
     raise LLMFailed(f"{task_type} 调用失败（主模型与备用模型都没成功）：{last_error}")
 
 
@@ -334,11 +381,11 @@ def embed(texts: list[str], *, workspace_id: int | None = None, ref: tuple[str, 
     return EmbedResult(vectors, model_id, tokens, cost)
 
 
-def _result(task_type, resp, data, target, prompt, totals, cost, attempts, fallback_used) -> LLMResult:
+def _result(task_type, resp, data, target, prompt, totals, cost, attempts, fallback_used, tool_calls) -> LLMResult:
     return LLMResult(
         task_type=task_type, text=resp.text, data=data, provider=target.provider, model=resp.model,
         prompt_version=prompt.version, input_tokens=totals[0], output_tokens=totals[1], cost=cost, attempts=attempts,
-        fallback_used=fallback_used,
+        fallback_used=fallback_used, tool_calls=tool_calls,
     )  # fmt: skip
 
 

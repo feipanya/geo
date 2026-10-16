@@ -17,6 +17,7 @@ from app.db.models import (
     BrandAlias,
     Competitor,
     KbDocument,
+    Keyword,
     OwnedDomain,
     Question,
     QuestionCandidate,
@@ -59,6 +60,7 @@ def victim(make_workspace):
             ),
             "question_id": Question(workspace_id=ws_b, brand_id=brand.id, text="B 的问题", tier="core"),
             "candidate_id": QuestionCandidate(workspace_id=ws_b, brand_id=brand.id, text="B 的候选问题"),
+            "keyword_id": Keyword(workspace_id=ws_b, brand_id=brand.id, term="B 的核心词"),
             "document_id": KbDocument(
                 workspace_id=ws_b,
                 brand_id=brand.id,

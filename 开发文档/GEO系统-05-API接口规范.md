@@ -133,8 +133,10 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `.../brands/{id}/direction/analyze` | 触发分析（异步，返回 task_id；M4：联网搜索，每次最多 5 次） |
-| GET | `.../brands/{id}/direction` | 客群分类、应用场景、业务方向（M4：默认最新一版，`?analysis_id=` 看历史版本，同时返回版本列表；带联网依据与搜索次数） |
+| GET | `.../brands/{id}/direction` | 客群分类、应用场景、业务方向（M4：默认最新一版，`?analysis_id=` 看历史版本，同时返回版本列表与词库里已有的核心词；带联网依据与搜索次数） |
 | POST | `.../brands/{id}/direction/to-keywords` | 一键转核心词（M4：`{keywords: [{term, category}]}`，已存在的跳过，返回新建与跳过的） |
+
+> M4 已实现本节三个端点。分析与扩展都是异步任务，同一品牌（扩展是同一核心词）上还在排队或运行的同类任务不重复创建，409 `JOB_RUNNING`。
 
 ### 词库
 
@@ -150,7 +152,9 @@
 | GET | `.../brands/{id}/question-candidates` — ★ recommendedQuestions 候选池（M3：去重、计频次、记来源平台） |
 | POST | `.../brands/{id}/question-candidates/{candidate_id}/adopt` · `/reject`（M3：采纳即建问题，`source='recommended'`，层级默认长尾。M4：语义扩展来的候选 `source='expand'`、带上核心词与分类；请求体可带 `tier`，不带时用分类建议，没有建议用长尾） |
 | POST | `.../brands/{id}/question-candidates/adopt-batch` · `/reject-batch`（M4：`{ids, tier?}`，批量勾选加入监控） |
-| POST | `.../brands/{id}/question-candidates/classify` — 候选分类与层级建议（M4，异步，只处理还没有建议的候选） |
+| POST | `.../brands/{id}/question-candidates/classify` — 候选分类与层级建议（M4，异步，只处理还没有建议的待处理候选，每次最多 200 条） |
+
+> M4 已实现本节词库相关端点。候选列表新增 `?origin=recommended|expand`、`?keyword_id=` 筛选，每条带来源、核心词、分类、层级建议，待处理的标出正式库里最相近的问题（相似度 ≥ 0.6）；`unclassified` 是本品牌还没有分类建议的待处理候选数，不随筛选变化。批量采纳逐条处理，已处理过或正式库里已有相同问题的跳过并列出，不中断。
 
 > 竞品自动发现原计划是入库时预先写「待确认」的竞品行，再 `POST .../competitors/{cid}/confirm`。实现时改为现算（M3）：待确认队列 = 排名里出现过、竞品表里还没有同名记录的品牌。确认即建竞品（`is_auto_found`），忽略即建一条已删除的标记行，之后不再出现。这样入库路径不用为「同名竞品并发插入」加锁，忽略过的品牌也不会被反复推荐。
 

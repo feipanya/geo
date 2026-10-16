@@ -34,6 +34,16 @@ def create(
         return job
 
 
+def active(job_type: str, workspace_id: int, **params: Any) -> AsyncJob | None:
+    """同一对象上还在排队或运行的同类任务（防重复点击重复花钱）。params 按 JSON 字段逐个匹配。"""
+    with system_session() as s:
+        q = select(AsyncJob).where(AsyncJob.job_type == job_type, AsyncJob.workspace_id == workspace_id,
+                                   AsyncJob.status.in_(("queued", "running")))  # fmt: skip
+        for key, value in params.items():
+            q = q.where(AsyncJob.params[key].astext == str(value))
+        return s.scalar(q.order_by(AsyncJob.id.desc()).limit(1))
+
+
 def mark_running(job_id: int, celery_task_id: str | None = None) -> None:
     now = utcnow()
     with system_session() as s, s.begin():

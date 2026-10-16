@@ -1,9 +1,10 @@
 """② 品牌与知识 / ③ 问题与词库（《数据库设计》§4 ②③）。"""
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import BigInteger, Boolean, DateTime, Integer, Text
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models.base import Base, created_at_column, id_column
@@ -62,7 +63,7 @@ class OwnedDomain(Base):
 
 
 class Keyword(Base):
-    """核心词（词库）。M3 只读计数，语义扩展（F-03）随 M4 上线。"""
+    """核心词（词库，《管理端功能设计》§3.3）：语义扩展（F-03）的输入，问题与候选都可挂在核心词下。"""
 
     __tablename__ = "keyword"
 
@@ -70,7 +71,9 @@ class Keyword(Base):
     workspace_id: Mapped[int] = mapped_column(BigInteger)
     brand_id: Mapped[int] = mapped_column(BigInteger)
     term: Mapped[str] = mapped_column(Text)
-    category: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(Text)  # 品牌核心 / 场景痛点 / 竞品对比 / 品类行业
+    heat: Mapped[int | None] = mapped_column(Integer)
+    is_brand_word: Mapped[bool] = mapped_column(Boolean, server_default="false")
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -89,6 +92,10 @@ class QuestionCandidate(Base):
     first_seen_at: Mapped[datetime] = created_at_column()
     last_seen_at: Mapped[datetime] = created_at_column()
     status: Mapped[str] = mapped_column(Text, server_default="pending")  # pending / adopted / rejected
+    origin: Mapped[str] = mapped_column(Text, server_default="recommended")  # recommended / expand（F-03）
+    keyword_id: Mapped[int | None] = mapped_column(BigInteger)
+    category: Mapped[str | None] = mapped_column(Text)
+    tier_suggestion: Mapped[str | None] = mapped_column(Text)  # classify 的建议，采纳时作默认值
 
 
 class Question(Base):
@@ -104,6 +111,7 @@ class Question(Base):
     use_reasoning: Mapped[bool] = mapped_column(Boolean, server_default="false")
     region_code: Mapped[str | None] = mapped_column(Text)
     heat: Mapped[int | None] = mapped_column(Integer)
+    category: Mapped[str | None] = mapped_column(Text)  # 核心词分类，与 keyword.category 同一套取值
     source: Mapped[str] = mapped_column(Text, server_default="manual")
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
     created_at: Mapped[datetime] = created_at_column()
@@ -159,3 +167,23 @@ class KbChunk(Base):
     content: Mapped[str] = mapped_column(Text)
     token_count: Mapped[int | None] = mapped_column(Integer)
     embedding_model: Mapped[str | None] = mapped_column(Text)
+
+
+class DirectionAnalysis(Base):
+    """客户方向分析（F-02）：每次分析存一个新版本，页面默认取最新一版。"""
+
+    __tablename__ = "direction_analysis"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    brand_id: Mapped[int] = mapped_column(BigInteger)
+    audiences: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    scenarios: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    directions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    evidence: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    search_count: Mapped[int | None] = mapped_column(Integer)
+    model: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    job_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_by: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = created_at_column()

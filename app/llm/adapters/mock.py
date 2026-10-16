@@ -54,8 +54,9 @@ class MockLLM:
             text = json.dumps(behavior, ensure_ascii=False)
         else:
             text = "不是 JSON 的输出" if behavior == "invalid" else _output(task, req)
+        tools = {"web_search": 2} if req.options.get("web_search") and behavior == "ok" else {}
         return LLMResponse(text=text, model=req.model, input_tokens=prompt_len // 2, output_tokens=len(text) // 2,
-                           stop_reason="end_turn")  # fmt: skip
+                           stop_reason="end_turn", tool_calls=tools)  # fmt: skip
 
     def embed(self, model: str, texts: list[str], dimensions: int) -> EmbedResponse:
         """确定性向量：字与相邻两字哈希进各维再归一化。字面相近的文本向量也相近，检索测试才有意义。
@@ -104,4 +105,47 @@ def _output(task: str, req: LLMRequest) -> str:
             return json.dumps({"mention_position": None, "mention_context": None, "sentiment": None})
         return json.dumps({"mention_position": 1, "mention_context": answer[:120], "sentiment": "positive"},
                           ensure_ascii=False)  # fmt: skip
+    if task == "direction":
+        brand = str(variables.get("brand_name") or "品牌")
+        return "根据搜索结果整理如下：\n" + json.dumps({
+            "audiences": [
+                {"name": "健身新手", "profile": "（模拟）刚开始规律训练的上班族", "concerns": ["安全", "价格"],
+                 "typical_questions": ["健身新手需要喝蛋白粉吗？", "蛋白粉怎么选不踩坑？"],
+                 "keywords": ["新手蛋白粉", "蛋白粉怎么选"]},
+                {"name": "增肌人群", "profile": "（模拟）以增肌为目标的进阶训练者", "concerns": ["蛋白含量", "吸收"],
+                 "typical_questions": ["增肌期一天喝几次蛋白粉？"], "keywords": ["增肌蛋白粉"]},
+            ],
+            "scenarios": [{"name": "训练后补充", "description": "（模拟）训练后 30 分钟内补充蛋白", "priority": "high",
+                           "keywords": ["训练后补充蛋白"]}],
+            "directions": [{"name": "新手入门", "priority": 1, "reason": f"（模拟）{brand} 的主力人群"}],
+            "evidence": [{"claim": "（模拟）品类公开资料", "url": "https://example.com/source"}],
+        }, ensure_ascii=False)  # fmt: skip
+    if task == "expand":
+        keyword = str(variables.get("keyword") or "")
+        count = int(variables.get("count") or 5)
+        templates = [("{k}怎么选？", "category_industry"), ("{k}哪个牌子好？", "category_industry"),
+                     ("新手用{k}要注意什么？", "scene_pain"), ("{k}和代餐有什么区别？", "competitor_compare"),
+                     ("{b}的{k}怎么样？", "brand_core"), ("{k}一天吃多少合适？", "scene_pain"),
+                     ("{k}有副作用吗？", "scene_pain"), ("{k}适合女生吗？", "scene_pain")]  # fmt: skip
+        brand = str(variables.get("brand_name") or "")
+        items = [{"text": t.format(k=keyword, b=brand), "category": c} for t, c in templates[:count]]
+        return json.dumps({"questions": items}, ensure_ascii=False)
+    if task == "classify":
+        items = []
+        brand = str(variables.get("brand_name") or "")
+        for line in str(variables.get("questions") or "").splitlines():
+            num, _, text = line.partition(". ")
+            if not num.strip().isdigit():
+                continue
+            if brand and brand in text:
+                cat = "brand_core"
+            elif any(w in text for w in ("区别", "对比", "还是", "vs")):
+                cat = "competitor_compare"
+            elif any(w in text for w in ("推荐", "哪个", "怎么选", "排行")):
+                cat = "category_industry"
+            else:
+                cat = "scene_pain"
+            tier = "core" if cat in ("brand_core", "category_industry") else "longtail"
+            items.append({"id": int(num), "category": cat, "tier": tier, "reason": "（模拟）按关键词判断"})
+        return json.dumps({"items": items}, ensure_ascii=False)
     return "OK"

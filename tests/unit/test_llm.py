@@ -152,3 +152,54 @@ def test_openai_compat_request_and_errors():
     truncated = {"choices": [{"message": {"content": "{"}, "finish_reason": "length"}], "usage": {"prompt_tokens": 1}}
     with pytest.raises(LLMError, match="截断"):
         _compat(lambda r: httpx.Response(200, json=truncated)).complete(req)
+
+
+def test_claude_web_search_tool_pause_turn_and_search_count():
+    """方向分析：带联网搜索工具、不发结构化输出；pause_turn 原样回传续写，token 与搜索次数累加。"""
+    seen = []
+    paused = {
+        "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "stop_reason": "pause_turn",
+        "stop_sequence": None,
+        "usage": {"input_tokens": 100, "output_tokens": 20, "server_tool_use": {"web_search_requests": 2}},
+        "content": [{"type": "text", "text": "先查一下。"},
+                    {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search",
+                     "input": {"query": "蛋白粉"}}],
+    }  # fmt: skip
+    done = _message('{"audiences": []}')
+    done["usage"]["server_tool_use"] = {"web_search_requests": 1}
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return httpx2.Response(200, json=paused if len(seen) == 1 else done)
+
+    options = {"effort": "medium", "web_search": {"max_uses": 5}}
+    req = LLMRequest(model="claude-opus-5-5", messages=({"role": "user", "content": "分析"},), max_tokens=16000,
+                     options=options, json_schema={"type": "object"})  # fmt: skip
+    resp = _claude(handler).complete(req)
+    first, second = seen
+    assert first["tools"] == [{"type": "web_search_20260209", "name": "web_search", "max_uses": 5}]
+    assert first["output_config"] == {"effort": "medium"}  # 联网时不带 format
+    assert second["messages"][0] == {"role": "user", "content": "分析"}
+    assert (
+        second["messages"][1]["role"] == "assistant"
+        and second["messages"][1]["content"][1]["type"] == "server_tool_use"
+    )
+    assert len(second["messages"]) == 2  # 不加「继续」之类的用户消息
+    assert resp.text == '先查一下。{"audiences": []}' and resp.tool_calls == {"web_search": 3}
+    assert (resp.input_tokens, resp.output_tokens) == (220, 50)
+
+
+def test_gateway_parse_takes_last_json_object_and_tool_cost():
+    from decimal import Decimal
+
+    from app.llm import gateway
+    from app.llm.schemas.lexicon import ClassifyOut
+
+    item = '{"id": 1, "category": "scene_pain", "tier": "core", "reason": "x"}'
+    text = '根据搜索结果：{"note": 1}\n最终结果：{"items": [' + item + "]}"
+    assert gateway._parse(text, ClassifyOut).items[0].id == 1
+    with pytest.raises(ValueError):
+        gateway._parse("没有 JSON", ClassifyOut)
+    prices = {"fx": {"USD": "7.20"}, "tools": {"anthropic/web_search": {"per_call": "0.01", "currency": "USD"}}}
+    assert gateway.tool_cost(prices, "anthropic", {"web_search": 3}) == Decimal("0.2160")
+    assert gateway.tool_cost(prices, "deepseek", {"web_search": 1}) is None

@@ -23,6 +23,7 @@ class LLMResponse:
     input_tokens: int
     output_tokens: int
     stop_reason: str | None = None
+    tool_calls: dict[str, int] = field(default_factory=dict)  # 服务端工具的调用次数（按次计费），如 {"web_search": 3}
 
 
 @dataclass(frozen=True)
