@@ -1,19 +1,18 @@
 <script setup lang="ts">
 // H-18 系统健康：磁盘、内存、数据库、Redis 与队列、轮询与提交，每项给出状态与一句说明；
-// 大模型：任务 → 模型路由（只读，在线修改随 M4）与近 30 天的调用、失败、token 与成本。
+// 大模型：近 30 天的调用、失败、token 与成本；路由与 prompt 版本在「Prompt 与模型」页改。
 import { ref } from "vue";
+import { RouterLink } from "vue-router";
 import { api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
 import MeterBar from "../components/MeterBar.vue";
 import { useAsync } from "../lib/async";
 import { CHECK_COLOR, CHECK_LABEL, compact, dateTime, money } from "../lib/format";
+import { taskLabel } from "../lib/llm";
 
 const h = useAsync(() => unwrap(api.GET("/api/system/health")));
-const routes = useAsync(() => unwrap(api.GET("/api/system/llm-routes")));
 const days = ref(30);
 const usage = useAsync(() => unwrap(api.GET("/api/system/llm-usage", { params: { query: { days: days.value } } })), [days]);
-const TASK_LABEL: Record<string, string> = { attribution: "竞品归因", suggestion: "优化建议", answer_fill: "能力降级补算" };
-const taskLabel = (t: string) => (t.startsWith("smoke:") ? `冒烟 · ${TASK_LABEL[t.slice(6)] ?? t.slice(6)}` : TASK_LABEL[t] ?? t);
 </script>
 
 <template>
@@ -36,25 +35,7 @@ const taskLabel = (t: string) => (t.startsWith("smoke:") ? `冒烟 · ${TASK_LAB
       <p v-if="h.data.value" class="muted small">检查时间 {{ dateTime(h.data.value.checked_at) }}</p>
     </AsyncState>
 
-    <div class="card table-wrap" style="margin-top: 12px">
-      <h2>模型路由</h2>
-      <p class="muted small">改路由不改代码（在线修改随 M4）。主模型失败或拒答时切到备用模型；prompt 有多个启用版本时按权重分流。</p>
-      <AsyncState :s="routes" :rows="3" :empty="!routes.data.value?.length" empty-text="还没有路由配置">
-        <table class="data">
-          <thead><tr><th>任务</th><th>主模型</th><th>备用模型</th><th class="r">输出上限</th><th>参数</th><th>启用的 prompt</th></tr></thead>
-          <tbody>
-            <tr v-for="r in routes.data.value" :key="r.task_type">
-              <td>{{ taskLabel(r.task_type) }}</td>
-              <td class="small">{{ r.provider }} / {{ r.model }}</td>
-              <td class="small">{{ r.fallback_model ? `${r.fallback_provider} / ${r.fallback_model}` : "—" }}</td>
-              <td class="r small">{{ r.max_tokens ?? "—" }}</td>
-              <td class="small">{{ r.options ? Object.entries(r.options).map(([k, v]) => `${k}=${v}`).join("，") : "—" }}</td>
-              <td class="small">{{ r.prompt_versions.join("、") || "未导入（sync-prompts）" }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </AsyncState>
-    </div>
+    <p class="notice" style="margin-top: 12px">模型路由、prompt 版本与 A/B、模型单价在 <RouterLink to="/system/prompts">Prompt 与模型</RouterLink> 页查看与修改</p>
 
     <div class="card table-wrap" style="margin-top: 12px">
       <div class="spread">

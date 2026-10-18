@@ -413,11 +413,11 @@ cd /www/wwwroot/geo
 
 | 现象 | 原因 | 处置 |
 |---|---|---|
-| `not_configured`：没有模型路由 / prompt | 新库没导入 prompt，或路由被删 | `python -m app.cli sync-prompts`（幂等）；路由在「系统健康与大模型」页查看 |
+| `not_configured`：没有模型路由 / prompt | 新库没导入 prompt，或路由被删 | `python -m app.cli sync-prompts`（幂等）；路由在「Prompt 与模型」页查看与修改 |
 | `not_configured`：未配置密钥 | `.env` 没有 `ANTHROPIC_API_KEY` / `LLM_OPENAI_COMPAT` | 补上（文件权限 600）后 `supervisorctl restart geo-api geo-worker` |
 | 401 / 403 | 密钥失效或额度用完 | 换密钥、充值，再冒烟 |
 | 超时 / 5xx 反复出现 | 模型侧过载或跨境线路波动 | 网关已自动重试并切备用模型；持续失败等恢复后补跑（见下） |
-| `failed`：两次都不符合格式 | 模型输出跑偏（换了模型或改了 prompt 之后常见） | 看 `llm_call_log` 的 `error`；回滚 prompt 版本或换回原路由 |
+| `failed`：两次都不符合格式 | 模型输出跑偏（换了模型或改了 prompt 之后常见） | 看 `llm_call_log` 的 `error`；在「Prompt 与模型」页对旧版点「只用这一版」回滚，或把路由改回原模型（改动都在审计日志里，可查是谁、何时改的） |
 
 **补跑**：恢复后执行一次兜底，补齐没补算的判定、重试失败的归因（已成功的不会再调用、不会重复花钱）：
 

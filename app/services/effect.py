@@ -208,3 +208,70 @@ def _concurrent(
         q = q.where(or_(Article.target_question_id == target, Article.target_question_id.is_(None),
                         ArticleUrl.article_id.is_(None)))  # fmt: skip
     return [a for a in s.scalars(q) if start <= published_day(a) <= end]
+
+
+# ---- F-16 文章库按效果排序 ---------------------------------------------------------
+
+
+@dataclass
+class ArticleEffect:
+    urls: int  # 一篇排到多个账号时有多个链接，被引次数相加
+    published: date | None  # 最早发布的那条
+    referenced: int  # 近 N 天被搜到（进信源列表）的回答数
+    cited: int  # 近 N 天被引用的回答数
+    cited_with_mention: int
+    days_to_cited: int | None  # 发文 → 首次被引用，多个链接取最短
+    net_change_pp: float | None  # 带来的提及变化（发文前后、扣除对照组，E-13），取最早发布的链接
+    confidence: str | None
+    quadrant: str  # 近 N 天到过的最好象限
+
+    def sort_key(self) -> tuple:
+        """被引次数多的在前 → 提及净变化大的在前 → 滞后期短的在前；没数据的排后面。"""
+        return (
+            -self.cited,
+            -(self.net_change_pp if self.net_change_pp is not None else float("-inf")),
+            self.days_to_cited if self.days_to_cited is not None else 10**6,
+        )
+
+
+def article_effects(
+    s: Session, brand_id: int, article_ids: list[int], days: int, today: date
+) -> dict[int, ArticleEffect]:
+    urls: dict[int, list[ArticleUrl]] = defaultdict(list)
+    for au in s.scalars(
+        select(ArticleUrl).where(ArticleUrl.brand_id == brand_id, ArticleUrl.article_id.in_(article_ids))
+    ):
+        urls[au.article_id].append(au)
+    if not urls:
+        return {}
+    end = metrics.latest_run_date(s, brand_id) or today
+    start = end - timedelta(days=days - 1)
+    window: dict[int, dict] = defaultdict(dict)
+    for r in analysis.article_reference_rows(s, brand_id, start, end, metrics.CUSTOMER_TIERS):
+        window[r.article_url_id][(r.answer_id, r.run_date)] = r  # 同一回答引用同一链接多次只算一次
+    first_cited: dict[int, date] = {}
+    for r in analysis.article_reference_rows(s, brand_id, None, None, metrics.CUSTOMER_TIERS):
+        if r.is_cited and (r.article_url_id not in first_cited or r.run_date < first_cited[r.article_url_id]):
+            first_cited[r.article_url_id] = r.run_date
+
+    out = {}
+    for article_id, aus in urls.items():
+        rows = [r for au in aus for r in window.get(au.id, {}).values()]
+        cited = [r for r in rows if r.is_cited]
+        lags = [(first_cited[au.id] - pub).days for au in aus
+                if au.id in first_cited and (pub := published_day(au)) is not None]  # fmt: skip
+        if any(r.mentioned for r in cited):
+            quadrant = "ideal"
+        elif cited:
+            quadrant = "cited_no_brand"
+        else:
+            quadrant = "found_not_cited" if rows else "not_found"
+        earliest = min(aus, key=lambda au: (au.published_at is None, au.published_at))
+        ba = before_after(s, brand_id, earliest, today)
+        out[article_id] = ArticleEffect(
+            urls=len(aus), published=published_day(earliest), referenced=len(rows), cited=len(cited),
+            cited_with_mention=sum(1 for r in cited if r.mentioned), days_to_cited=min(lags) if lags else None,
+            net_change_pp=ba.net_change_pp if ba else None, confidence=ba.confidence if ba else None,
+            quadrant=quadrant,
+        )  # fmt: skip
+    return out

@@ -180,7 +180,8 @@ export interface paths {
         };
         /**
          * List Articles
-         * @description 有正文的文章（没生成过的内容任务在「内容任务」里）。按效果排序随 F-16 上线。
+         * @description 有正文的文章（没生成过的内容任务在「内容任务」里）。sort=effect 按效果排序（F-16）：
+         *     近 N 天被引次数 → 带来的提及变化（扣除对照组）→ 收录滞后期（短的在前）。
          */
         get: operations["list_articles_api_admin_workspaces__workspace_id__brands__brand_id__articles_get"];
         put?: never;
@@ -2088,6 +2089,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/llm-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Llm Prices */
+        get: operations["llm_prices_api_system_llm_prices_get"];
+        /**
+         * Upsert Llm Price
+         * @description 新增或改一个模型的单价；汇率与联网搜索的按次单价不在这里改。
+         */
+        put: operations["upsert_llm_price_api_system_llm_prices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/llm-routes": {
         parameters: {
             query?: never;
@@ -2097,10 +2119,30 @@ export interface paths {
         };
         /**
          * Llm Routes
-         * @description 任务 → 模型路由（M3 只读；在线修改随 M4 的 H-14）。
+         * @description 任务 → 模型路由。
          */
         get: operations["llm_routes_api_system_llm_routes_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/llm-routes/{task_type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Llm Route
+         * @description 改主 / 备模型与参数（H-14）。只能改已有任务的路由；模型须在单价表里有价。
+         */
+        put: operations["update_llm_route_api_system_llm_routes__task_type__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2186,6 +2228,101 @@ export interface paths {
          */
         put: operations["update_price_table_api_system_price_table_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Prompts
+         * @description 各任务的版本（新的在前），带启用状态、分流权重、绑定模型与效果指标。
+         */
+        get: operations["list_prompts_api_system_prompts_get"];
+        put?: never;
+        /**
+         * Create Prompt
+         * @description 在线编辑即新建版本（不启用）；可绑定模型做 A/B。
+         */
+        post: operations["create_prompt_api_system_prompts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/prompts/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Prompts
+         * @description 两版逐行对比（同一任务）。
+         */
+        get: operations["compare_prompts_api_system_prompts_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/prompts/{prompt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Prompt */
+        get: operations["get_prompt_api_system_prompts__prompt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/prompts/{prompt_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Prompt */
+        post: operations["activate_prompt_api_system_prompts__prompt_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/prompts/{prompt_id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate Prompt */
+        post: operations["deactivate_prompt_api_system_prompts__prompt_id__deactivate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2580,6 +2717,20 @@ export interface components {
              */
             run_date: string;
         };
+        /** ActivateIn */
+        ActivateIn: {
+            /**
+             * Ab Weight
+             * @description 分流权重；不传保持原值
+             */
+            ab_weight?: number | null;
+            /**
+             * Exclusive
+             * @description 只用这一版（回滚）：权重 100，停用同任务其余版本
+             * @default false
+             */
+            exclusive: boolean;
+        };
         /** AdoptIn */
         AdoptIn: {
             /** Tier */
@@ -2951,6 +3102,48 @@ export interface components {
             /** Word Count */
             word_count: number | null;
         };
+        /**
+         * ArticleEffectOut
+         * @description F-16：近 N 天的效果。一篇排到多个账号时被引次数相加、滞后期取最短。
+         */
+        ArticleEffectOut: {
+            /**
+             * Cited
+             * @description 被引用的回答数
+             */
+            cited: number;
+            /** Cited With Mention */
+            cited_with_mention: number;
+            /**
+             * Confidence
+             * @description high / medium / low，理由见作品详情
+             */
+            confidence: string | null;
+            /**
+             * Days To Cited
+             * @description 收录滞后期：发文 → 首次被引用的天数
+             */
+            days_to_cited: number | null;
+            /**
+             * Net Change Pp
+             * @description 带来的提及变化（百分点，发文前后、扣除对照组）
+             */
+            net_change_pp: number | null;
+            /** Published */
+            published: string | null;
+            /**
+             * Quadrant
+             * @description 到过的最好象限：ideal / cited_no_brand / found_not_cited / not_found
+             */
+            quadrant: string;
+            /**
+             * Referenced
+             * @description 被搜到（进信源列表）的回答数
+             */
+            referenced: number;
+            /** Urls */
+            urls: number;
+        };
         /** ArticleItem */
         ArticleItem: {
             /** Ai Score */
@@ -2960,6 +3153,8 @@ export interface components {
              * @description 正文字数（不计标记与空白）
              */
             chars: number;
+            /** @description 只在 sort=effect 时给出 */
+            effect?: components["schemas"]["ArticleEffectOut"] | null;
             /** Id */
             id: number;
             /** Model */
@@ -3372,6 +3567,16 @@ export interface components {
         ClassifyJobOut: {
             /** Task Id */
             task_id: string;
+        };
+        /** CompareOut */
+        CompareOut: {
+            a: components["schemas"]["PromptVersionOut"];
+            b: components["schemas"]["PromptVersionOut"];
+            /**
+             * Diff
+             * @description unified diff，a → b
+             */
+            diff: string;
         };
         /** CompetitorIn */
         CompetitorIn: {
@@ -4659,6 +4864,8 @@ export interface components {
             provider: string;
             /** Task Type */
             task_type: string;
+            /** Temperature */
+            temperature: number | null;
         };
         /** LlmUsageOut */
         LlmUsageOut: {
@@ -4806,6 +5013,40 @@ export interface components {
             first_referenced: string | null;
             /** Published At */
             published_at: string | null;
+        };
+        /** ModelPriceIn */
+        ModelPriceIn: {
+            /**
+             * Currency
+             * @default CNY
+             * @enum {string}
+             */
+            currency: "CNY" | "USD";
+            /**
+             * Input
+             * @description 每百万输入 token
+             */
+            input: number | string;
+            /** Model */
+            model: string;
+            /**
+             * Output
+             * @description 每百万输出 token
+             */
+            output: number | string;
+            /** Provider */
+            provider: string;
+        };
+        /** ModelPriceOut */
+        ModelPriceOut: {
+            /** Currency */
+            currency: string;
+            /** Input */
+            input: string;
+            /** Key */
+            key: string;
+            /** Output */
+            output: string;
         };
         /** MonitorConfigIn */
         MonitorConfigIn: {
@@ -5227,6 +5468,135 @@ export interface components {
         PricesIn: {
             /** Items */
             items: components["schemas"]["PriceIn"][];
+        };
+        /** PromptDetail */
+        PromptDetail: {
+            /** Ab Weight */
+            ab_weight: number;
+            /** Avg Chars Changed */
+            avg_chars_changed: number | null;
+            /**
+             * Avg Cost
+             * @description 成功调用的平均成本（元）
+             */
+            avg_cost: string | null;
+            /**
+             * Calls
+             * @description 近 30 天的调用（每次尝试都算）
+             */
+            calls: number;
+            /** Content */
+            content: string;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Failed */
+            failed: number;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Model */
+            model: string | null;
+            /** Note */
+            note: string | null;
+            /** Provider */
+            provider: string | null;
+            /**
+             * Reference Only
+             * @description 审核样本少于 20 次，打回率与修改量只作参考
+             */
+            reference_only: boolean;
+            /**
+             * Reject Rate
+             * @description rejected / reviewed；没有审核记录为 null
+             */
+            reject_rate: number | null;
+            /** Rejected */
+            rejected: number;
+            /**
+             * Reviewed
+             * @description 文章生成：近 90 天的审核决定数（跨全部客户）
+             */
+            reviewed: number;
+            /** Task Type */
+            task_type: string;
+            /** Version */
+            version: string;
+        };
+        /** PromptIn */
+        PromptIn: {
+            /**
+             * Content
+             * @description 完整内容（含 front matter）；版本号由服务端改写
+             */
+            content: string;
+            /** Model */
+            model?: string | null;
+            /**
+             * Note
+             * @description 这一版改了什么
+             */
+            note: string;
+            /** Provider */
+            provider?: string | null;
+            /** Task Type */
+            task_type: string;
+        };
+        /** PromptVersionOut */
+        PromptVersionOut: {
+            /** Ab Weight */
+            ab_weight: number;
+            /** Avg Chars Changed */
+            avg_chars_changed: number | null;
+            /**
+             * Avg Cost
+             * @description 成功调用的平均成本（元）
+             */
+            avg_cost: string | null;
+            /**
+             * Calls
+             * @description 近 30 天的调用（每次尝试都算）
+             */
+            calls: number;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Failed */
+            failed: number;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Model */
+            model: string | null;
+            /** Note */
+            note: string | null;
+            /** Provider */
+            provider: string | null;
+            /**
+             * Reference Only
+             * @description 审核样本少于 20 次，打回率与修改量只作参考
+             */
+            reference_only: boolean;
+            /**
+             * Reject Rate
+             * @description rejected / reviewed；没有审核记录为 null
+             */
+            reject_rate: number | null;
+            /** Rejected */
+            rejected: number;
+            /**
+             * Reviewed
+             * @description 文章生成：近 90 天的审核决定数（跨全部客户）
+             */
+            reviewed: number;
+            /** Task Type */
+            task_type: string;
+            /** Version */
+            version: string;
         };
         /** ProviderOut */
         ProviderOut: {
@@ -5676,6 +6046,31 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "operator" | "reviewer" | "client";
+        /** RouteIn */
+        RouteIn: {
+            /** Fallback Model */
+            fallback_model?: string | null;
+            /** Fallback Provider */
+            fallback_provider?: string | null;
+            /** Max Tokens */
+            max_tokens?: number | null;
+            /** Model */
+            model: string;
+            options?: components["schemas"]["RouteOptions"];
+            /** Provider */
+            provider: string;
+            /** Temperature */
+            temperature?: number | string | null;
+        };
+        /**
+         * RouteOptions
+         * @description 适配器认的参数：思考深浅、联网搜索次数（方向分析用）。不认识的键直接拒绝，免得填了以为生效。
+         */
+        RouteOptions: {
+            /** Effort */
+            effort?: ("low" | "medium" | "high") | null;
+            web_search?: components["schemas"]["WebSearchOption"] | null;
+        };
         /** RuleTypeOut */
         RuleTypeOut: {
             /** Fields */
@@ -6164,6 +6559,11 @@ export interface components {
             /** Top Videos */
             top_videos: components["schemas"]["TopVideoOut"][];
             window: components["schemas"]["WindowOut"];
+        };
+        /** WebSearchOption */
+        WebSearchOption: {
+            /** Max Uses */
+            max_uses: number;
         };
         /** WeightCell */
         WeightCell: {
@@ -6732,6 +7132,10 @@ export interface operations {
             query?: {
                 /** @description 逗号分隔，如 draft,rejected */
                 status?: string | null;
+                /** @description effect：只列已发布的，按效果排 */
+                sort?: "updated" | "effect";
+                /** @description 效果统计的天数（sort=effect） */
+                days?: number;
                 limit?: number;
             };
             header?: never;
@@ -10947,6 +11351,59 @@ export interface operations {
             };
         };
     };
+    llm_prices_api_system_llm_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPriceOut"][];
+                };
+            };
+        };
+    };
+    upsert_llm_price_api_system_llm_prices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPriceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     llm_routes_api_system_llm_routes_get: {
         parameters: {
             query?: never;
@@ -10963,6 +11420,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LlmRouteOut"][];
+                };
+            };
+        };
+    };
+    update_llm_route_api_system_llm_routes__task_type__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmRouteOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -11120,6 +11612,199 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_prompts_api_system_prompts_get: {
+        parameters: {
+            query?: {
+                task_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptVersionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_prompt_api_system_prompts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_prompts_api_system_prompts_compare_get: {
+        parameters: {
+            query: {
+                a: number;
+                b: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_prompt_api_system_prompts__prompt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prompt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_prompt_api_system_prompts__prompt_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prompt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptVersionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_prompt_api_system_prompts__prompt_id__deactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prompt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptVersionOut"][];
                 };
             };
             /** @description Validation Error */

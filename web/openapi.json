@@ -359,6 +359,32 @@
     "title": "ActionIn",
     "type": "object"
    },
+   "ActivateIn": {
+    "properties": {
+     "ab_weight": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "分流权重；不传保持原值",
+      "title": "Ab Weight"
+     },
+     "exclusive": {
+      "default": false,
+      "description": "只用这一版（回滚）：权重 100，停用同任务其余版本",
+      "title": "Exclusive",
+      "type": "boolean"
+     }
+    },
+    "title": "ActivateIn",
+    "type": "object"
+   },
    "AdoptIn": {
     "properties": {
      "tier": {
@@ -1537,6 +1563,95 @@
     "title": "ArticleDetail",
     "type": "object"
    },
+   "ArticleEffectOut": {
+    "description": "F-16：近 N 天的效果。一篇排到多个账号时被引次数相加、滞后期取最短。",
+    "properties": {
+     "cited": {
+      "description": "被引用的回答数",
+      "title": "Cited",
+      "type": "integer"
+     },
+     "cited_with_mention": {
+      "title": "Cited With Mention",
+      "type": "integer"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "high / medium / low，理由见作品详情",
+      "title": "Confidence"
+     },
+     "days_to_cited": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "收录滞后期：发文 → 首次被引用的天数",
+      "title": "Days To Cited"
+     },
+     "net_change_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "带来的提及变化（百分点，发文前后、扣除对照组）",
+      "title": "Net Change Pp"
+     },
+     "published": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published"
+     },
+     "quadrant": {
+      "description": "到过的最好象限：ideal / cited_no_brand / found_not_cited / not_found",
+      "title": "Quadrant",
+      "type": "string"
+     },
+     "referenced": {
+      "description": "被搜到（进信源列表）的回答数",
+      "title": "Referenced",
+      "type": "integer"
+     },
+     "urls": {
+      "title": "Urls",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "urls",
+     "published",
+     "referenced",
+     "cited",
+     "cited_with_mention",
+     "days_to_cited",
+     "net_change_pp",
+     "confidence",
+     "quadrant"
+    ],
+    "title": "ArticleEffectOut",
+    "type": "object"
+   },
    "ArticleItem": {
     "properties": {
      "ai_score": {
@@ -1554,6 +1669,17 @@
       "description": "正文字数（不计标记与空白）",
       "title": "Chars",
       "type": "integer"
+     },
+     "effect": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ArticleEffectOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "只在 sort=effect 时给出"
      },
      "id": {
       "title": "Id",
@@ -2852,6 +2978,28 @@
      "task_id"
     ],
     "title": "ClassifyJobOut",
+    "type": "object"
+   },
+   "CompareOut": {
+    "properties": {
+     "a": {
+      "$ref": "#/components/schemas/PromptVersionOut"
+     },
+     "b": {
+      "$ref": "#/components/schemas/PromptVersionOut"
+     },
+     "diff": {
+      "description": "unified diff，a → b",
+      "title": "Diff",
+      "type": "string"
+     }
+    },
+    "required": [
+     "a",
+     "b",
+     "diff"
+    ],
+    "title": "CompareOut",
     "type": "object"
    },
    "CompetitorIn": {
@@ -6819,6 +6967,17 @@
      "task_type": {
       "title": "Task Type",
       "type": "string"
+     },
+     "temperature": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Temperature"
      }
     },
     "required": [
@@ -6828,6 +6987,7 @@
      "fallback_provider",
      "fallback_model",
      "max_tokens",
+     "temperature",
      "options",
      "prompt_versions"
     ],
@@ -7331,6 +7491,97 @@
      "days_to_mention"
     ],
     "title": "Milestones",
+    "type": "object"
+   },
+   "ModelPriceIn": {
+    "properties": {
+     "currency": {
+      "default": "CNY",
+      "enum": [
+       "CNY",
+       "USD"
+      ],
+      "title": "Currency",
+      "type": "string"
+     },
+     "input": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "每百万输入 token",
+      "title": "Input"
+     },
+     "model": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Model",
+      "type": "string"
+     },
+     "output": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "description": "每百万输出 token",
+      "title": "Output"
+     },
+     "provider": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Provider",
+      "type": "string"
+     }
+    },
+    "required": [
+     "provider",
+     "model",
+     "input",
+     "output"
+    ],
+    "title": "ModelPriceIn",
+    "type": "object"
+   },
+   "ModelPriceOut": {
+    "properties": {
+     "currency": {
+      "title": "Currency",
+      "type": "string"
+     },
+     "input": {
+      "title": "Input",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "output": {
+      "title": "Output",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "input",
+     "output",
+     "currency"
+    ],
+    "title": "ModelPriceOut",
     "type": "object"
    },
    "MonitorConfigIn": {
@@ -8485,6 +8736,374 @@
      "items"
     ],
     "title": "PricesIn",
+    "type": "object"
+   },
+   "PromptDetail": {
+    "properties": {
+     "ab_weight": {
+      "title": "Ab Weight",
+      "type": "integer"
+     },
+     "avg_chars_changed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Chars Changed"
+     },
+     "avg_cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "成功调用的平均成本（元）",
+      "title": "Avg Cost"
+     },
+     "calls": {
+      "description": "近 30 天的调用（每次尝试都算）",
+      "title": "Calls",
+      "type": "integer"
+     },
+     "content": {
+      "title": "Content",
+      "type": "string"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "reference_only": {
+      "description": "审核样本少于 20 次，打回率与修改量只作参考",
+      "title": "Reference Only",
+      "type": "boolean"
+     },
+     "reject_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "rejected / reviewed；没有审核记录为 null",
+      "title": "Reject Rate"
+     },
+     "rejected": {
+      "title": "Rejected",
+      "type": "integer"
+     },
+     "reviewed": {
+      "description": "文章生成：近 90 天的审核决定数（跨全部客户）",
+      "title": "Reviewed",
+      "type": "integer"
+     },
+     "task_type": {
+      "title": "Task Type",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "task_type",
+     "version",
+     "is_active",
+     "ab_weight",
+     "provider",
+     "model",
+     "note",
+     "created_at",
+     "created_by",
+     "reviewed",
+     "rejected",
+     "reject_rate",
+     "avg_chars_changed",
+     "reference_only",
+     "calls",
+     "failed",
+     "avg_cost",
+     "content"
+    ],
+    "title": "PromptDetail",
+    "type": "object"
+   },
+   "PromptIn": {
+    "properties": {
+     "content": {
+      "description": "完整内容（含 front matter）；版本号由服务端改写",
+      "maxLength": 50000,
+      "minLength": 20,
+      "title": "Content",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9._:-]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "note": {
+      "description": "这一版改了什么",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Note",
+      "type": "string"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9._:-]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "task_type": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Task Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_type",
+     "content",
+     "note"
+    ],
+    "title": "PromptIn",
+    "type": "object"
+   },
+   "PromptVersionOut": {
+    "properties": {
+     "ab_weight": {
+      "title": "Ab Weight",
+      "type": "integer"
+     },
+     "avg_chars_changed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Chars Changed"
+     },
+     "avg_cost": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "成功调用的平均成本（元）",
+      "title": "Avg Cost"
+     },
+     "calls": {
+      "description": "近 30 天的调用（每次尝试都算）",
+      "title": "Calls",
+      "type": "integer"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "reference_only": {
+      "description": "审核样本少于 20 次，打回率与修改量只作参考",
+      "title": "Reference Only",
+      "type": "boolean"
+     },
+     "reject_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "rejected / reviewed；没有审核记录为 null",
+      "title": "Reject Rate"
+     },
+     "rejected": {
+      "title": "Rejected",
+      "type": "integer"
+     },
+     "reviewed": {
+      "description": "文章生成：近 90 天的审核决定数（跨全部客户）",
+      "title": "Reviewed",
+      "type": "integer"
+     },
+     "task_type": {
+      "title": "Task Type",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "task_type",
+     "version",
+     "is_active",
+     "ab_weight",
+     "provider",
+     "model",
+     "note",
+     "created_at",
+     "created_by",
+     "reviewed",
+     "rejected",
+     "reject_rate",
+     "avg_chars_changed",
+     "reference_only",
+     "calls",
+     "failed",
+     "avg_cost"
+    ],
+    "title": "PromptVersionOut",
     "type": "object"
    },
    "ProviderOut": {
@@ -9942,6 +10561,124 @@
     ],
     "title": "Role",
     "type": "string"
+   },
+   "RouteIn": {
+    "properties": {
+     "fallback_model": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9._:-]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fallback Model"
+     },
+     "fallback_provider": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9._:-]+$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fallback Provider"
+     },
+     "max_tokens": {
+      "anyOf": [
+       {
+        "maximum": 64000.0,
+        "minimum": 256.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Tokens"
+     },
+     "model": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Model",
+      "type": "string"
+     },
+     "options": {
+      "$ref": "#/components/schemas/RouteOptions"
+     },
+     "provider": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Provider",
+      "type": "string"
+     },
+     "temperature": {
+      "anyOf": [
+       {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Temperature"
+     }
+    },
+    "required": [
+     "provider",
+     "model"
+    ],
+    "title": "RouteIn",
+    "type": "object"
+   },
+   "RouteOptions": {
+    "additionalProperties": false,
+    "description": "适配器认的参数：思考深浅、联网搜索次数（方向分析用）。不认识的键直接拒绝，免得填了以为生效。",
+    "properties": {
+     "effort": {
+      "anyOf": [
+       {
+        "enum": [
+         "low",
+         "medium",
+         "high"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effort"
+     },
+     "web_search": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WebSearchOption"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "RouteOptions",
+    "type": "object"
    },
    "RuleTypeOut": {
     "properties": {
@@ -11502,6 +12239,22 @@
     "title": "VideosOut",
     "type": "object"
    },
+   "WebSearchOption": {
+    "additionalProperties": false,
+    "properties": {
+     "max_uses": {
+      "maximum": 10.0,
+      "minimum": 1.0,
+      "title": "Max Uses",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "max_uses"
+    ],
+    "title": "WebSearchOption",
+    "type": "object"
+   },
    "WeightCell": {
     "properties": {
      "cited": {
@@ -12970,7 +13723,7 @@
   },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles": {
    "get": {
-    "description": "有正文的文章（没生成过的内容任务在「内容任务」里）。按效果排序随 F-16 上线。",
+    "description": "有正文的文章（没生成过的内容任务在「内容任务」里）。sort=effect 按效果排序（F-16）：\n近 N 天被引次数 → 带来的提及变化（扣除对照组）→ 收录滞后期（短的在前）。",
     "operationId": "list_articles_api_admin_workspaces__workspace_id__brands__brand_id__articles_get",
     "parameters": [
      {
@@ -13009,6 +13762,36 @@
        ],
        "description": "逗号分隔，如 draft,rejected",
        "title": "Status"
+      }
+     },
+     {
+      "description": "effect：只列已发布的，按效果排",
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "updated",
+       "description": "effect：只列已发布的，按效果排",
+       "enum": [
+        "updated",
+        "effect"
+       ],
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "description": "效果统计的天数（sort=effect）",
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "description": "效果统计的天数（sort=effect）",
+       "maximum": 180,
+       "minimum": 7,
+       "title": "Days",
+       "type": "integer"
       }
      },
      {
@@ -21964,9 +22747,88 @@
     ]
    }
   },
+  "/api/system/llm-prices": {
+   "get": {
+    "operationId": "llm_prices_api_system_llm_prices_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ModelPriceOut"
+         },
+         "title": "Response Llm Prices Api System Llm Prices Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Llm Prices",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "description": "新增或改一个模型的单价；汇率与联网搜索的按次单价不在这里改。",
+    "operationId": "upsert_llm_price_api_system_llm_prices_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModelPriceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ModelPriceOut"
+         },
+         "title": "Response Upsert Llm Price Api System Llm Prices Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upsert Llm Price",
+    "tags": [
+     "system"
+    ]
+   }
+  },
   "/api/system/llm-routes": {
    "get": {
-    "description": "任务 → 模型路由（M3 只读；在线修改随 M4 的 H-14）。",
+    "description": "任务 → 模型路由。",
     "operationId": "llm_routes_api_system_llm_routes_get",
     "responses": {
      "200": {
@@ -21990,6 +22852,70 @@
      }
     ],
     "summary": "Llm Routes",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/llm-routes/{task_type}": {
+   "put": {
+    "description": "改主 / 备模型与参数（H-14）。只能改已有任务的路由；模型须在单价表里有价。",
+    "operationId": "update_llm_route_api_system_llm_routes__task_type__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "task_type",
+      "required": true,
+      "schema": {
+       "maxLength": 60,
+       "minLength": 1,
+       "title": "Task Type",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RouteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/LlmRouteOut"
+         },
+         "title": "Response Update Llm Route Api System Llm Routes  Task Type  Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Llm Route",
     "tags": [
      "system"
     ]
@@ -22241,6 +23167,332 @@
      }
     ],
     "summary": "Update Price Table",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/prompts": {
+   "get": {
+    "description": "各任务的版本（新的在前），带启用状态、分流权重、绑定模型与效果指标。",
+    "operationId": "list_prompts_api_system_prompts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "task_type",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 60,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Task Type"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PromptVersionOut"
+         },
+         "title": "Response List Prompts Api System Prompts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Prompts",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "description": "在线编辑即新建版本（不启用）；可绑定模型做 A/B。",
+    "operationId": "create_prompt_api_system_prompts_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PromptIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Prompt",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/prompts/compare": {
+   "get": {
+    "description": "两版逐行对比（同一任务）。",
+    "operationId": "compare_prompts_api_system_prompts_compare_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "a",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "A",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "b",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "B",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompareOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Compare Prompts",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/prompts/{prompt_id}": {
+   "get": {
+    "operationId": "get_prompt_api_system_prompts__prompt_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "prompt_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Prompt Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Prompt",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/prompts/{prompt_id}/activate": {
+   "post": {
+    "operationId": "activate_prompt_api_system_prompts__prompt_id__activate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "prompt_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Prompt Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ActivateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PromptVersionOut"
+         },
+         "title": "Response Activate Prompt Api System Prompts  Prompt Id  Activate Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Activate Prompt",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/prompts/{prompt_id}/deactivate": {
+   "post": {
+    "operationId": "deactivate_prompt_api_system_prompts__prompt_id__deactivate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "prompt_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Prompt Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PromptVersionOut"
+         },
+         "title": "Response Deactivate Prompt Api System Prompts  Prompt Id  Deactivate Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Deactivate Prompt",
     "tags": [
      "system"
     ]

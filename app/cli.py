@@ -206,6 +206,20 @@ def cmd_sync_prompts(_: argparse.Namespace) -> None:
     print(f"新增 {len(r.added)} 个：{added}；已存在跳过 {len(r.skipped)} 个；新启用：{activated}")
 
 
+def cmd_export_prompts(args: argparse.Namespace) -> None:
+    """在线编辑出的 prompt 版本导回版本库（H-13）：只写还没有文件的版本，不覆盖。导出后同步文档再提交。"""
+    from pathlib import Path
+
+    from app.llm import prompts
+    from app.services import llm_admin
+
+    out = Path(args.out) if args.out else prompts.PROMPT_DIR
+    written = llm_admin.export_prompts(out, task_type=args.task, version=args.version)
+    for path in written:
+        print(f"已写入 {path}")
+    print(f"共 {len(written)} 个文件（已有的跳过）；记得把正文同步进《Prompt 设计规范》再提交")
+
+
 def cmd_llm_smoke(_: argparse.Namespace) -> None:
     """部署后冒烟：每个路由的主模型各调一次最小请求，验证密钥、网络与单价配置（会产生极少量费用）。"""
     from app.config import get_settings
@@ -253,6 +267,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "evaluate-alerts": (cmd_evaluate_alerts, "指标类告警每日评估：提及率骤降、负面新增、竞品反超、服务期到期"),
     "sync-prompts": (cmd_sync_prompts, "把 app/prompts/ 的 prompt 基线导入数据库（已存在的版本跳过）"),
     "llm-smoke": (cmd_llm_smoke, "大模型冒烟：每个路由的主模型各调用一次（部署后跑，会产生极少量费用）"),
+    "export-prompts": (cmd_export_prompts, "把在线编辑出的 prompt 版本导回 app/prompts（只写新文件，不覆盖）"),
     "publish-reminders": (cmd_publish_reminders, "计划发布提醒：到点推一次，过点 24 小时未回填链接再推一次"),
     "reembed": (cmd_reembed, "知识库补嵌：没有当前 embedding 模型向量的切块补上（配好或换了模型后跑）"),
 }
@@ -281,6 +296,10 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--id", type=int, required=True)
         if name == "reconcile":
             p.add_argument("--date", help="YYYY-MM-DD，默认昨天（北京时间）")
+        if name == "export-prompts":
+            p.add_argument("--task", help="只导这个任务，默认全部")
+            p.add_argument("--version", help="只导这个版本，如 v2")
+            p.add_argument("--out", help="输出目录，默认 app/prompts")
         if name == "publish-reminders":
             p.add_argument("--workspace", type=int, help="只处理这个客户，默认全部")
         if name == "reembed":

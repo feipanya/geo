@@ -8,7 +8,7 @@
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Path, Query, Response, UploadFile
@@ -19,9 +19,9 @@ from app.api.admin.common import brand_or_404
 from app.api.deps import WorkspaceAccess, require
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from app.core.storage import get_storage
-from app.core.timeutil import utcnow
-from app.db.models import AppUser, Article, ArticleReview, ArticleRevision, Question
-from app.services import jobs
+from app.core.timeutil import biz_date, utcnow
+from app.db.models import AppUser, Article, ArticleReview, ArticleRevision, ArticleUrl, Question
+from app.services import effect, jobs
 from app.services.articles import checks, generation, markdown
 from app.services.permissions import Perm, allowed
 
@@ -107,6 +107,20 @@ def generate_article(body: GenerateIn, access: CanWrite, brand_id: BrandId) -> G
 # ---- 列表与详情 ----------------------------------------------------------------------------
 
 
+class ArticleEffectOut(BaseModel):
+    """F-16：近 N 天的效果。一篇排到多个账号时被引次数相加、滞后期取最短。"""
+
+    urls: int
+    published: date | None
+    referenced: int = Field(description="被搜到（进信源列表）的回答数")
+    cited: int = Field(description="被引用的回答数")
+    cited_with_mention: int
+    days_to_cited: int | None = Field(description="收录滞后期：发文 → 首次被引用的天数")
+    net_change_pp: float | None = Field(description="带来的提及变化（百分点，发文前后、扣除对照组）")
+    confidence: str | None = Field(description="high / medium / low，理由见作品详情")
+    quadrant: str = Field(description="到过的最好象限：ideal / cited_no_brand / found_not_cited / not_found")
+
+
 class ArticleItem(BaseModel):
     id: int
     title: str
@@ -119,29 +133,38 @@ class ArticleItem(BaseModel):
     model: str | None
     ai_score: float | None
     updated_at: datetime
+    effect: ArticleEffectOut | None = Field(default=None, description="只在 sort=effect 时给出")
 
 
 @router.get("")
 def list_articles(
     access: CanRead, brand_id: BrandId,
     status: Annotated[str | None, Query(description="逗号分隔，如 draft,rejected")] = None,
+    sort: Annotated[Literal["updated", "effect"], Query(description="effect：只列已发布的，按效果排")] = "updated",
+    days: Annotated[int, Query(ge=7, le=180, description="效果统计的天数（sort=effect）")] = 30,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
 ) -> list[ArticleItem]:  # fmt: skip
-    """有正文的文章（没生成过的内容任务在「内容任务」里）。按效果排序随 F-16 上线。"""
+    """有正文的文章（没生成过的内容任务在「内容任务」里）。sort=effect 按效果排序（F-16）：
+    近 N 天被引次数 → 带来的提及变化（扣除对照组）→ 收录滞后期（短的在前）。"""
     brand_or_404(access, brand_id)
     s = access.session
     q = select(Article).where(Article.brand_id == brand_id, Article.deleted_at.is_(None), Article.body.is_not(None),
                               Article.body != "")  # fmt: skip
     if status:
         q = q.where(Article.status.in_([x.strip() for x in status.split(",") if x.strip()]))
+    if sort == "effect":
+        q = q.where(Article.id.in_(select(ArticleUrl.article_id).where(ArticleUrl.brand_id == brand_id)))
     rows = list(s.scalars(q.order_by(Article.updated_at.desc(), Article.id.desc()).limit(limit)))
+    effects = effect.article_effects(s, brand_id, [a.id for a in rows], days, biz_date()) if sort == "effect" else {}
+    if sort == "effect":
+        rows.sort(key=lambda a: effects[a.id].sort_key() if a.id in effects else (1,))
     qids = {a.target_question_id for a in rows if a.target_question_id}
     texts = dict(s.execute(select(Question.id, Question.text).where(Question.id.in_(qids))).all()) if qids else {}
     return [ArticleItem(
         id=a.id, title=a.title, status=a.status, source_type=a.source_type, target_platform=a.target_platform,
         target_question=texts.get(a.target_question_id), chars=markdown.char_count(a.body or ""),
         prompt_version=a.prompt_version, model=a.model, ai_score=float(a.ai_score) if a.ai_score is not None else None,
-        updated_at=a.updated_at,
+        updated_at=a.updated_at, effect=ArticleEffectOut(**vars(effects[a.id])) if a.id in effects else None,
     ) for a in rows]  # fmt: skip
 
 

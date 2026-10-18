@@ -93,6 +93,10 @@ class PromptTemplate(Base):
     content: Mapped[str] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="false")
     ab_weight: Mapped[int] = mapped_column(Integer, server_default="100")
+    # H-15：版本可绑定模型做 A/B（两者同时有或同时没有）；note 记这一版改了什么
+    provider: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = created_at_column()
 

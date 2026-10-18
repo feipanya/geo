@@ -1,24 +1,34 @@
 <script setup lang="ts">
-// 文章：已经生成过正文的稿子（没生成的内容任务在「内容任务」里）。按效果排序随文章库（F-16）上线。
-// 手动新建：选一个目标问题或填目标词，直接生成
+// 文章：已经生成过正文的稿子（没生成的内容任务在「内容任务」里）。手动新建：选一个目标问题或填目标词，直接生成。
+// 「按效果」（F-16）：只列已发布的，近 30 天被引次数 → 带来的提及变化（扣除对照组）→ 收录滞后期，找出真正有用的写法
 import { computed, reactive, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { ApiError, api, unwrap } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
 import { useAsync } from "../lib/async";
 import { useBrand } from "../lib/brand";
-import { dateTime } from "../lib/format";
+import { QUADRANT_LABEL, dateTime } from "../lib/format";
 import { canCreateTasks } from "../lib/session";
 import { ARTICLE_STATUS, PUBLISH_PLATFORM } from "../lib/content";
 
 const STATUS = ARTICLE_STATUS;
 const PLATFORM = PUBLISH_PLATFORM;
-const FILTERS: [string, string][] = [["", "全部"], ["draft,rejected", "草稿与被打回"], ["pending_review", "待审核"], ["approved,scheduled", "待发布"], ["published", "已发布"]];
+const FILTERS: [string, string][] = [["", "全部"], ["draft,rejected", "草稿与被打回"], ["pending_review", "待审核"], ["approved,scheduled", "待发布"], ["published", "已发布"], ["effect", "按效果（已发布）"]];
+const QUAD_COLOR: Record<string, string> = { ideal: "var(--series-1)", cited_no_brand: "var(--series-2)", found_not_cited: "var(--series-3)", not_found: "var(--series-4)" };
+const CONFIDENCE: Record<string, string> = { high: "置信度高", medium: "置信度中", low: "置信度低" };
+const signed = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)} 个百分点`;
 
 const { path, ws } = useBrand();
 const router = useRouter();
 const filter = ref("");
-const s = useAsync(() => unwrap(api.GET("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles", { params: { path: path.value, query: { status: filter.value || null } } })), [filter]);
+const byEffect = computed(() => filter.value === "effect");
+const s = useAsync(
+  () =>
+    unwrap(api.GET("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles", {
+      params: { path: path.value, query: byEffect.value ? { sort: "effect" } : { status: filter.value || null } },
+    })),
+  [filter],
+);
 const questions = useAsync(() => unwrap(api.GET("/api/admin/workspaces/{workspace_id}/brands/{brand_id}/questions", { params: { path: path.value, query: { page_size: 200 } } })));
 const canWrite = computed(() => canCreateTasks(ws.value));
 const open = ref(false);
@@ -64,8 +74,28 @@ async function create() {
     <div class="tabs" role="tablist">
       <button v-for="[k, l] in FILTERS" :key="k" role="tab" :aria-selected="filter === k" :class="{ on: filter === k }" @click="filter = k">{{ l }}</button>
     </div>
-    <AsyncState :s="s" :empty="!s.data.value?.length" empty-text="还没有文章。到「内容任务」里生成，或手动新建">
-      <div class="card table-wrap">
+    <AsyncState :s="s" :empty="!s.data.value?.length" :empty-text="byEffect ? '还没有已发布的文章：发布页回填链接后出现在这里' : '还没有文章。到「内容任务」里生成，或手动新建'">
+      <div v-if="byEffect" class="card table-wrap">
+        <p class="muted small">近 30 天。被引用次数多的在前，其次是带来的提及变化（发文前 7 天 vs 后 14 天、扣除对照组），再次是收录滞后期；一篇发到多个账号时被引次数相加</p>
+        <table class="data">
+          <thead><tr><th>标题</th><th>发布</th><th class="r">被引 / 被搜到</th><th class="r">带来的提及变化</th><th class="r">收录滞后期</th><th>到过的最好象限</th><th>模型 / prompt</th></tr></thead>
+          <tbody>
+            <tr v-for="a in s.data.value ?? []" :key="a.id">
+              <td class="t"><RouterLink :to="{ name: 'article', params: { ...$route.params, id: a.id } }">{{ a.title }}</RouterLink><span v-if="(a.effect?.urls ?? 0) > 1" class="muted small"> · {{ a.effect?.urls }} 个链接</span></td>
+              <td class="num small nowrap">{{ a.effect?.published ?? "—" }}</td>
+              <td class="r num">{{ a.effect?.cited ?? 0 }}<span class="muted"> / {{ a.effect?.referenced ?? 0 }}</span></td>
+              <td class="r small nowrap">
+                <template v-if="a.effect?.net_change_pp != null"><span class="num">{{ signed(a.effect.net_change_pp) }}</span><div class="muted">{{ CONFIDENCE[a.effect.confidence ?? ""] ?? "" }}</div></template>
+                <span v-else class="muted" :title="a.effect?.confidence ? CONFIDENCE[a.effect.confidence] : ''">数据不足</span>
+              </td>
+              <td class="r small nowrap">{{ a.effect?.days_to_cited != null ? `${a.effect.days_to_cited} 天` : "还没被引用" }}</td>
+              <td class="small nowrap"><span class="dot" :style="{ background: QUAD_COLOR[a.effect?.quadrant ?? 'not_found'] }" /> {{ QUADRANT_LABEL[a.effect?.quadrant ?? "not_found"] }}</td>
+              <td class="small nowrap">{{ a.model?.split("/")[1] ?? "—" }}<span v-if="a.prompt_version" class="muted"> · {{ a.prompt_version }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-else class="card table-wrap">
         <table class="data">
           <thead><tr><th>标题</th><th>状态</th><th>平台</th><th>目标问题</th><th class="r">字数</th><th>模型 / prompt</th><th>更新</th></tr></thead>
           <tbody>

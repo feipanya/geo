@@ -1,10 +1,10 @@
 """大模型网关（《开发执行方案》§4.1）：所有 LLM 调用只走 run()。
 
-依次：① 路由（llm_route_config）② 取启用中的 prompt（多个版本按 ab_weight 分流）③ 渲染（必填校验、
-截断、空变量整行省略）④ 调用：一律非流式；可重试的错误（超时、限流、5xx、断网）同一模型再试 1 次，
-仍失败或被拒答就切备用模型 ⑤ 分析类任务按 Schema 校验，不合格把校验错误附在消息里重试 1 次，
-仍不合格即失败——不把半残结果交给业务 ⑥ 每次尝试写 llm_call_log；有 token 消耗的写 cost_record
-（source='llm'）并计入日汇总，与监测成本进同一个成本中心（C-09）。
+依次：① 路由（llm_route_config）② 取启用中的 prompt（多个版本按 ab_weight 分流；版本绑定了模型时
+用它作主模型，H-15）③ 渲染（必填校验、截断、空变量整行省略）④ 调用：一律非流式；可重试的错误
+（超时、限流、5xx、断网）同一模型再试 1 次，仍失败或被拒答就切备用模型 ⑤ 分析类任务按 Schema 校验，
+不合格把校验错误附在消息里重试 1 次，仍不合格即失败——不把半残结果交给业务 ⑥ 每次尝试写 llm_call_log；
+有 token 消耗的写 cost_record（source='llm'）并计入日汇总，与监测成本进同一个成本中心（C-09）。
 
 事务纪律：读路由与 prompt、写日志都是短事务，调用模型期间不持有任何数据库连接（《部署与运维方案》§3.1）。
 """
@@ -94,17 +94,20 @@ def load_route(task_type: str) -> Route:
     )  # fmt: skip
 
 
-def load_prompt(task_type: str) -> prompts.Prompt:
+def load_prompt(task_type: str) -> tuple[prompts.Prompt, Target | None]:
+    """按 ab_weight 抽一个启用版本；版本绑定了模型（H-15 A/B）时一并返回，作为这次调用的主模型。"""
     with system_session() as s:
         rows = s.execute(
-            select(PromptTemplate.version, PromptTemplate.content, PromptTemplate.ab_weight).where(
-                PromptTemplate.task_type == task_type, PromptTemplate.is_active
-            )
-        ).all()
+            select(
+                PromptTemplate.version, PromptTemplate.content, PromptTemplate.ab_weight,
+                PromptTemplate.provider, PromptTemplate.model,
+            ).where(PromptTemplate.task_type == task_type, PromptTemplate.is_active)
+        ).all()  # fmt: skip
     if not rows:
         raise LLMNotConfigured(f"任务 {task_type} 没有启用的 prompt：先跑 python -m app.cli sync-prompts")
-    _, content = prompts.pick([(v, c, w) for v, c, w in rows])
-    return prompts.parse(content)
+    version, content = prompts.pick([(v, c, w) for v, c, w, _, _ in rows])
+    provider, model = next((p, m) for v, _, _, p, m in rows if v == version)
+    return prompts.parse(content), Target(provider, model) if provider and model else None
 
 
 def load_prices() -> dict[str, Any]:
@@ -210,7 +213,7 @@ def run(
     ref: tuple[str, int] | None = None,
 ) -> LLMResult:
     route = load_route(task_type)
-    prompt = load_prompt(task_type)
+    prompt, bound = load_prompt(task_type)
     text = prompts.render(prompt, variables)
     json_schema = structured_schema(schema) if schema is not None else None
     prices = load_prices()
@@ -218,7 +221,8 @@ def run(
     total_cost: Decimal | None = None
     attempts = 0
     last_error = "未调用"
-    targets = [route.primary] + ([route.fallback] if route.fallback else [])
+    primary = bound or route.primary  # 绑定了模型的 prompt 版本用自己的模型，备用模型仍按路由
+    targets = [primary] + ([route.fallback] if route.fallback and route.fallback != primary else [])
     tools_used: Counter[str] = Counter()
 
     def account(target: Target, usage: tuple[int, int] | None, status: str, error: str | None, started: float,
