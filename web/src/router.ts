@@ -20,6 +20,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/system/cost", name: "sys-cost", component: () => import("./views/SystemCostView.vue"), meta: { title: "成本与服务费", owner: true } },
   { path: "/system/health", name: "sys-health", component: () => import("./views/SystemHealthView.vue"), meta: { title: "系统健康与大模型", owner: true } },
   { path: "/system/prompts", name: "sys-prompts", component: () => import("./views/SystemPromptsView.vue"), meta: { title: "Prompt 与模型", owner: true } },
+  { path: "/system/maintenance", name: "sys-maintenance", component: () => import("./views/SystemMaintenanceView.vue"), meta: { title: "备份与分区", owner: true } },
   { path: "/system/corrections", name: "sys-corrections", component: () => import("./views/SystemCorrectionsView.vue"), meta: { title: "跨客户校正队列", owner: true } },
   { path: "/system/dicts", name: "sys-dicts", component: () => import("./views/SystemDictsView.vue"), meta: { title: "字典维护", owner: true } },
   { path: "/w/:ws(\\d+)", name: "workspace", component: () => import("./views/WorkspaceHome.vue"), meta: { title: "客户" } },

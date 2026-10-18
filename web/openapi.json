@@ -2101,6 +2101,216 @@
     "title": "AvgRankOut",
     "type": "object"
    },
+   "BackupRecordOut": {
+    "properties": {
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "演练的登记人；脚本写入为 null",
+      "title": "Created By"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Name"
+     },
+     "finished_at": {
+      "format": "date-time",
+      "title": "Finished At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "started_at",
+     "finished_at",
+     "file_name",
+     "size_bytes",
+     "detail",
+     "note",
+     "created_by"
+    ],
+    "title": "BackupRecordOut",
+    "type": "object"
+   },
+   "BackupsOut": {
+    "properties": {
+     "backup_detail": {
+      "title": "Backup Detail",
+      "type": "string"
+     },
+     "backup_level": {
+      "enum": [
+       "ok",
+       "warn",
+       "error"
+      ],
+      "title": "Backup Level",
+      "type": "string"
+     },
+     "backups": {
+      "description": "最近 30 次备份，新的在前",
+      "items": {
+       "$ref": "#/components/schemas/BackupRecordOut"
+      },
+      "title": "Backups",
+      "type": "array"
+     },
+     "consecutive_failures": {
+      "title": "Consecutive Failures",
+      "type": "integer"
+     },
+     "days_since_drill": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days Since Drill"
+     },
+     "drill_detail": {
+      "title": "Drill Detail",
+      "type": "string"
+     },
+     "drill_level": {
+      "enum": [
+       "ok",
+       "warn",
+       "error"
+      ],
+      "title": "Drill Level",
+      "type": "string"
+     },
+     "drills": {
+      "description": "最近 12 次恢复演练",
+      "items": {
+       "$ref": "#/components/schemas/BackupRecordOut"
+      },
+      "title": "Drills",
+      "type": "array"
+     },
+     "hours_since_success": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hours Since Success"
+     },
+     "last_drill_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Drill At"
+     },
+     "last_success_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Success At"
+     }
+    },
+    "required": [
+     "backups",
+     "drills",
+     "consecutive_failures",
+     "last_success_at",
+     "hours_since_success",
+     "backup_level",
+     "backup_detail",
+     "last_drill_at",
+     "days_since_drill",
+     "drill_level",
+     "drill_detail"
+    ],
+    "title": "BackupsOut",
+    "type": "object"
+   },
    "BatchIn": {
     "properties": {
      "ids": {
@@ -3737,6 +3947,20 @@
     "title": "CountOut",
     "type": "object"
    },
+   "CreatePartitionsIn": {
+    "properties": {
+     "months": {
+      "default": 3,
+      "description": "建到本月之后的第几个月",
+      "maximum": 12.0,
+      "minimum": 1.0,
+      "title": "Months",
+      "type": "integer"
+     }
+    },
+    "title": "CreatePartitionsIn",
+    "type": "object"
+   },
    "CrossQueueItem": {
     "properties": {
      "answer_text": {
@@ -4736,6 +4960,80 @@
      "by_platform"
     ],
     "title": "DomainWeight",
+    "type": "object"
+   },
+   "DrillIn": {
+    "properties": {
+     "file_name": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "用的哪一份备份",
+      "title": "File Name"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "note": {
+      "description": "恢复了什么、遇到的问题",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Note",
+      "type": "string"
+     },
+     "privileges_ok": {
+      "description": "恢复后权限自检（check_privileges.sql）通过",
+      "title": "Privileges Ok",
+      "type": "boolean"
+     },
+     "rows_checked": {
+      "description": "恢复后核对过关键表行数",
+      "title": "Rows Checked",
+      "type": "boolean"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "status": {
+      "enum": [
+       "succeeded",
+       "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "rows_checked",
+     "privileges_ok",
+     "note"
+    ],
+    "title": "DrillIn",
     "type": "object"
    },
    "DupGroupOut": {
@@ -8137,6 +8435,112 @@
      "by_platform"
     ],
     "title": "OwnerWeight",
+    "type": "object"
+   },
+   "PartitionOut": {
+    "properties": {
+     "leaked": {
+      "description": "geo_app 对这个子分区有权限（应为 false）",
+      "title": "Leaked",
+      "type": "boolean"
+     },
+     "month": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Month"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "rows": {
+      "description": "行数估计（统计信息）",
+      "title": "Rows",
+      "type": "integer"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "month",
+     "rows",
+     "size_bytes",
+     "leaked"
+    ],
+    "title": "PartitionOut",
+    "type": "object"
+   },
+   "PartitionParentOut": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "latest": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "已建到哪个月",
+      "title": "Latest"
+     },
+     "level": {
+      "enum": [
+       "ok",
+       "warn",
+       "error"
+      ],
+      "title": "Level",
+      "type": "string"
+     },
+     "months_ahead": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "已建到本月之后的第几个月",
+      "title": "Months Ahead"
+     },
+     "partitions": {
+      "items": {
+       "$ref": "#/components/schemas/PartitionOut"
+      },
+      "title": "Partitions",
+      "type": "array"
+     },
+     "table": {
+      "title": "Table",
+      "type": "string"
+     }
+    },
+    "required": [
+     "table",
+     "latest",
+     "months_ahead",
+     "level",
+     "detail",
+     "partitions"
+    ],
+    "title": "PartitionParentOut",
     "type": "object"
    },
    "PatternDef": {
@@ -22244,6 +22648,79 @@
     ]
    }
   },
+  "/api/system/backups": {
+   "get": {
+    "operationId": "backups_api_system_backups_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackupsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Backups",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/backups/drills": {
+   "post": {
+    "description": "登记一次恢复演练（《运维手册》§5.2，每月一次）。",
+    "operationId": "record_drill_api_system_backups_drills_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DrillIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackupsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Record Drill",
+    "tags": [
+     "system"
+    ]
+   }
+  },
   "/api/system/corrections/queue": {
    "get": {
     "description": "跨客户随机抽检：每周质量抽检 SOP 一次抽全部在服客户。校正仍提交到各品牌下的校正端点。",
@@ -23087,6 +23564,88 @@
      }
     ],
     "summary": "Remove Metric Break",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/partitions": {
+   "get": {
+    "description": "各分区父表已建到哪个月、子分区大小，以及子分区权限自检。",
+    "operationId": "partitions_api_system_partitions_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PartitionParentOut"
+         },
+         "title": "Response Partitions Api System Partitions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Partitions",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/partitions/create": {
+   "post": {
+    "description": "补建未来分区（幂等，用迁移角色调用 create_monthly_partitions()，顺带收回子分区上 geo_app 的权限）。\n归档旧分区不做成按钮，按《运维手册》手工操作。",
+    "operationId": "create_partitions_api_system_partitions_create_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreatePartitionsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PartitionParentOut"
+         },
+         "title": "Response Create Partitions Api System Partitions Create Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Partitions",
     "tags": [
      "system"
     ]

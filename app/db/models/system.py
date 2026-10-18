@@ -139,3 +139,21 @@ class LlmCallLog(Base):
     ref_type: Mapped[str | None] = mapped_column(Text)
     ref_id: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = created_at_column()
+
+
+class BackupRecord(Base):
+    """备份与恢复演练记录（H-17）：backup.sh 跑完写一条，恢复演练由 owner 在管理端登记。系统级表。"""
+
+    __tablename__ = "backup_record"
+
+    id: Mapped[int] = id_column()
+    kind: Mapped[str] = mapped_column(Text)  # backup / restore_drill
+    status: Mapped[str] = mapped_column(Text)  # succeeded / failed
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime] = created_at_column()
+    file_name: Mapped[str | None] = mapped_column(Text)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = created_at_column()

@@ -258,7 +258,7 @@ SELECT create_monthly_partitions((CURRENT_DATE + INTERVAL '1 month')::DATE);"
 > ⚠️ `::DATE` 不能省：`DATE + INTERVAL` 得到的是 timestamp，不加会报 `function ... does not exist`。
 > ⚠️ **只用这个函数建分区，不要手写 `CREATE TABLE ... PARTITION OF`**——函数里会收回 geo_app 对子分区的权限，手写会漏掉，等于开了绕过 RLS 的口子（见《数据库设计》§1）。
 
-然后重跑失败任务（§3.1）。
+然后重跑失败任务（§3.1）。也可以在「备份与分区」页点「补建未来分区」（同一个函数，用迁移角色执行）；该页同时列出每张父表已建到哪个月，并检查子分区有没有漏收 geo_app 的权限。
 
 **预防**：宝塔计划任务每月 25 日建下月分区，**该任务失败必须是 critical 告警**。建议一次建未来 3 个月，容错空间更大。
 
@@ -519,7 +519,7 @@ docker rm -f geo-pg-test
 shred -u /tmp/backup-key.txt geo_YYYY-MM-DD.dump.age
 ```
 
-**在管理端记录本次演练结果**（系统 → 数据与运维 → 备份状态）。
+**在管理端记录本次演练结果**（系统管理 →「备份与分区」→ 登记一次演练：结果、用的哪份备份、行数核对与权限自检是否通过、过程与问题）。超过 35 天没有成功演练，页面标黄。
 
 ### 5.3 归档旧分区
 

@@ -21,6 +21,7 @@ const SYSTEM_NAV = [
   { to: "/system/cost", label: "成本与服务费" },
   { to: "/system/health", label: "系统健康与大模型" },
   { to: "/system/prompts", label: "Prompt 与模型" },
+  { to: "/system/maintenance", label: "备份与分区" },
   { to: "/system/dicts", label: "字典维护" },
 ];
 let timer: ReturnType<typeof setInterval> | undefined;

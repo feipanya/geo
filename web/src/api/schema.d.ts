@@ -1926,6 +1926,43 @@ export interface paths {
         patch: operations["update_alert_rule_api_system_alert_rules__rule_id__patch"];
         trace?: never;
     };
+    "/api/system/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups */
+        get: operations["backups_api_system_backups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/backups/drills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Drill
+         * @description 登记一次恢复演练（《运维手册》§5.2，每月一次）。
+         */
+        post: operations["record_drill_api_system_backups_drills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/corrections/queue": {
         parameters: {
             query?: never;
@@ -2205,6 +2242,47 @@ export interface paths {
         post?: never;
         /** Remove Metric Break */
         delete: operations["remove_metric_break_api_system_metric_breaks__break_date__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/partitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Partitions
+         * @description 各分区父表已建到哪个月、子分区大小，以及子分区权限自检。
+         */
+        get: operations["partitions_api_system_partitions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/partitions/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Partitions
+         * @description 补建未来分区（幂等，用迁移角色调用 create_monthly_partitions()，顺带收回子分区上 geo_app 的权限）。
+         *     归档旧分区不做成按钮，按《运维手册》手工操作。
+         */
+        post: operations["create_partitions_api_system_partitions_create_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3269,6 +3347,72 @@ export interface components {
             /** Value */
             value: number | null;
         };
+        /** BackupRecordOut */
+        BackupRecordOut: {
+            /**
+             * Created By
+             * @description 演练的登记人；脚本写入为 null
+             */
+            created_by: string | null;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            } | null;
+            /** File Name */
+            file_name: string | null;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string;
+        };
+        /** BackupsOut */
+        BackupsOut: {
+            /** Backup Detail */
+            backup_detail: string;
+            /**
+             * Backup Level
+             * @enum {string}
+             */
+            backup_level: "ok" | "warn" | "error";
+            /**
+             * Backups
+             * @description 最近 30 次备份，新的在前
+             */
+            backups: components["schemas"]["BackupRecordOut"][];
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Days Since Drill */
+            days_since_drill: number | null;
+            /** Drill Detail */
+            drill_detail: string;
+            /**
+             * Drill Level
+             * @enum {string}
+             */
+            drill_level: "ok" | "warn" | "error";
+            /**
+             * Drills
+             * @description 最近 12 次恢复演练
+             */
+            drills: components["schemas"]["BackupRecordOut"][];
+            /** Hours Since Success */
+            hours_since_success: number | null;
+            /** Last Drill At */
+            last_drill_at: string | null;
+            /** Last Success At */
+            last_success_at: string | null;
+        };
         /** BatchIn */
         BatchIn: {
             /** Ids */
@@ -3805,6 +3949,15 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** CreatePartitionsIn */
+        CreatePartitionsIn: {
+            /**
+             * Months
+             * @description 建到本月之后的第几个月
+             * @default 3
+             */
+            months: number;
+        };
         /** CrossQueueItem */
         CrossQueueItem: {
             /** Answer Text */
@@ -4130,6 +4283,38 @@ export interface components {
             domain: string;
             /** Owner Type */
             owner_type: string;
+        };
+        /** DrillIn */
+        DrillIn: {
+            /**
+             * File Name
+             * @description 用的哪一份备份
+             */
+            file_name?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Note
+             * @description 恢复了什么、遇到的问题
+             */
+            note: string;
+            /**
+             * Privileges Ok
+             * @description 恢复后权限自检（check_privileges.sql）通过
+             */
+            privileges_ok: boolean;
+            /**
+             * Rows Checked
+             * @description 恢复后核对过关键表行数
+             */
+            rows_checked: boolean;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "succeeded" | "failed";
         };
         /** DupGroupOut */
         DupGroupOut: {
@@ -5259,6 +5444,49 @@ export interface components {
             };
             /** Owner Type */
             owner_type: string;
+        };
+        /** PartitionOut */
+        PartitionOut: {
+            /**
+             * Leaked
+             * @description geo_app 对这个子分区有权限（应为 false）
+             */
+            leaked: boolean;
+            /** Month */
+            month: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Rows
+             * @description 行数估计（统计信息）
+             */
+            rows: number;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** PartitionParentOut */
+        PartitionParentOut: {
+            /** Detail */
+            detail: string;
+            /**
+             * Latest
+             * @description 已建到哪个月
+             */
+            latest: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "ok" | "warn" | "error";
+            /**
+             * Months Ahead
+             * @description 已建到本月之后的第几个月
+             */
+            months_ahead: number | null;
+            /** Partitions */
+            partitions: components["schemas"]["PartitionOut"][];
+            /** Table */
+            table: string;
         };
         /** PatternDef */
         PatternDef: {
@@ -11039,6 +11267,59 @@ export interface operations {
             };
         };
     };
+    backups_api_system_backups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsOut"];
+                };
+            };
+        };
+    };
+    record_drill_api_system_backups_drills_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cross_client_queue_api_system_corrections_queue_get: {
         parameters: {
             query?: {
@@ -11560,6 +11841,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    partitions_api_system_partitions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartitionParentOut"][];
+                };
+            };
+        };
+    };
+    create_partitions_api_system_partitions_create_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePartitionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartitionParentOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

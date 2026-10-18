@@ -50,7 +50,9 @@ def test_session_without_tenant_context_refuses_to_run():
 
 def test_direct_partition_access_denied():
     with pytest.raises(DBAPIError, match="permission denied"), system_session() as s, s.begin():
-        part = s.execute(text("SELECT relname FROM pg_class WHERE relname LIKE 'raw_answer_2%' LIMIT 1")).scalar()
+        # 只取表本身（relkind='r'）：同名前缀的还有索引，pg_class 的物理顺序会变
+        sql = "SELECT relname FROM pg_class WHERE relname LIKE 'raw_answer_2%' AND relkind = 'r' ORDER BY 1 LIMIT 1"
+        part = s.execute(text(sql)).scalar()
         s.execute(text(f"SELECT count(*) FROM {part}"))
 
 

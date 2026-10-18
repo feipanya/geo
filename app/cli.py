@@ -11,8 +11,6 @@ from collections.abc import Callable
 
 os.environ.setdefault("DB_POOL_PROFILE", "cli")  # 计划任务用 NullPool，用完即关
 
-from sqlalchemy import create_engine, text  # noqa: E402
-
 from app.config import ConfigError, get_settings  # noqa: E402
 from app.core.errors import AppError  # noqa: E402
 from app.core.heartbeat import heartbeat  # noqa: E402
@@ -44,17 +42,22 @@ def cmd_sweep_jobs(_: argparse.Namespace) -> None:
 
 def cmd_create_partitions(args: argparse.Namespace) -> None:
     """建本月起未来 N 个月的分区。必须用迁移角色（父表 owner）执行（《数据库设计》§6）。"""
-    engine = create_engine(get_settings().migration_database_url.get_secret_value())
-    with engine.begin() as conn:
-        for i in range(args.months + 1):
-            conn.execute(
-                text(
-                    "SELECT create_monthly_partitions((date_trunc('month', CURRENT_DATE) "
-                    "+ make_interval(months => :i))::DATE)"
-                ),
-                {"i": i},
-            )
+    from app.services import maintenance
+
+    maintenance.create_partitions(args.months)
     print(f"已确保本月及未来 {args.months} 个月的分区存在")
+
+
+def cmd_record_backup(args: argparse.Namespace) -> None:
+    """backup.sh 跑完调用（H-17）：写一条备份记录；失败带出错的步骤并触发 backup_failed 告警。"""
+    from datetime import datetime
+
+    from app.services import maintenance
+
+    started = datetime.fromisoformat(args.started_at) if args.started_at else None
+    record_id = maintenance.record_backup(args.status, file_name=args.file, size_bytes=args.size,
+                                          started_at=started, step=args.step)  # fmt: skip
+    print(f"已记录备份结果 #{record_id}：{args.status}")
 
 
 def cmd_enqueue(args: argparse.Namespace) -> None:
@@ -268,6 +271,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "sync-prompts": (cmd_sync_prompts, "把 app/prompts/ 的 prompt 基线导入数据库（已存在的版本跳过）"),
     "llm-smoke": (cmd_llm_smoke, "大模型冒烟：每个路由的主模型各调用一次（部署后跑，会产生极少量费用）"),
     "export-prompts": (cmd_export_prompts, "把在线编辑出的 prompt 版本导回 app/prompts（只写新文件，不覆盖）"),
+    "record-backup": (cmd_record_backup, "备份脚本跑完写一条备份记录（成功带文件与大小，失败带出错的步骤）"),
     "publish-reminders": (cmd_publish_reminders, "计划发布提醒：到点推一次，过点 24 小时未回填链接再推一次"),
     "reembed": (cmd_reembed, "知识库补嵌：没有当前 embedding 模型向量的切块补上（配好或换了模型后跑）"),
 }
@@ -296,6 +300,12 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--id", type=int, required=True)
         if name == "reconcile":
             p.add_argument("--date", help="YYYY-MM-DD，默认昨天（北京时间）")
+        if name == "record-backup":
+            p.add_argument("--status", required=True, choices=["succeeded", "failed"])
+            p.add_argument("--file", help="生成的备份文件名")
+            p.add_argument("--size", type=int, help="备份文件字节数")
+            p.add_argument("--started-at", help="开始时间（ISO 8601，带时区）")
+            p.add_argument("--step", help="失败时出错的步骤")
         if name == "export-prompts":
             p.add_argument("--task", help="只导这个任务，默认全部")
             p.add_argument("--version", help="只导这个版本，如 v2")
