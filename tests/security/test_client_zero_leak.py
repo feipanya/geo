@@ -168,10 +168,15 @@ def world(monitored_brand, make_user):
         s.execute(AlertLog.__table__.delete().where(AlertLog.workspace_id == ws_a))
 
 
+def _json_get(ops) -> bool:
+    """返回 JSON 的 GET（logo 这类图片接口不扫：字节里找字符串没有意义，也没有可泄露的字段）。"""
+    return "get" in ops and "application/json" in ops["get"]["responses"].get("200", {}).get("content", {})
+
+
 def _get_all(client, headers, brand_id, answer_id):
     bodies = {}
     for path, ops in app.openapi()["paths"].items():
-        if path.startswith("/api/client") and "get" in ops:
+        if path.startswith("/api/client") and _json_get(ops):
             url = path.format(answer_id=answer_id)
             params = (
                 {"brand_id": brand_id} if any(p["name"] == "brand_id" for p in ops["get"].get("parameters", [])) else {}
@@ -198,7 +203,11 @@ def test_canaries_never_reach_client(client, make_user, login, world):
 def test_client_cannot_reach_other_customer_or_control_answers(client, make_user, login, world):
     headers = login(make_user([("client", world["ws_a"])]))
     for path, ops in app.openapi()["paths"].items():
-        if not path.startswith("/api/client") or "brand_id" not in str(ops["get"].get("parameters")):
+        if (
+            not path.startswith("/api/client")
+            or not _json_get(ops)
+            or "brand_id" not in str(ops["get"].get("parameters"))
+        ):
             continue
         r = client.get(path.format(answer_id=world["answer_a"]), headers=headers, params={"brand_id": world["brand_b"]})
         assert r.status_code == 404, f"别的客户的品牌：{path} → {r.status_code}"

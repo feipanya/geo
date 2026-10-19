@@ -15,7 +15,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/", name: "overview", component: () => import("./views/OverviewView.vue"), meta: { title: "跨客户总览" } },
   { path: "/system/workspaces", name: "workspaces", component: () => import("./views/WorkspacesView.vue"), meta: { title: "客户与套餐", owner: true } },
   { path: "/system/users", name: "sys-users", component: () => import("./views/SystemUsersView.vue"), meta: { title: "用户与权限", owner: true } },
-  { path: "/c", name: "client-home", component: () => import("./views/ClientPendingView.vue"), meta: { title: "客户视图", bare: true, client: true } },
+  { path: "/system/delivery", name: "sys-delivery", component: () => import("./views/SystemDeliveryView.vue"), meta: { title: "交付与白标", owner: true } },
   { path: "/system/tasks", name: "sys-tasks", component: () => import("./views/SystemTasksView.vue"), meta: { title: "任务与队列", owner: true } },
   { path: "/system/alerts", name: "sys-alerts", component: () => import("./views/SystemAlertsView.vue"), meta: { title: "告警规则", owner: true } },
   { path: "/system/providers", name: "sys-providers", component: () => import("./views/SystemProvidersView.vue"), meta: { title: "数据源与单价", owner: true } },
@@ -59,9 +59,11 @@ export const router = createRouter({ history: createWebHistory(), routes });
 router.beforeEach((to) => {
   if (to.meta.public) return true;
   if (!session.me) return { name: "login", query: to.fullPath !== "/" ? { next: to.fullPath } : {} };
-  // 客户账号只走客户视图（后端对客户账号的管理端接口一律 403）；内部账号不进客户视图
-  if (session.me.user_type !== "internal") return to.meta.client ? true : { name: "client-home" };
-  if (to.meta.client) return { name: "overview" };
+  // 客户账号只走客户视图（独立入口 /c/，后端对客户账号的管理端接口一律 403）
+  if (session.me.user_type !== "internal") {
+    window.location.assign("/c/");
+    return false;
+  }
   if (to.meta.owner && !session.me.is_owner) return { name: "overview" };
   if (to.name === "overview" && to.query.resume !== undefined) {
     const last = lastContext();

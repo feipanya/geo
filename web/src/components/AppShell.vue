@@ -15,6 +15,7 @@ const navOpen = ref(false);
 const SYSTEM_NAV = [
   { to: "/system/workspaces", label: "客户与套餐" },
   { to: "/system/users", label: "用户与权限" },
+  { to: "/system/delivery", label: "交付与白标" },
   { to: "/system/tasks", label: "任务与队列" },
   { to: "/system/alerts", label: "告警规则" },
   { to: "/system/providers", label: "数据源与单价" },

@@ -50,7 +50,9 @@ function sendInvite() {
     const out = await unwrap(api.POST("/api/system/invitations", {
       body: { email: invite.email.trim(), role, workspace_id: role === "owner" ? null : invite.workspace_id },
     }));
-    link.value = { url: `${location.origin}/invite?token=${encodeURIComponent(out.token)}`, expires_at: out.expires_at };
+    // 客户账号的邀请直接进客户视图（独立入口 /c/，页面上没有任何系统名）
+    const page = role === "client" ? "/c/invite" : "/invite";
+    link.value = { url: `${location.origin}${page}?token=${encodeURIComponent(out.token)}`, expires_at: out.expires_at };
     invite.email = "";
     await invitations.reload();
   }, "邀请已生成：链接只显示这一次，复制后发给对方");

@@ -53,6 +53,7 @@ from app.db.models.system import (
 from app.db.models.tenant import (
     AppUser,
     AuditLog,
+    DeliverySetting,
     Invitation,
     MfaRecoveryCode,
     UserSession,
@@ -64,7 +65,8 @@ __all__ = [
     "AlertLog", "AlertRule", "AnswerBrandRanking", "AnswerKeywordEval", "AnswerReference", "AnswerVideo", "AppUser",
     "Article", "ArticleReview", "ArticleRevision", "ArticleUrl", "AsyncJob", "AttributionAnalysis", "AuditLog",
     "BackupRecord", "Base", "Brand", "BrandAlias", "BrandGuideline", "Competitor", "CompetitorAlias", "Correction",
-    "CostRecord", "DailyCostSummary", "DirectionAnalysis", "Invitation", "KbChunk", "KbDocument", "Keyword",
+    "CostRecord", "DailyCostSummary", "DeliverySetting", "DirectionAnalysis", "Invitation", "KbChunk", "KbDocument",
+    "Keyword",
     "LlmCallLog", "LlmRouteConfig", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable",
     "PromptTemplate", "ProviderSubtask", "ProviderTask", "PublishAccount", "PublishPlan", "Question",
     "QuestionCandidate", "RawAnswer", "ReconciliationLog", "SystemSetting", "UserSession", "UserWorkspaceRole",

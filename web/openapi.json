@@ -2598,6 +2598,21 @@
     "title": "BoardRow",
     "type": "object"
    },
+   "Body_upload_delivery_logo_api_system_delivery_brand_logo_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "description": "jpg / png / webp，不超过 1 MB",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_delivery_logo_api_system_delivery_brand_logo_post",
+    "type": "object"
+   },
    "Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post": {
     "properties": {
      "file": {
@@ -2638,6 +2653,21 @@
      "file"
     ],
     "title": "Body_upload_image_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__images__slot__post",
+    "type": "object"
+   },
+   "Body_upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "description": "jpg / png / webp，不超过 1 MB",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post",
     "type": "object"
    },
    "BrandBrief": {
@@ -3940,6 +3970,25 @@
     "title": "ClientDashboardOut",
     "type": "object"
    },
+   "ClientDeliveryOut": {
+    "description": "白标（G-07）：页头、浏览器标题、图表导出的页脚都用它；没设置时是中性名称。",
+    "properties": {
+     "has_logo": {
+      "title": "Has Logo",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "has_logo"
+    ],
+    "title": "ClientDeliveryOut",
+    "type": "object"
+   },
    "ClientMeOut": {
     "properties": {
      "brands": {
@@ -3952,6 +4001,9 @@
      "customer_name": {
       "title": "Customer Name",
       "type": "string"
+     },
+     "delivery": {
+      "$ref": "#/components/schemas/ClientDeliveryOut"
      },
      "display_name": {
       "title": "Display Name",
@@ -3966,7 +4018,8 @@
      "email",
      "display_name",
      "customer_name",
-     "brands"
+     "brands",
+     "delivery"
     ],
     "title": "ClientMeOut",
     "type": "object"
@@ -5892,6 +5945,106 @@
      "removed"
     ],
     "title": "DedupeOut",
+    "type": "object"
+   },
+   "DeliveryBrandIn": {
+    "properties": {
+     "name": {
+      "description": "空串 = 不设置，客户看到中性名称",
+      "maxLength": 40,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "DeliveryBrandIn",
+    "type": "object"
+   },
+   "DeliveryBrandOut": {
+    "properties": {
+     "has_logo": {
+      "title": "Has Logo",
+      "type": "boolean"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "required": [
+     "name",
+     "has_logo"
+    ],
+    "title": "DeliveryBrandOut",
+    "type": "object"
+   },
+   "DeliveryOverrideOut": {
+    "properties": {
+     "display_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "has_logo": {
+      "title": "Has Logo",
+      "type": "boolean"
+     },
+     "workspace_id": {
+      "title": "Workspace Id",
+      "type": "integer"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "workspace_name",
+     "display_name",
+     "has_logo"
+    ],
+    "title": "DeliveryOverrideOut",
+    "type": "object"
+   },
+   "DeliveryPageOut": {
+    "properties": {
+     "brand": {
+      "$ref": "#/components/schemas/DeliveryBrandOut"
+     },
+     "neutral_name": {
+      "title": "Neutral Name",
+      "type": "string"
+     },
+     "overrides": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryOverrideOut"
+      },
+      "title": "Overrides",
+      "type": "array"
+     }
+    },
+    "required": [
+     "brand",
+     "neutral_name",
+     "overrides"
+    ],
+    "title": "DeliveryPageOut",
     "type": "object"
    },
    "DictPlatformIn": {
@@ -14382,6 +14535,25 @@
      "brands"
     ],
     "title": "WorkspaceBrief",
+    "type": "object"
+   },
+   "WorkspaceDeliveryIn": {
+    "properties": {
+     "display_name": {
+      "anyOf": [
+       {
+        "maxLength": 40,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null 或空串 = 沿用全局",
+      "title": "Display Name"
+     }
+    },
+    "title": "WorkspaceDeliveryIn",
     "type": "object"
    },
    "WorkspaceIn": {
@@ -23990,6 +24162,26 @@
     ]
    }
   },
+  "/api/client/logo": {
+   "get": {
+    "description": "交付品牌的 logo（客户覆盖优先，其次全局）。没有 logo 时 404。",
+    "operationId": "logo_api_client_logo_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Logo",
+    "tags": [
+     "client"
+    ]
+   }
+  },
   "/api/client/me": {
    "get": {
     "operationId": "me_api_client_me_get",
@@ -25090,6 +25282,197 @@
      }
     ],
     "summary": "Cost Summary",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/delivery": {
+   "get": {
+    "operationId": "delivery_page_api_system_delivery_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryPageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delivery Page",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/delivery-brand": {
+   "put": {
+    "operationId": "set_delivery_brand_api_system_delivery_brand_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeliveryBrandIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryPageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Set Delivery Brand",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/delivery-brand/logo": {
+   "delete": {
+    "operationId": "remove_delivery_logo_api_system_delivery_brand_logo_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryPageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove Delivery Logo",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "operationId": "upload_delivery_logo_api_system_delivery_brand_logo_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_delivery_logo_api_system_delivery_brand_logo_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryPageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upload Delivery Logo",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/delivery/logo": {
+   "get": {
+    "description": "logo 图片（鉴权后读取）：不给存储地址，开发环境的本地存储没有可访问的地址。不传 ws_id = 全局 logo。",
+    "operationId": "delivery_logo_api_system_delivery_logo_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ws_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Ws Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delivery Logo",
     "tags": [
      "system"
     ]
@@ -27311,6 +27694,168 @@
      }
     ],
     "summary": "Update Workspace",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}/delivery": {
+   "put": {
+    "operationId": "set_workspace_delivery_api_system_workspaces__ws_id__delivery_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkspaceDeliveryIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryPageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Set Workspace Delivery",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}/delivery/logo": {
+   "delete": {
+    "operationId": "remove_workspace_logo_api_system_workspaces__ws_id__delivery_logo_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryPageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove Workspace Logo",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "operationId": "upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryPageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Upload Workspace Logo",
     "tags": [
      "system"
     ]

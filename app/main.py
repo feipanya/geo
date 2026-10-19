@@ -29,6 +29,7 @@ from app.api.admin import (
 from app.api.auth import routes as auth_routes
 from app.api.client import monitor as client_monitor
 from app.api.deps import require_internal
+from app.api.system import delivery as system_delivery
 from app.api.system import llm as system_llm
 from app.api.system import maintenance as system_maintenance
 from app.api.system import ops as system_ops
@@ -54,7 +55,8 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
     for module in (
-        auth_routes, system_routes, system_ops, system_platform, system_llm, system_maintenance, client_monitor, hook,
+        auth_routes, system_routes, system_ops, system_platform, system_llm, system_maintenance, system_delivery,
+        client_monitor, hook,
     ):  # fmt: skip
         app.include_router(module.router)
     # /api/admin 只给内部账号：客户账号一律 403，先于各端点自己的依赖（M5 第 1 批，tests/security/test_idor.py）

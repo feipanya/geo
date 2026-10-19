@@ -1844,6 +1844,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/client/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Logo
+         * @description 交付品牌的 logo（客户覆盖优先，其次全局）。没有 logo 时 404。
+         */
+        get: operations["logo_api_client_logo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/client/me": {
         parameters: {
             query?: never;
@@ -2157,6 +2177,78 @@ export interface paths {
          * @description 按客户拆分监测与大模型成本，对比月服务费，标出亏钱（预计成本 ≥ 服务费）与利润偏薄（≥ 一半）的客户。
          */
         get: operations["cost_summary_api_system_cost_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delivery Page */
+        get: operations["delivery_page_api_system_delivery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/delivery-brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Delivery Brand */
+        put: operations["set_delivery_brand_api_system_delivery_brand_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/delivery-brand/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Delivery Logo */
+        post: operations["upload_delivery_logo_api_system_delivery_brand_logo_post"];
+        /** Remove Delivery Logo */
+        delete: operations["remove_delivery_logo_api_system_delivery_brand_logo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/delivery/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery Logo
+         * @description logo 图片（鉴权后读取）：不给存储地址，开发环境的本地存储没有可访问的地址。不传 ws_id = 全局 logo。
+         */
+        get: operations["delivery_logo_api_system_delivery_logo_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2926,6 +3018,41 @@ export interface paths {
         head?: never;
         /** Update Workspace */
         patch: operations["update_workspace_api_system_workspaces__ws_id__patch"];
+        trace?: never;
+    };
+    "/api/system/workspaces/{ws_id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Workspace Delivery */
+        put: operations["set_workspace_delivery_api_system_workspaces__ws_id__delivery_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/workspaces/{ws_id}/delivery/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Workspace Logo */
+        post: operations["upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post"];
+        /** Remove Workspace Logo */
+        delete: operations["remove_workspace_logo_api_system_workspaces__ws_id__delivery_logo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/system/workspaces/{ws_id}/status": {
@@ -3798,6 +3925,14 @@ export interface components {
             /** Top3 */
             top3: number;
         };
+        /** Body_upload_delivery_logo_api_system_delivery_brand_logo_post */
+        Body_upload_delivery_logo_api_system_delivery_brand_logo_post: {
+            /**
+             * File
+             * @description jpg / png / webp，不超过 1 MB
+             */
+            file: string;
+        };
         /** Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post */
         Body_upload_document_api_admin_workspaces__workspace_id__brands__brand_id__kb_documents_upload_post: {
             /**
@@ -3813,6 +3948,14 @@ export interface components {
             /**
              * File
              * @description jpg / png / webp，不超过 5 MB
+             */
+            file: string;
+        };
+        /** Body_upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post */
+        Body_upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post: {
+            /**
+             * File
+             * @description jpg / png / webp，不超过 1 MB
              */
             file: string;
         };
@@ -4216,12 +4359,23 @@ export interface components {
             top3_rate: components["schemas"]["ClientRateChange"];
             window: components["schemas"]["ClientWindow"];
         };
+        /**
+         * ClientDeliveryOut
+         * @description 白标（G-07）：页头、浏览器标题、图表导出的页脚都用它；没设置时是中性名称。
+         */
+        ClientDeliveryOut: {
+            /** Has Logo */
+            has_logo: boolean;
+            /** Name */
+            name: string;
+        };
         /** ClientMeOut */
         ClientMeOut: {
             /** Brands */
             brands: components["schemas"]["ClientBrandOut"][];
             /** Customer Name */
             customer_name: string;
+            delivery: components["schemas"]["ClientDeliveryOut"];
             /** Display Name */
             display_name: string;
             /** Email */
@@ -4841,6 +4995,40 @@ export interface components {
             kept: components["schemas"]["QuestionOut"];
             /** Removed */
             removed: number;
+        };
+        /** DeliveryBrandIn */
+        DeliveryBrandIn: {
+            /**
+             * Name
+             * @description 空串 = 不设置，客户看到中性名称
+             */
+            name: string;
+        };
+        /** DeliveryBrandOut */
+        DeliveryBrandOut: {
+            /** Has Logo */
+            has_logo: boolean;
+            /** Name */
+            name: string | null;
+        };
+        /** DeliveryOverrideOut */
+        DeliveryOverrideOut: {
+            /** Display Name */
+            display_name: string | null;
+            /** Has Logo */
+            has_logo: boolean;
+            /** Workspace Id */
+            workspace_id: number;
+            /** Workspace Name */
+            workspace_name: string;
+        };
+        /** DeliveryPageOut */
+        DeliveryPageOut: {
+            brand: components["schemas"]["DeliveryBrandOut"];
+            /** Neutral Name */
+            neutral_name: string;
+            /** Overrides */
+            overrides: components["schemas"]["DeliveryOverrideOut"][];
         };
         /** DictPlatformIn */
         DictPlatformIn: {
@@ -7621,6 +7809,14 @@ export interface components {
             roles: string[];
             /** Status */
             status: string;
+        };
+        /** WorkspaceDeliveryIn */
+        WorkspaceDeliveryIn: {
+            /**
+             * Display Name
+             * @description null 或空串 = 沿用全局
+             */
+            display_name?: string | null;
         };
         /** WorkspaceIn */
         WorkspaceIn: {
@@ -11888,6 +12084,24 @@ export interface operations {
             };
         };
     };
+    logo_api_client_logo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     me_api_client_me_get: {
         parameters: {
             query?: never;
@@ -12459,6 +12673,141 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CostSummaryOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delivery_page_api_system_delivery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPageOut"];
+                };
+            };
+        };
+    };
+    set_delivery_brand_api_system_delivery_brand_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryBrandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_delivery_logo_api_system_delivery_brand_logo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_delivery_logo_api_system_delivery_brand_logo_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_delivery_logo_api_system_delivery_brand_logo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPageOut"];
+                };
+            };
+        };
+    };
+    delivery_logo_api_system_delivery_logo_get: {
+        parameters: {
+            query?: {
+                ws_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -13862,6 +14211,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_workspace_delivery_api_system_workspaces__ws_id__delivery_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceDeliveryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_workspace_logo_api_system_workspaces__ws_id__delivery_logo_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_workspace_logo_api_system_workspaces__ws_id__delivery_logo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPageOut"];
                 };
             };
             /** @description Validation Error */

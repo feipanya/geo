@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, Path, Query, Response
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -18,7 +18,7 @@ from app.api.deps import ClientAccess, ClientDep
 from app.core.errors import NotFound
 from app.core.storage import get_storage
 from app.db.models import AnswerBrandRanking, AnswerReference, ArticleUrl, Brand, PlatformDict, Question, RawAnswer
-from app.services import analysis, competition, metrics
+from app.services import analysis, competition, delivery, metrics
 from app.services.metrics import AE, Counts, Filters, answer_effective
 
 router = APIRouter(prefix="/api/client", tags=["client"])
@@ -47,11 +47,19 @@ class ClientBrandOut(BaseModel):
     name: str
 
 
+class ClientDeliveryOut(BaseModel):
+    """白标（G-07）：页头、浏览器标题、图表导出的页脚都用它；没设置时是中性名称。"""
+
+    name: str
+    has_logo: bool  # 图片经 GET /api/client/logo 读取
+
+
 class ClientMeOut(BaseModel):
     email: str
     display_name: str
     customer_name: str
     brands: list[ClientBrandOut]
+    delivery: ClientDeliveryOut
 
 
 @router.get("/me")
@@ -59,10 +67,22 @@ def me(access: ClientDep) -> ClientMeOut:
     brands = access.session.scalars(
         select(Brand).where(Brand.deleted_at.is_(None), Brand.is_active).order_by(Brand.id)
     ).all()
+    d = delivery.resolve(access.workspace_id)
     return ClientMeOut(
         email=access.user.email, display_name=access.user.display_name, customer_name=access.workspace_name,
         brands=[ClientBrandOut(id=b.id, name=b.name) for b in brands],
+        delivery=ClientDeliveryOut(name=d.name, has_logo=bool(d.logo_key)),
     )  # fmt: skip
+
+
+@router.get("/logo", response_class=Response)
+def logo(access: ClientDep) -> Response:
+    """交付品牌的 logo（客户覆盖优先，其次全局）。没有 logo 时 404。"""
+    d = delivery.resolve(access.workspace_id)
+    if d.logo_key is None:
+        raise NotFound()
+    data, content_type = delivery.read_logo(d.logo_key)
+    return Response(data, media_type=content_type, headers={"Cache-Control": "private, no-store"})
 
 
 # ---- 指标 ---------------------------------------------------------------------------------

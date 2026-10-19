@@ -16,7 +16,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
 )
-from sqlalchemy.dialects.postgresql import INET, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models.base import Base, created_at_column, id_column
@@ -131,3 +131,21 @@ class AuditLog(Base):
     detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     ip: Mapped[str | None] = mapped_column(INET)
     user_agent: Mapped[str | None] = mapped_column(Text)
+
+
+class DeliverySetting(Base):
+    """客户交付设置（M5，迁移 015）：白标覆盖、报告周期、客户侧推送渠道。每个客户最多一行，没有行 = 全部默认。
+    webhook 与签名密钥应用层加密后存（地址本身就是凭据），接口只返回「已配置」。"""
+
+    __tablename__ = "delivery_setting"
+
+    workspace_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("workspace.id"), primary_key=True)
+    display_name: Mapped[str | None] = mapped_column(Text)
+    logo_oss_key: Mapped[str | None] = mapped_column(Text)
+    report_cycle: Mapped[str] = mapped_column(Text, server_default="off")  # off / weekly / monthly
+    wecom_webhook_enc: Mapped[str | None] = mapped_column(Text)
+    feishu_webhook_enc: Mapped[str | None] = mapped_column(Text)
+    feishu_secret_enc: Mapped[str | None] = mapped_column(Text)
+    push_emails: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("app_user.id"))
+    updated_at: Mapped[datetime] = created_at_column()

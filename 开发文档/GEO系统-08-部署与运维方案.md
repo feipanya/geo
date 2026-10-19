@@ -424,6 +424,15 @@ location / {
     add_header X-Content-Type-Options nosniff;
     add_header Referrer-Policy strict-origin-when-cross-origin;
 }
+# 客户视图是独立入口（M5）：/c/* 都交给 client.html。location 里写了 add_header，server 级的就不再继承，安全头要重写一遍
+location /c/ {
+    try_files $uri /client.html;
+    add_header Cache-Control "no-cache";
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'";
+    add_header X-Content-Type-Options nosniff;
+    add_header Referrer-Policy strict-origin-when-cross-origin;
+}
+location = /c { return 301 /c/; }
 location /api/ {
     proxy_pass http://127.0.0.1:8000;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -433,6 +442,7 @@ location /api/ {
 ```
 
 - 首屏体积：主包约 44 KB（gzip），每个页面 1–4 KB，按路由懒加载；一个页面一到两个聚合请求（I-01）
+- **客户视图（M5）**：`dist/client.html` 是第二个入口，客户访问 `/c/`（登录 `/c/login`）。部署 M5 时 Nginx 必须加上面的 `location /c/`，否则客户刷新页面会落到管理端的 `index.html`（不会泄露数据——管理端接口对客户账号一律 403——但客户会看到管理端的登录页）
 - 刷新页面时用 HttpOnly Cookie 换 Access Token，Cookie 限定 `/api/auth` 路径、`SameSite=Strict`，前端和接口必须同域
 - `style-src 'unsafe-inline'`：组件用了行内 style 属性（图表的宽度与颜色），脚本仍然只允许同源
 

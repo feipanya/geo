@@ -4,9 +4,12 @@ import { computed } from "vue";
 import type { Schemas } from "../api/client";
 import { REASON_LABEL, frac, pct, pp } from "../lib/format";
 
+// 只用到这些字段：管理端的 RateCompare 与客户视图的 ClientRateChange 都能传
+type RateChange = Pick<Schemas["RateCompare"], "value" | "x" | "n" | "significant" | "direction" | "change_pp" | "reason" | "previous">;
+
 const props = defineProps<{
   label: string;
-  rate?: Schemas["RateCompare"];
+  rate?: RateChange;
   value?: string;
   hint?: string;
   upIsGood?: boolean;

@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 
 from app.api.admin.common import brand_or_404
 from app.api.deps import WorkspaceAccess, require
+from app.core import images
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from app.core.storage import get_storage
 from app.core.timeutil import biz_date, utcnow
@@ -33,7 +34,6 @@ ArticleId = Annotated[int, Path(ge=1)]
 Platform = Literal["wechat_mp", "zhihu", "baijiahao", "toutiao", "official_site", "bilibili", "other"]
 EDITABLE = ("draft", "rejected")
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
-IMAGE_TYPES = {b"\xff\xd8\xff": ("jpg", "image/jpeg"), b"\x89PNG": ("png", "image/png")}
 
 
 def _reader(access: CanView) -> WorkspaceAccess:
@@ -489,12 +489,9 @@ def list_revisions(
 
 
 def _image_kind(data: bytes) -> tuple[str, str]:
-    for magic, kind in IMAGE_TYPES.items():
-        if data.startswith(magic):
-            return kind
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "webp", "image/webp"
-    raise Unprocessable("只支持 jpg、png、webp 图片", code="BAD_IMAGE")
+    if (kind := images.sniff(data)) is None:
+        raise Unprocessable("只支持 jpg、png、webp 图片", code="BAD_IMAGE")
+    return kind
 
 
 def _slot(a: Article, slot: int) -> dict[str, Any]:

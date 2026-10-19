@@ -6,7 +6,7 @@ const route = useRoute();
 </script>
 
 <template>
-  <RouterView v-if="route.meta.public || route.meta.bare" />
+  <RouterView v-if="route.meta.public" />
   <AppShell v-else>
     <RouterView :key="route.path" />
   </AppShell>
