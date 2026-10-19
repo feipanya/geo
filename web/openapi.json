@@ -792,6 +792,13 @@
       "title": "Channels",
       "type": "array"
      },
+     "configured": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "title": "Configured",
+      "type": "object"
+     },
      "rules": {
       "items": {
        "$ref": "#/components/schemas/AlertRuleOut"
@@ -810,9 +817,32 @@
     "required": [
      "rules",
      "types",
-     "channels"
+     "channels",
+     "configured"
     ],
     "title": "AlertRulesOut",
+    "type": "object"
+   },
+   "AlertTestIn": {
+    "properties": {
+     "channel": {
+      "anyOf": [
+       {
+        "enum": [
+         "wecom",
+         "feishu",
+         "email"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Channel"
+     }
+    },
+    "title": "AlertTestIn",
     "type": "object"
    },
    "AliasIn": {
@@ -3051,6 +3081,81 @@
      "new_password"
     ],
     "title": "ChangePasswordIn",
+    "type": "object"
+   },
+   "ChannelResultOut": {
+    "properties": {
+     "errcode": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Errcode"
+     },
+     "errmsg": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Errmsg"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "ok": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ok"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     }
+    },
+    "title": "ChannelResultOut",
     "type": "object"
    },
    "CheckOut": {
@@ -22796,6 +22901,57 @@
     ]
    }
   },
+  "/api/system/alert-rules/test": {
+   "post": {
+    "description": "按真实推送链路发一条测试消息（M5 告警链路实测）；不写告警记录，写审计日志。",
+    "operationId": "test_alert_api_system_alert_rules_test_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AlertTestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "$ref": "#/components/schemas/ChannelResultOut"
+         },
+         "title": "Response Test Alert Api System Alert Rules Test Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Test Alert",
+    "tags": [
+     "system"
+    ]
+   }
+  },
   "/api/system/alert-rules/{rule_id}": {
    "delete": {
     "description": "只能删客户级覆盖；全局规则只能停用。",
@@ -25161,6 +25317,61 @@
      }
     ],
     "summary": "Create Workspace",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/expiring": {
+   "get": {
+    "description": "服务期在 N 天内到期或已过期、仍在试用 / 正式中的客户（H-03），最早到期的在前。\n\n固定路径必须写在 /workspaces/{ws_id} 之前，否则会被当成 ws_id 校验失败。",
+    "operationId": "expiring_workspaces_api_system_workspaces_expiring_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 365,
+       "minimum": 0,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkspaceOut"
+         },
+         "title": "Response Expiring Workspaces Api System Workspaces Expiring Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Expiring Workspaces",
     "tags": [
      "system"
     ]

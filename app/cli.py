@@ -197,6 +197,29 @@ def cmd_publish_reminders(args: argparse.Namespace) -> None:
     print(f"推送发布提醒 {publishing.send_reminders(workspace_id=args.workspace)} 条")
 
 
+def cmd_alert_test(args: argparse.Namespace) -> None:
+    """告警链路实测（M5）：按真实链路给每个渠道发一条测试消息，打印各渠道结果；有渠道失败即退出码 1。"""
+    from app.services import alerts
+
+    results = alerts.send_test(args.channel)
+    for name, r in results.items():
+        if "ok" not in r:
+            print(f"{name}: {r.get('note', '')}")
+            continue
+        keys = ("status", "errcode", "errmsg", "error")
+        detail = "、".join(f"{k}={r[k]}" for k in keys if r.get(k) not in (None, ""))
+        print(f"{name}: {'ok' if r['ok'] else '失败'}{'（' + detail + '）' if detail else ''}")
+    if not all(r.get("ok", True) for r in results.values()):
+        raise AppError("有渠道没推成功：看上面的错误码，企业微信与飞书的错误码含义见各自的机器人文档")
+
+
+def cmd_retry_alerts(_: argparse.Namespace) -> None:
+    """每 10 分钟（M5）：high / critical 级、全部渠道都没推成功的告警重推，最多 3 次。"""
+    from app.services import alerts
+
+    print(f"重推送达 {alerts.retry_failed()} 条")
+
+
 def cmd_sync_prompts(_: argparse.Namespace) -> None:
     from app.services import audit, llm_admin
 
@@ -274,6 +297,8 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "record-backup": (cmd_record_backup, "备份脚本跑完写一条备份记录（成功带文件与大小，失败带出错的步骤）"),
     "publish-reminders": (cmd_publish_reminders, "计划发布提醒：到点推一次，过点 24 小时未回填链接再推一次"),
     "reembed": (cmd_reembed, "知识库补嵌：没有当前 embedding 模型向量的切块补上（配好或换了模型后跑）"),
+    "alert-test": (cmd_alert_test, "告警链路实测：每个渠道发一条测试消息，打印结果与错误码（配好渠道后跑）"),
+    "retry-alerts": (cmd_retry_alerts, "告警推送失败重推（每 10 分钟）：high / critical 级全部渠道失败的，最多 3 次"),
 }
 
 
@@ -314,6 +339,8 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--workspace", type=int, help="只处理这个客户，默认全部")
         if name == "reembed":
             p.add_argument("--limit", type=int, help="最多处理多少份文档，默认全部")
+        if name == "alert-test":
+            p.add_argument("--channel", choices=["wecom", "feishu", "email"], help="只测这个渠道，默认全部已配置的")
         if name == "measure-price":
             p.add_argument("--platforms", required=True, help="逗号分隔，如 doubao,yuanbao,deepseek")
             p.add_argument("--modes", default="search,reasoning_search")

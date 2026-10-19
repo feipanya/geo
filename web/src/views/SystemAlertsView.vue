@@ -110,6 +110,31 @@ async function toggle(r: Rule) {
     alert(e instanceof ApiError ? e.message : "操作失败");
   }
 }
+// 推送渠道实测（M5）：按真实链路发一条测试消息；企业微信、飞书出错时 HTTP 也是 200，要看错误码
+type ChannelResult = Schemas["ChannelResultOut"];
+const testing = ref<string | null>(null);
+const tested = reactive<Record<string, ChannelResult>>({});
+async function sendTest(channel: "wecom" | "feishu" | "email" | null) {
+  testing.value = channel ?? "all";
+  try {
+    Object.assign(tested, await unwrap(api.POST("/api/system/alert-rules/test", { body: { channel } })));
+  } catch (e) {
+    alert(e instanceof ApiError ? e.message : "发送失败");
+  } finally {
+    testing.value = null;
+  }
+}
+function resultText(r: ChannelResult): string {
+  if (r.ok) return "已送达";
+  const code = r.errcode !== null && r.errcode !== undefined ? `错误码 ${r.errcode}` : r.status ? `HTTP ${r.status}` : "";
+  return [code, r.errmsg, r.error].filter(Boolean).join("，") || "失败";
+}
+function pushDetail(result: Record<string, unknown> | null | undefined): string {
+  return Object.entries(result ?? {})
+    .map(([k, v]) => `${CHANNEL_LABEL[k] ?? k}：${typeof v === "object" && v ? resultText(v as ChannelResult) : ""}`)
+    .join("；");
+}
+
 async function remove(r: Rule) {
   if (!confirm(`删除「${r.workspace_name}」的「${r.label}」覆盖？删除后这个客户沿用全局规则。`)) return;
   try {
@@ -132,6 +157,26 @@ async function remove(r: Rule) {
     </div>
 
     <AsyncState :s="s" :rows="6">
+      <div v-if="s.data.value" class="card" style="margin-bottom: 12px">
+        <div class="spread">
+          <h2>推送渠道</h2>
+          <button :disabled="testing !== null" @click="sendTest(null)">{{ testing === "all" ? "发送中…" : "给已配置的渠道各发一条" }}</button>
+        </div>
+        <p class="muted small">渠道在服务器 .env 里配置（不在这里填）。配好后逐个发测试消息，看到「已送达」才算通；规则里的渠道一个都没配置时，告警改推已配置的渠道，不会丢</p>
+        <div class="channels">
+          <div v-for="c in s.data.value.channels" :key="c" class="channel">
+            <div class="row">
+              <span class="dot" :style="{ background: s.data.value.configured[c] ? 'var(--good)' : 'var(--deemph)' }" />
+              <strong>{{ CHANNEL_LABEL[c] ?? c }}</strong>
+              <span class="muted small">{{ s.data.value.configured[c] ? "已配置" : "未配置" }}</span>
+            </div>
+            <div class="row">
+              <button class="link" :disabled="testing !== null" @click="sendTest(c as 'wecom' | 'feishu' | 'email')">{{ testing === c ? "发送中…" : "发测试消息" }}</button>
+              <span v-if="tested[c]" class="small" role="status"><span class="dot" :style="{ background: tested[c].ok ? 'var(--good)' : 'var(--critical)' }" /> {{ resultText(tested[c]) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
       <form v-if="editing !== null" class="card stack" style="margin-bottom: 12px" @submit.prevent="save">
         <h2>{{ editing === "new" ? "新增客户覆盖" : "编辑规则" }}</h2>
         <div v-if="editing === 'new'" class="form-grid">
@@ -144,7 +189,7 @@ async function remove(r: Rule) {
             <input v-model="form.values[k]" :inputmode="kind(f) === 'array' ? 'text' : 'decimal'" :placeholder="f.default !== undefined && f.default !== null ? `默认 ${Array.isArray(f.default) ? f.default.join(',') : f.default}` : ''" />
           </label>
           <label class="field">静默期（分钟）<input v-model.number="form.silence_minutes" type="number" min="0" max="10080" /></label>
-          <label class="field">接收人（逗号分隔，写进消息里）<input v-model="form.recipients" /></label>
+          <label class="field">接收人（逗号分隔；名字写进消息，邮箱另收邮件）<input v-model="form.recipients" /></label>
         </div>
         <p v-if="!fieldsOf(form.rule_type).length" class="muted small">这一类没有阈值：触发即告警。</p>
         <div class="row">
@@ -201,7 +246,7 @@ async function remove(r: Rule) {
                 <td><span class="tag"><span class="dot" :style="{ background: LEVEL_COLOR[a.level] }" />{{ LEVEL_LABEL[a.level] ?? a.level }}</span></td>
                 <td class="small">{{ a.workspace_name ?? "系统" }}</td>
                 <td>{{ a.title }}<div v-if="a.message" class="muted small msg">{{ a.message }}</div></td>
-                <td class="small">{{ a.notified ? "已推送" : "未推送" }}</td>
+                <td class="small nowrap" :title="pushDetail(a.channel_result)"><span class="dot" :style="{ background: a.notified ? 'var(--good)' : 'var(--critical)' }" /> {{ a.notified ? "已送达" : "未送达" }}</td>
               </tr>
             </tbody>
           </table>
@@ -216,4 +261,6 @@ async function remove(r: Rule) {
 .nowrap { white-space: nowrap; }
 .off td { color: var(--muted); }
 .msg { white-space: pre-line; max-width: 520px; }
+.channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 8px; }
+.channel { border: 1px solid var(--grid); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 </style>

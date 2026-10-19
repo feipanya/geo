@@ -21,7 +21,7 @@ from app.services import alerts, audit, competition, metrics, overview
 from app.services.audit import Actor
 from app.services.metrics import Filters
 
-CHANNELS = ("wecom", "feishu", "email")
+CHANNELS = alerts.CHANNELS
 
 
 class _Strict(BaseModel):
@@ -271,12 +271,20 @@ def evaluate(today: date | None = None) -> EvalReport:
     return report
 
 
+EXPIRING_STATUSES = ("trial", "active")  # 暂停、终止、归档的客户不再提醒（H-03）
+
+
 def _service_expiring(report: EvalReport, ws: Workspace, today: date) -> None:
-    if ws.service_end is None:
+    """30 / 15 / 7 天与到期当天各一次；过期后每天一次，直到改状态——不自动暂停（《开发执行方案》§6 M5 口径 5）。"""
+    if ws.service_end is None or ws.status not in EXPIRING_STATUSES:
         return
     left = (ws.service_end - today).days
     days = alerts.threshold("service_expiring", ws.id).get("days", [30, 15, 7])
-    if left in days or left == 0:
+    if left < 0:
+        _raise(report, "service_expiring", alerts.Level.HIGH, f"{ws.name} 服务期已过 {-left} 天，仍在监测",
+               f"服务期至 {ws.service_end}，检测照常进行、照常花钱。续约就改服务期，不续就改为暂停或终止",
+               workspace_id=ws.id)  # fmt: skip
+    elif left in days or left == 0:
         title = f"{ws.name} 服务期还剩 {left} 天" if left else f"{ws.name} 服务期今天到期"
         _raise(report, "service_expiring", alerts.Level.MEDIUM, title,
                f"服务期至 {ws.service_end}。续约或调整状态见「客户与套餐」", workspace_id=ws.id)  # fmt: skip

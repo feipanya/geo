@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // H-01 客户列表 + 状态机；H-02 新建客户（MVP 用单页表单代替四步向导）
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { ApiError, api, unwrap, type Schemas } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
 import { useAsync } from "../lib/async";
@@ -8,6 +8,15 @@ import { money } from "../lib/format";
 import { loadContext } from "../lib/session";
 
 const showArchived = ref(false);
+const expiringOnly = ref(false);
+// H-03：试用 / 正式中、服务期 30 天内到期或已过期的客户。过期不自动暂停，每天告警到改状态为止
+const RUNNING = ["trial", "active"];
+const isExpiring = (w: Schemas["WorkspaceListItem"]) =>
+  RUNNING.includes(w.status) && w.days_to_service_end !== null && w.days_to_service_end <= 30;
+const rows = computed(() => (s.data.value ?? []).filter((w) => !expiringOnly.value || isExpiring(w)));
+function leftColor(days: number): string {
+  return days < 0 ? "var(--critical)" : days <= 7 ? "var(--serious)" : "var(--warning)";
+}
 const s = useAsync(() => unwrap(api.GET("/api/system/workspaces", { params: { query: { include_archived: showArchived.value } } })), [showArchived]);
 const STATUS: Record<string, string> = { trial: "试用", active: "正式", suspended: "暂停", terminated: "已终止", archived: "已归档" };
 const creating = ref(false);
@@ -53,6 +62,7 @@ async function transition(w: Schemas["WorkspaceListItem"], status: string) {
     <div class="page-head spread">
       <div><h1>客户与套餐</h1><p class="sub">试用 → 正式 → 暂停 → 已终止 → 已归档。暂停与终止的客户不再入队检测。</p></div>
       <div class="row">
+        <label class="row muted"><input v-model="expiringOnly" type="checkbox" />只看 30 天内到期</label>
         <label class="row muted"><input v-model="showArchived" type="checkbox" />显示已归档</label>
         <button class="primary" @click="creating = !creating">{{ creating ? "收起" : "新建客户" }}</button>
       </div>
@@ -74,19 +84,22 @@ async function transition(w: Schemas["WorkspaceListItem"], status: string) {
       <p class="muted">建好后：在客户页创建首个品牌并维护知识库；客户账号通过邀请链接开通。</p>
       <div class="row"><button class="primary">保存</button><span v-if="error" class="notice err">{{ error }}</span></div>
     </form>
-    <AsyncState :s="s" :empty="!s.data.value?.length" empty-text="还没有客户，点右上角新建">
+    <AsyncState :s="s" :empty="!rows.length" :empty-text="expiringOnly ? '没有 30 天内到期的客户' : '还没有客户，点右上角新建'">
       <div class="card table-wrap">
         <table class="data">
-          <thead><tr><th>客户</th><th>状态</th><th>服务期</th><th>套餐</th><th class="r">本月检测 / 配额</th><th class="r">本月消耗</th><th class="r">品牌 / 账号</th><th>操作</th></tr></thead>
+          <thead><tr><th>客户</th><th>状态</th><th>服务期</th><th class="hide-sm">套餐</th><th class="r">本月检测 / 配额</th><th class="r hide-sm">本月消耗</th><th class="r hide-sm">品牌 / 账号</th><th>操作</th></tr></thead>
           <tbody>
-            <tr v-for="w in s.data.value ?? []" :key="w.id">
+            <tr v-for="w in rows" :key="w.id">
               <td><RouterLink :to="{ name: 'workspace', params: { ws: w.id } }">{{ w.name }}</RouterLink><div class="muted">{{ w.industry ?? "" }}</div></td>
               <td><span class="tag">{{ STATUS[w.status] }}</span></td>
-              <td>{{ w.service_start ?? "—" }} ~ {{ w.service_end ?? "—" }}<div v-if="w.days_to_service_end !== null && w.days_to_service_end <= 30" class="muted">还剩 {{ w.days_to_service_end }} 天</div></td>
-              <td>{{ w.plan_name ?? "—" }}<div class="muted">{{ w.service_fee ? `服务费 ${money(w.service_fee)}/月` : "" }}</div></td>
+              <td>
+                {{ w.service_start ?? "—" }} ~ {{ w.service_end ?? "—" }}
+                <div v-if="isExpiring(w)" class="muted left"><span class="dot" :style="{ background: leftColor(w.days_to_service_end!) }" /> {{ w.days_to_service_end! < 0 ? `已过期 ${-w.days_to_service_end!} 天，仍在监测` : w.days_to_service_end === 0 ? "今天到期" : `还剩 ${w.days_to_service_end} 天` }}</div>
+              </td>
+              <td class="hide-sm">{{ w.plan_name ?? "—" }}<div class="muted">{{ w.service_fee ? `服务费 ${money(w.service_fee)}/月` : "" }}</div></td>
               <td class="r">{{ w.month_calls }} / {{ w.monthly_quota ?? "不限" }}</td>
-              <td class="r">{{ money(w.month_cost) }}</td>
-              <td class="r">{{ w.brand_count }} / {{ w.account_count }}</td>
+              <td class="r hide-sm">{{ money(w.month_cost) }}</td>
+              <td class="r hide-sm">{{ w.brand_count }} / {{ w.account_count }}</td>
               <td><div class="row"><button v-for="t in w.allowed_transitions" :key="t" @click="transition(w, t)">改为{{ STATUS[t] }}</button></div></td>
             </tr>
           </tbody>
@@ -95,3 +108,7 @@ async function transition(w: Schemas["WorkspaceListItem"], status: string) {
     </AsyncState>
   </div>
 </template>
+
+<style scoped>
+.left { white-space: nowrap; }
+</style>

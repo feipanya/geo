@@ -8,7 +8,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Path, Query
 from pydantic import BaseModel, EmailStr, Field
 
 from app.api.deps import ActorDep, OwnerDep
@@ -245,6 +245,14 @@ def list_workspaces(_owner: OwnerDep, include_archived: bool = False) -> list[Wo
 @router.post("/workspaces", status_code=201)
 def create_workspace(body: WorkspaceIn, _owner: OwnerDep, actor: ActorDep) -> WorkspaceOut:
     return WorkspaceOut(**_ws_out(workspaces.create_workspace(body.model_dump(), actor)))
+
+
+@router.get("/workspaces/expiring")
+def expiring_workspaces(_owner: OwnerDep, days: int = Query(default=30, ge=0, le=365)) -> list[WorkspaceOut]:
+    """服务期在 N 天内到期或已过期、仍在试用 / 正式中的客户（H-03），最早到期的在前。
+
+    固定路径必须写在 /workspaces/{ws_id} 之前，否则会被当成 ws_id 校验失败。"""
+    return [WorkspaceOut(**_ws_out(ws)) for ws in workspaces.expiring(days)]
 
 
 @router.get("/workspaces/{ws_id}")

@@ -1905,6 +1905,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/alert-rules/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Alert
+         * @description 按真实推送链路发一条测试消息（M5 告警链路实测）；不写告警记录，写审计日志。
+         */
+        post: operations["test_alert_api_system_alert_rules_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/alert-rules/{rule_id}": {
         parameters: {
             query?: never;
@@ -2726,6 +2746,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/workspaces/expiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expiring Workspaces
+         * @description 服务期在 N 天内到期或已过期、仍在试用 / 正式中的客户（H-03），最早到期的在前。
+         *
+         *     固定路径必须写在 /workspaces/{ws_id} 之前，否则会被当成 ws_id 校验失败。
+         */
+        get: operations["expiring_workspaces_api_system_workspaces_expiring_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/workspaces/{ws_id}": {
         parameters: {
             query?: never;
@@ -3041,10 +3083,19 @@ export interface components {
         AlertRulesOut: {
             /** Channels */
             channels: string[];
+            /** Configured */
+            configured: {
+                [key: string]: boolean;
+            };
             /** Rules */
             rules: components["schemas"]["AlertRuleOut"][];
             /** Types */
             types: components["schemas"]["RuleTypeOut"][];
+        };
+        /** AlertTestIn */
+        AlertTestIn: {
+            /** Channel */
+            channel?: ("wecom" | "feishu" | "email") | null;
         };
         /** AliasIn */
         AliasIn: {
@@ -3763,6 +3814,21 @@ export interface components {
             new_password: string;
             /** Old Password */
             old_password: string;
+        };
+        /** ChannelResultOut */
+        ChannelResultOut: {
+            /** Errcode */
+            errcode?: number | string | null;
+            /** Errmsg */
+            errmsg?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Ok */
+            ok?: boolean | null;
+            /** Status */
+            status?: number | null;
         };
         /** CheckOut */
         CheckOut: {
@@ -11390,6 +11456,41 @@ export interface operations {
             };
         };
     };
+    test_alert_api_system_alert_rules_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["ChannelResultOut"];
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_alert_rule_api_system_alert_rules__rule_id__delete: {
         parameters: {
             query?: never;
@@ -12866,6 +12967,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    expiring_workspaces_api_system_workspaces_expiring_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"][];
                 };
             };
             /** @description Validation Error */

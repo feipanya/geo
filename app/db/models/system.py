@@ -15,6 +15,7 @@ from sqlalchemy import (
     Identity,
     Integer,
     Numeric,
+    SmallInteger,
     Text,
     Uuid,
 )
@@ -70,6 +71,7 @@ class AlertLog(Base):
     triggered_at: Mapped[datetime] = created_at_column()
     notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     channel_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    push_attempts: Mapped[int] = mapped_column(SmallInteger, server_default="1")  # 重推最多到 3（M5）
 
 
 class SystemSetting(Base):

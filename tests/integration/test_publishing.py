@@ -146,7 +146,7 @@ def test_complete_registers_article_url_for_tracking(client, ctx):
 @pytest.fixture
 def pushed(monkeypatch):
     sent = []
-    monkeypatch.setattr(alerts, "_push", lambda level, title, message, channels=None: sent.append(
+    monkeypatch.setattr(alerts, "push", lambda level, title, message, channels=None, recipients=None, **_: sent.append(
         (level, title, message)) or {"test": {"ok": True}})  # fmt: skip
     return sent
 

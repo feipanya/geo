@@ -13,7 +13,7 @@ from app.api.deps import ActorDep, OwnerDep
 from app.core.errors import NotFound
 from app.core.money import to_api_str
 from app.core.timeutil import biz_date
-from app.services import alert_admin, corrections, ops, system_admin
+from app.services import alert_admin, alerts, audit, corrections, ops, system_admin
 from app.tasks import monitor as monitor_tasks
 
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -194,6 +194,7 @@ class AlertRulesOut(BaseModel):
     rules: list[AlertRuleOut]
     types: list[RuleTypeOut]
     channels: list[str]
+    configured: dict[str, bool]  # 服务器 .env 里配了哪些渠道（邮件 = SMTP 与 ALERT_EMAIL_TO 都配了）
 
 
 def _rule_out(rule, workspace_name: str | None = None) -> AlertRuleOut:
@@ -212,8 +213,30 @@ def alert_rules(_owner: OwnerDep) -> AlertRulesOut:
         rules=[_rule_out(r.rule, r.workspace_name) for r in alert_admin.list_rules()],
         types=[RuleTypeOut(rule_type=k, label=alert_admin.LABELS[k], fields=m.model_json_schema().get("properties", {}))
                for k, m in alert_admin.THRESHOLDS.items()],
-        channels=list(alert_admin.CHANNELS),
+        channels=list(alert_admin.CHANNELS), configured=alerts.configured_channels(),
     )  # fmt: skip
+
+
+class AlertTestIn(BaseModel):
+    channel: Literal["wecom", "feishu", "email"] | None = None  # 不传 = 全部已配置的渠道
+
+
+class ChannelResultOut(BaseModel):
+    ok: bool | None = None
+    status: int | None = None  # HTTP 状态码
+    errcode: int | str | None = None  # 企业微信 errcode / 飞书 code：HTTP 200 也可能是失败
+    errmsg: str | None = None
+    error: str | None = None
+    note: str | None = None
+
+
+@router.post("/alert-rules/test")
+def test_alert(body: AlertTestIn, _owner: OwnerDep, actor: ActorDep) -> dict[str, ChannelResultOut]:
+    """按真实推送链路发一条测试消息（M5 告警链路实测）；不写告警记录，写审计日志。"""
+    results = alerts.send_test(body.channel)
+    audit.record(audit.Action.ALERT_TEST, actor, object_type="alert_channel", object_id=body.channel or "all",
+                 detail={"results": {k: bool(v.get("ok")) for k, v in results.items()}})  # fmt: skip
+    return {k: ChannelResultOut(**v) for k, v in results.items()}
 
 
 RuleType = Literal[

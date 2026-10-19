@@ -11,7 +11,7 @@
 import re
 import secrets
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -90,6 +90,26 @@ def list_workspaces(*, include_archived: bool = False, today: date | None = None
     return [
         WorkspaceRow(w, brands.get(w.id, 0), accounts.get(w.id, 0), *usage.get(w.id, (0, Decimal(0)))) for w in rows
     ]
+
+
+def expiring(days: int, today: date | None = None) -> list[Workspace]:
+    """服务期在 days 天内到期或已过期、仍在试用 / 正式中的客户（H-03），最早到期的在前。"""
+    today = today or biz_date()
+    with system_session() as s:
+        rows = list(
+            s.scalars(
+                select(Workspace)
+                .where(
+                    Workspace.status.in_(("trial", "active")),
+                    Workspace.deleted_at.is_(None),
+                    Workspace.service_end.is_not(None),
+                    Workspace.service_end <= today + timedelta(days=days),
+                )
+                .order_by(Workspace.service_end, Workspace.id)
+            )
+        )
+        s.expunge_all()
+        return rows
 
 
 def get_workspace(workspace_id: int) -> Workspace:

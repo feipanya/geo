@@ -360,7 +360,7 @@ maxmemory 1gb
 - [ ] **大模型（M3）**：`.env` 配 `ANTHROPIC_API_KEY`（或国内模型的 `LLM_OPENAI_COMPAT`），生产环境不能用 Mock（配成 mock 启动即失败）；部署后 `python -m app.cli sync-prompts` 导入 prompt 基线、`python -m app.cli llm-smoke` 冒烟（每个路由各调一次，打印模型、耗时、token 与成本；会产生极少量费用）。`system_setting.llm_prices` 里的汇率按实际修正
 - [ ] **向量检索（M4）**：`LLM_OPENAI_COMPAT` 里加一个 embedding 服务的配置（推荐百炼，配置名用 `bailian`，地址填百炼的 OpenAI 兼容地址），`.env` 设 `EMBEDDING_PROVIDER=bailian`、`EMBEDDING_MODEL=text-embedding-v3`。不配也能用，知识库检索退化为关键词匹配。配好后跑 `llm-smoke`（含一次 embedding 调用），再跑 `python -m app.cli reembed` 给已有知识库补向量。`llm_prices` 里 embedding 的配置名与模型要与这里一致，否则成本记不上
 - [ ] **联网搜索（M4）**：方向分析用 Claude 的服务端联网搜索，Anthropic 控制台的组织设置里有联网搜索的开关，确认它处于启用状态（被关闭时方向分析会失败并提示原因）；按次计费，每次分析最多 5 次
-- [ ] **告警与报告推送（M5）**：飞书机器人开了签名校验的，`.env` 配 `ALERT_FEISHU_SECRET`；邮件渠道配 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`、`SMTP_TLS`（`ssl` 或 `starttls`）与 `ALERT_EMAIL_TO`（我们自己收告警的邮箱）。配好后 `python -m app.cli alert-test` 逐个渠道发测试消息，返回里看到每个渠道 `ok` 才算通；再停掉一个计划任务，确认外部心跳服务发出告警（《运维手册》告警链路实测清单）。客户侧的群机器人与邮箱在管理端按客户配置，不放 `.env`；推送里的登录链接用 `PUBLIC_BASE_URL`
+- [ ] **告警与报告推送（M5）**：飞书机器人开了签名校验的，`.env` 配 `ALERT_FEISHU_SECRET`；邮件渠道配 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`、`SMTP_TLS`（`ssl` 或 `starttls`）与 `ALERT_EMAIL_TO`（我们自己收告警的邮箱）。配好后 `python -m app.cli alert-test` 逐个渠道发测试消息，返回里看到每个渠道 `ok` 才算通；再停掉一个计划任务，确认外部心跳服务发出告警（《运维手册》告警链路实测清单）。客户侧的群机器人与邮箱在管理端按客户配置，不放 `.env`；推送里的登录链接用 `PUBLIC_BASE_URL`。**M5 之前的版本会把 webhook 完整地址写进日志**：已配过 webhook 的服务器换一个新机器人地址并清理旧日志（《运维手册》§3.15）
 - [ ] 定期检查宝塔面板安全更新
 
 ---
@@ -513,6 +513,7 @@ location /api/ {
 | 每日费用对账 | 每天 | 2 小时 |
 | API 余额检查 | 6 小时 | 1 小时 |
 | 月度分区创建 | 每月 25 日 | 1 天 |
+| 告警推送失败重推（M5） | 10 分钟 | 30 分钟 |
 
 - CLI 入口统一包装：开始时 ping `/start`，成功 ping 一次，失败 ping `/fail`（同时走本机告警）。心跳 URL 放 `.env`
 - Uptime 监控回答"服务还活着吗"，心跳回答"该跑的任务跑了吗"，两者都要有

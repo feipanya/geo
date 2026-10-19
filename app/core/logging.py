@@ -12,6 +12,10 @@ Component = Literal["api", "worker", "cli"]
 
 def configure_logging(component: Component, level: int = logging.INFO) -> None:
     logging.basicConfig(format="%(message)s", stream=sys.stdout, level=level, force=True)
+    # httpx 自己的 INFO 日志会打出完整请求地址，而企业微信 webhook 的密钥就在 ?key= 里、飞书的在路径里，
+    # 心跳地址也带令牌。对外调用一律由 log_external_call 记一行不含地址的记录，库自己的这条压到 WARNING
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

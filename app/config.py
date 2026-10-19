@@ -73,9 +73,18 @@ class Settings(BaseSettings):
     callback_secret: SecretStr | None = Field(default=None, min_length=32)
     callback_secret_previous: SecretStr | None = None  # 轮换期间同时接受旧密钥
 
-    # 告警渠道（企业微信 / 飞书机器人 webhook）
+    # 告警渠道（企业微信 / 飞书机器人 webhook、邮件）。推送成败按返回体判定（M5，services/alerts.py）
     alert_wecom_webhook: SecretStr | None = None
     alert_feishu_webhook: SecretStr | None = None
+    alert_feishu_secret: SecretStr | None = None  # 飞书机器人开了签名校验时的密钥
+    alert_email_to: str | None = None  # 逗号分隔：我们自己收告警的邮箱
+    # 邮件（告警与报告推送共用，M5）：标准库 smtplib；ssl = 465 端口直连加密，starttls = 587 端口升级加密
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=465, ge=1, le=65535)
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = None
+    smtp_tls: Literal["ssl", "starttls"] = "ssl"
 
     # 大模型网关（《开发执行方案》§4.1）：非生产默认 mock，生产必须 live——Mock 的假分析绝不能写进生产业务表
     llm_backend: Literal["live", "mock"] | None = None
