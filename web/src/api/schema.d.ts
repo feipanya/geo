@@ -1844,6 +1844,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/client/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_api_client_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/monitor/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Answers */
+        get: operations["answers_api_client_monitor_answers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/monitor/answers/{answer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Answer Detail */
+        get: operations["answer_detail_api_client_monitor_answers__answer_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/monitor/competitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Competitors */
+        get: operations["competitors_api_client_monitor_competitors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/monitor/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard */
+        get: operations["dashboard_api_client_monitor_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/monitor/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trends */
+        get: operations["trends_api_client_monitor_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description 首页一次拿全（I-01）：近 7 天对比前 7 天 + 近 30 天趋势。
+         */
+        get: operations["overview_api_client_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/tracking/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Articles
+         * @description 只含已经发布出去的文章（article_url 只登记已发布的链接）；草稿、待审、排期中的一概不在这里。
+         */
+        get: operations["articles_api_client_tracking_articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -3881,6 +4023,405 @@ export interface components {
         ClassifyJobOut: {
             /** Task Id */
             task_id: string;
+        };
+        /** ClientAnswerDetail */
+        ClientAnswerDetail: {
+            /** Answer Text */
+            answer_text: string | null;
+            /** Completed At */
+            completed_at: string | null;
+            /** Highlight Competitors */
+            highlight_competitors: string[];
+            /** Highlight Own */
+            highlight_own: string[];
+            /** Id */
+            id: number;
+            /** Mention Context */
+            mention_context: string | null;
+            /** Mention Position */
+            mention_position: number | null;
+            /** Platform Code */
+            platform_code: string;
+            /** Platform Name */
+            platform_name: string;
+            /**
+             * Quadrant
+             * @enum {string}
+             */
+            quadrant: "ideal" | "cited_no_brand" | "found_not_cited" | "not_found";
+            /** Question */
+            question: string;
+            /** Rankings */
+            rankings: components["schemas"]["ClientRanking"][];
+            /** References */
+            references: components["schemas"]["ClientReference"][];
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /**
+             * Screenshot Status
+             * @enum {string}
+             */
+            screenshot_status: "ready" | "pending" | "none";
+            /** Screenshot Url */
+            screenshot_url: string | null;
+            /** Sentiment */
+            sentiment: string | null;
+        };
+        /** ClientAnswerItem */
+        ClientAnswerItem: {
+            /** Has Screenshot */
+            has_screenshot: boolean;
+            /** Id */
+            id: number;
+            /** Mention Position */
+            mention_position: number | null;
+            /** Own Cited */
+            own_cited: number;
+            /** Own References */
+            own_references: number;
+            /** Platform Code */
+            platform_code: string;
+            /** Platform Name */
+            platform_name: string;
+            /**
+             * Quadrant
+             * @enum {string}
+             */
+            quadrant: "ideal" | "cited_no_brand" | "found_not_cited" | "not_found";
+            /** Question */
+            question: string;
+            /** References */
+            references: number;
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /** Sentiment */
+            sentiment: string | null;
+        };
+        /** ClientAnswerPage */
+        ClientAnswerPage: {
+            /** Items */
+            items: components["schemas"]["ClientAnswerItem"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Questions */
+            questions: components["schemas"]["ClientQuestionOption"][];
+            /** Total */
+            total: number;
+            window: components["schemas"]["ClientWindow"];
+        };
+        /** ClientArticleRow */
+        ClientArticleRow: {
+            citation_rate: components["schemas"]["ClientRate"];
+            /** Cited */
+            cited: number;
+            /** Cited With Mention */
+            cited_with_mention: number;
+            /** Daily Cited */
+            daily_cited: number[];
+            /** Days To Cited */
+            days_to_cited: number | null;
+            /** Days To Mention */
+            days_to_mention: number | null;
+            /** Days To Referenced */
+            days_to_referenced: number | null;
+            /** Platform Type */
+            platform_type: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Referenced */
+            referenced: number;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string;
+        };
+        /** ClientArticlesOut */
+        ClientArticlesOut: {
+            /** Answers */
+            answers: number;
+            /** Items */
+            items: components["schemas"]["ClientArticleRow"][];
+            window: components["schemas"]["ClientWindow"];
+        };
+        /** ClientBoardRow */
+        ClientBoardRow: {
+            /** Ahead Of Own */
+            ahead_of_own: number;
+            appearance: components["schemas"]["ClientRate"];
+            /** Avg Rank */
+            avg_rank: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "own" | "competitor" | "other";
+            /** Name */
+            name: string;
+            /** Top1 */
+            top1: number;
+            /** Top3 */
+            top3: number;
+        };
+        /** ClientBrandOut */
+        ClientBrandOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ClientCompetitorsOut */
+        ClientCompetitorsOut: {
+            /** Answers */
+            answers: number;
+            /** Board */
+            board: components["schemas"]["ClientBoardRow"][];
+            /** By Platform */
+            by_platform: components["schemas"]["ClientPlatformLeaders"][];
+            /** Criticism */
+            criticism: components["schemas"]["ClientWordTag"][];
+            /** Praise */
+            praise: components["schemas"]["ClientWordTag"][];
+            window: components["schemas"]["ClientWindow"];
+        };
+        /** ClientDashboardOut */
+        ClientDashboardOut: {
+            /** Answers */
+            answers: number;
+            avg_rank: components["schemas"]["ClientRank"];
+            brand: components["schemas"]["ClientBrandOut"];
+            /** By Platform */
+            by_platform: components["schemas"]["ClientPlatformRow"][];
+            control_baseline: components["schemas"]["ClientPlatformRow"] | null;
+            /** Incomplete */
+            incomplete: boolean;
+            /** Latest Run Date */
+            latest_run_date: string | null;
+            mention_rate: components["schemas"]["ClientRateChange"];
+            negative_rate: components["schemas"]["ClientRateChange"];
+            previous_window: components["schemas"]["ClientWindow"];
+            /** Sentiment */
+            sentiment: {
+                [key: string]: components["schemas"]["ClientRate"];
+            };
+            top10_rate: components["schemas"]["ClientRateChange"];
+            top1_rate: components["schemas"]["ClientRateChange"];
+            top3_rate: components["schemas"]["ClientRateChange"];
+            window: components["schemas"]["ClientWindow"];
+        };
+        /** ClientMeOut */
+        ClientMeOut: {
+            /** Brands */
+            brands: components["schemas"]["ClientBrandOut"][];
+            /** Customer Name */
+            customer_name: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+        };
+        /** ClientOverviewOut */
+        ClientOverviewOut: {
+            /** Answers */
+            answers: number;
+            avg_rank: components["schemas"]["ClientRank"];
+            brand: components["schemas"]["ClientBrandOut"];
+            /** Breaks */
+            breaks: components["schemas"]["ClientTrendBreak"][];
+            /** Latest Run Date */
+            latest_run_date: string | null;
+            mention_rate: components["schemas"]["ClientRateChange"];
+            negative_rate: components["schemas"]["ClientRateChange"];
+            /** Platforms */
+            platforms: number;
+            /** Questions */
+            questions: number;
+            /** Sentiment */
+            sentiment: {
+                [key: string]: components["schemas"]["ClientRate"];
+            };
+            top3_rate: components["schemas"]["ClientRateChange"];
+            /** Trend */
+            trend: components["schemas"]["ClientTrendPoint"][];
+            window: components["schemas"]["ClientWindow"];
+        };
+        /** ClientPlatformLeaders */
+        ClientPlatformLeaders: {
+            /** Answers */
+            answers: number;
+            /** Leaders */
+            leaders: components["schemas"]["ClientBoardRow"][];
+            /** Platform Code */
+            platform_code: string;
+            /** Platform Name */
+            platform_name: string;
+        };
+        /** ClientPlatformRow */
+        ClientPlatformRow: {
+            /** Answers */
+            answers: number;
+            /** Avg Rank */
+            avg_rank: number | null;
+            /** Incomplete */
+            incomplete: boolean;
+            mention_rate: components["schemas"]["ClientRate"];
+            negative_rate: components["schemas"]["ClientRate"];
+            /** Platform Code */
+            platform_code: string;
+            /** Platform Name */
+            platform_name: string;
+            top3_rate: components["schemas"]["ClientRate"];
+        };
+        /** ClientQuestionOption */
+        ClientQuestionOption: {
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+        };
+        /** ClientRank */
+        ClientRank: {
+            /** N */
+            n: number;
+            /** Previous */
+            previous: number | null;
+            /** Value */
+            value: number | null;
+        };
+        /** ClientRanking */
+        ClientRanking: {
+            /** Brand Name */
+            brand_name: string;
+            /** Is Competitor */
+            is_competitor: boolean;
+            /** Is Own */
+            is_own: boolean;
+            /** Rank */
+            rank: number | null;
+        };
+        /** ClientRate */
+        ClientRate: {
+            /** N */
+            n: number;
+            /** Value */
+            value: number | null;
+            /** X */
+            x: number;
+        };
+        /** ClientRateChange */
+        ClientRateChange: {
+            /** Change Pp */
+            change_pp: number | null;
+            /** Direction */
+            direction: ("up" | "down") | null;
+            /** N */
+            n: number;
+            previous: components["schemas"]["ClientRate"];
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "significant" | "within_noise" | "insufficient_samples" | "no_data";
+            /** Significant */
+            significant: boolean;
+            /** Value */
+            value: number | null;
+            /** X */
+            x: number;
+        };
+        /** ClientReference */
+        ClientReference: {
+            /** Domain */
+            domain: string;
+            /** Index */
+            index: number | null;
+            /** Is Cited */
+            is_cited: boolean;
+            /**
+             * Owner
+             * @enum {string}
+             */
+            owner: "own" | "competitor" | "third";
+            /** Site */
+            site: string | null;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string;
+        };
+        /** ClientTrendBreak */
+        ClientTrendBreak: {
+            /** Label */
+            label: string;
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+        };
+        /** ClientTrendPoint */
+        ClientTrendPoint: {
+            /** Answers */
+            answers: number;
+            /** Avg Rank */
+            avg_rank: number | null;
+            mention_rate: components["schemas"]["ClientRate"];
+            negative_rate: components["schemas"]["ClientRate"];
+            /** Rolling Avg Rank */
+            rolling_avg_rank: number | null;
+            rolling_mention_rate: components["schemas"]["ClientRate"];
+            rolling_negative_rate: components["schemas"]["ClientRate"];
+            rolling_top3_rate: components["schemas"]["ClientRate"];
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            top3_rate: components["schemas"]["ClientRate"];
+        };
+        /** ClientTrendsOut */
+        ClientTrendsOut: {
+            brand: components["schemas"]["ClientBrandOut"];
+            /** Breaks */
+            breaks: components["schemas"]["ClientTrendBreak"][];
+            /** Points */
+            points: components["schemas"]["ClientTrendPoint"][];
+            window: components["schemas"]["ClientWindow"];
+        };
+        /** ClientWindow */
+        ClientWindow: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /** ClientWordTag */
+        ClientWordTag: {
+            /** Contexts */
+            contexts: string[];
+            /** Count */
+            count: number;
+            /** Platforms */
+            platforms: string[];
+            /** Previous */
+            previous: number;
+            /** Rising */
+            rising: boolean;
+            /** Word */
+            word: string;
         };
         /** CompareOut */
         CompareOut: {
@@ -11334,6 +11875,263 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_api_client_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientMeOut"];
+                };
+            };
+        };
+    };
+    answers_api_client_monitor_answers_get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+                days?: number;
+                platform?: string | null;
+                question_id?: number | null;
+                mentioned?: boolean | null;
+                quadrant?: ("ideal" | "cited_no_brand" | "found_not_cited" | "not_found") | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientAnswerPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_detail_api_client_monitor_answers__answer_id__get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+            };
+            header?: never;
+            path: {
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientAnswerDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    competitors_api_client_monitor_competitors_get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCompetitorsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dashboard_api_client_monitor_dashboard_get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientDashboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trends_api_client_monitor_trends_get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientTrendsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_client_overview_get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    articles_api_client_tracking_articles_get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientArticlesOut"];
                 };
             };
             /** @description Validation Error */

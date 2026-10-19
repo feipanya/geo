@@ -24,7 +24,7 @@ from app.api.admin.common import (
 from app.api.admin.monitoring import RateCompare, RateOut, WindowOut, rate_compare, rate_out
 from app.api.deps import WorkspaceAccess, require
 from app.core.errors import NotFound, Unprocessable
-from app.core.timeutil import BIZ_TZ, biz_date, utcnow
+from app.core.timeutil import biz_date, utcnow
 from app.core.urlnorm import SHORT_LINK_HOSTS, host_of, normalize_url
 from app.db.models import Article, ArticleUrl, Question
 from app.services import analysis, effect, metrics
@@ -209,27 +209,11 @@ class TrackedListOut(BaseModel):
 
 
 def _milestones(au: ArticleUrl, history: list) -> Milestones:
-    ref = min((r.run_date for r in history), default=None)
-    cited = min((r.run_date for r in history if r.is_cited), default=None)
-    mention = min((r.run_date for r in history if r.is_cited and r.mentioned), default=None)
-    pub = au.published_at.astimezone(BIZ_TZ).date() if au.published_at else None
-
-    def lag(d: date | None) -> int | None:
-        return None if d is None or pub is None else (d - pub).days
-
-    return Milestones(
-        published_at=au.published_at, first_referenced=ref, first_cited=cited, first_mention=mention,
-        days_to_referenced=lag(ref), days_to_cited=lag(cited), days_to_mention=lag(mention),
-    )  # fmt: skip
+    return Milestones(**analysis.milestones(au.published_at, history).__dict__)
 
 
 def _stats(rows: list, valid: int) -> CitationStats:
-    answers = {(r.answer_id, r.run_date): r for r in rows}
-    cited = [r for r in answers.values() if r.is_cited]
-    return CitationStats(
-        referenced=len(answers), cited=len(cited), cited_with_mention=sum(1 for r in cited if r.mentioned),
-        valid_answers=valid, citation_rate=metrics.ratio(len(cited), valid),
-    )  # fmt: skip
+    return CitationStats(**analysis.citation_stats(rows, valid).__dict__)
 
 
 @router.get("/articles")

@@ -9,6 +9,7 @@ import tempfile
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import date
 
 import pytest
 from cryptography.fernet import Fernet
@@ -164,3 +165,43 @@ def login(client) -> Callable[[UserInfo], dict[str, str]]:
         return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
     return _login
+
+
+MONITOR_RUN = date(2026, 10, 12)
+
+
+@pytest.fixture
+def monitored_brand(make_workspace) -> Callable[..., tuple[int, int]]:
+    """一个跑过一天 Mock 检测的品牌（豆包、DeepSeek 两个平台；默认两个核心层问题 + 一个对照组问题）。
+    返回 (workspace_id, brand_id)。客户视图（M5）的测试都要真实的回答、信源与排名数据。"""
+    from app.db.models import Brand, BrandAlias, MonitorConfig, Question, Workspace
+    from app.db.session import system_session
+    from app.providers import mock
+    from app.services.monitoring import polling, scheduling, submit
+
+    def _make(
+        name: str = "乐朋塔", questions: tuple[tuple[str, str], ...] = (
+            ("蛋白粉怎么选", "core"), ("新手增肌吃什么", "core"), ("跑步前吃什么", "control"),
+        ), workspace_id: int | None = None,
+    ) -> tuple[int, int]:  # fmt: skip
+        ws = workspace_id or make_workspace()
+        with system_session() as s, s.begin():
+            s.get(Workspace, ws).status = "active"
+            brand = Brand(workspace_id=ws, name=name)
+            s.add(brand)
+            s.flush()
+            s.add(BrandAlias(workspace_id=ws, brand_id=brand.id, alias=f"{name}别名"))
+            for text, tier in questions:
+                s.add(Question(workspace_id=ws, brand_id=brand.id, text=text, tier=tier))
+            for tier in sorted({t for _, t in questions}):
+                s.add(MonitorConfig(workspace_id=ws, brand_id=brand.id, tier=tier, mode="search",
+                                    platform_codes=["doubao", "deepseek"], frequency_type="daily"))  # fmt: skip
+            brand_id = brand.id
+        mock.reset()
+        for tier in sorted({t for _, t in questions}):
+            for tid in scheduling.enqueue(tier, MONITOR_RUN, workspace_id=ws).created_task_ids:
+                submit.submit_task(tid)
+                polling.poll_task(tid)
+        return ws, brand_id
+
+    return _make

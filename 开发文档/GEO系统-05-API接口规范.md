@@ -327,18 +327,20 @@ M5 计划：与文章一样放在品牌下（`/api/admin/workspaces/{ws}/brands/
 
 ## 9. 客户只读端
 
-**独立实现，不复用管理端接口。** workspace 从当前用户绑定关系推导，**不接受路径参数**（避免越权探测）。M5 实现：品牌用查询参数 `brand_id`（必填，在本客户内校验，读不到 404）；返回模型全部定义在 `app/api/client/` 里，不 import 管理端的任何 schema。
+**独立实现，不复用管理端接口。** workspace 从当前用户绑定关系推导，**不接受路径参数**（避免越权探测）。M5 实现：品牌用查询参数 `brand_id`（必填，在本客户内校验，读不到 404）；返回模型全部定义在 `app/api/client/` 里、统一 `Client` 前缀，不 import 管理端的任何 schema。
+
+M5 第 3 批已实现除报告外的全部接口。只给客户账号：内部账号 403；账号没绑定客户 403 `CLIENT_UNBOUND`；客户已终止或已归档 403 `SERVICE_ENDED`。窗口一律截止到该品牌最近有数据的一天，参数只有 `days`；比率都是 `{value, x, n}`，环比带 `{previous, change_pp, significant, direction, reason}`（与管理端同口径，《技术方案》§9）。对照组只以聚合基线出现，问答明细里没有对照组问题。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/client/me` | 当前账号、客户名、交付品牌（名称、logo 签名链接）、可看的品牌（M5） |
-| GET | `/api/client/overview` | 提及率、排名、情感、趋势 |
-| GET | `/api/client/monitor/dashboard` | 指标看板 |
-| GET | `/api/client/monitor/answers` | 问答明细 + 证据链（M5：不含检索词、原始响应、判定来源与校正人） |
-| GET | `/api/client/monitor/answers/{answer_id}` | 单条详情：回答原文、本品提及、信源三色、截图签名链接（M5） |
-| GET | `/api/client/monitor/trends` | 趋势（M5：断层只标「数据口径调整」，不写数据源或模型名） |
-| GET | `/api/client/monitor/competitors` | 竞品排名 |
-| GET | `/api/client/tracking/articles` | 自己的文章效果（M5：只含已发布的文章） |
+| GET | `/api/client/me` | 当前账号、客户名、可看的品牌：`{email, display_name, customer_name, brands: [{id, name}]}`（M5；交付品牌名称与 logo 第 4 批加） |
+| GET | `/api/client/overview?brand_id=` | 提及率、排名、情感、趋势：近 7 天对比前 7 天（提及率、Top3、负面率、平均排名、情感）、有数据的平台数与问题数、近 30 天每日与 7 日滚动的趋势点、断层日期 |
+| GET | `/api/client/monitor/dashboard?brand_id=&days=7` | 指标看板：`answers`（有效回答数）、`incomplete`、五个比率的环比、平均排名、情感、`by_platform`、`control_baseline`。**不给**层级拆分、计划次数、告警阈值 |
+| GET | `/api/client/monitor/answers?brand_id=&days=7&platform=&question_id=&mentioned=&quadrant=&page=&page_size=` | 问答明细：每条 `{id, run_date, question, platform_code, platform_name, mention_position, sentiment, quadrant, references, own_references, own_cited, has_screenshot}`，另附窗口内有回答的问题 `questions` 供筛选。不含检索词、原始响应、判定来源与校正记录 |
+| GET | `/api/client/monitor/answers/{answer_id}?brand_id=` | 单条详情：回答原文、本品提及与情感、提及语境、四象限、高亮词、信源（三色 `owner` 与是否被引用）、品牌排名、截图 10 分钟签名链接。不含推理过程、检索词、推荐追问、分享链接、内部 id；对照组问题的回答 404 |
+| GET | `/api/client/monitor/trends?brand_id=&days=30` | 趋势：四种指标的日值与 7 日滚动值；`breaks: [{run_date, label}]` 只说「数据口径调整」，不给数据来源、版本与登记说明 |
+| GET | `/api/client/monitor/competitors?brand_id=&days=30` | 竞品排名：`board`（上榜率 x/n、平均名次、Top1 / Top3、排在本品前面的次数）、`by_platform`、`praise` / `criticism`（AI 回答里评价本品的正负面词，带上一窗口计数与上下文）。不带一键转内容任务与问题 id |
+| GET | `/api/client/tracking/articles?brand_id=&days=30` | 自己的文章效果：只含已发布的文章（`article_url`），`{title, url, platform_type, published_at, referenced, cited, cited_with_mention, citation_rate, days_to_referenced, days_to_cited, days_to_mention, daily_cited}`；不区分系统内发布还是外部登记 |
 | GET | `/api/client/reports` · `/{id}` · `/{id}/download` | 复盘报告（M5：只含已发布的；下载限流并审计） |
 
 **绝不暴露**：成本、单价、配额、Provider 信息、系统配置、未发布文章、任何其他客户的数据。检索词图谱默认不开放（商业决策）。

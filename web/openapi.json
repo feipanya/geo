@@ -3295,6 +3295,1298 @@
     "title": "ClassifyJobOut",
     "type": "object"
    },
+   "ClientAnswerDetail": {
+    "properties": {
+     "answer_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer Text"
+     },
+     "completed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completed At"
+     },
+     "highlight_competitors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Highlight Competitors",
+      "type": "array"
+     },
+     "highlight_own": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Highlight Own",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "mention_context": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Context"
+     },
+     "mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Position"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "quadrant": {
+      "enum": [
+       "ideal",
+       "cited_no_brand",
+       "found_not_cited",
+       "not_found"
+      ],
+      "title": "Quadrant",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "rankings": {
+      "items": {
+       "$ref": "#/components/schemas/ClientRanking"
+      },
+      "title": "Rankings",
+      "type": "array"
+     },
+     "references": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReference"
+      },
+      "title": "References",
+      "type": "array"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "screenshot_status": {
+      "enum": [
+       "ready",
+       "pending",
+       "none"
+      ],
+      "title": "Screenshot Status",
+      "type": "string"
+     },
+     "screenshot_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Screenshot Url"
+     },
+     "sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentiment"
+     }
+    },
+    "required": [
+     "id",
+     "run_date",
+     "question",
+     "platform_code",
+     "platform_name",
+     "answer_text",
+     "mention_position",
+     "sentiment",
+     "mention_context",
+     "quadrant",
+     "highlight_own",
+     "highlight_competitors",
+     "references",
+     "rankings",
+     "screenshot_url",
+     "screenshot_status",
+     "completed_at"
+    ],
+    "title": "ClientAnswerDetail",
+    "type": "object"
+   },
+   "ClientAnswerItem": {
+    "properties": {
+     "has_screenshot": {
+      "title": "Has Screenshot",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "mention_position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mention Position"
+     },
+     "own_cited": {
+      "title": "Own Cited",
+      "type": "integer"
+     },
+     "own_references": {
+      "title": "Own References",
+      "type": "integer"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "quadrant": {
+      "enum": [
+       "ideal",
+       "cited_no_brand",
+       "found_not_cited",
+       "not_found"
+      ],
+      "title": "Quadrant",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "references": {
+      "title": "References",
+      "type": "integer"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "sentiment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sentiment"
+     }
+    },
+    "required": [
+     "id",
+     "run_date",
+     "question",
+     "platform_code",
+     "platform_name",
+     "mention_position",
+     "sentiment",
+     "quadrant",
+     "references",
+     "own_references",
+     "own_cited",
+     "has_screenshot"
+    ],
+    "title": "ClientAnswerItem",
+    "type": "object"
+   },
+   "ClientAnswerPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ClientAnswerItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "page": {
+      "title": "Page",
+      "type": "integer"
+     },
+     "page_size": {
+      "title": "Page Size",
+      "type": "integer"
+     },
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/ClientQuestionOption"
+      },
+      "title": "Questions",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "window": {
+      "$ref": "#/components/schemas/ClientWindow"
+     }
+    },
+    "required": [
+     "window",
+     "items",
+     "total",
+     "page",
+     "page_size",
+     "questions"
+    ],
+    "title": "ClientAnswerPage",
+    "type": "object"
+   },
+   "ClientArticleRow": {
+    "properties": {
+     "citation_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "cited": {
+      "title": "Cited",
+      "type": "integer"
+     },
+     "cited_with_mention": {
+      "title": "Cited With Mention",
+      "type": "integer"
+     },
+     "daily_cited": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Daily Cited",
+      "type": "array"
+     },
+     "days_to_cited": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Cited"
+     },
+     "days_to_mention": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Mention"
+     },
+     "days_to_referenced": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Referenced"
+     },
+     "platform_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform Type"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "referenced": {
+      "title": "Referenced",
+      "type": "integer"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "url",
+     "platform_type",
+     "published_at",
+     "referenced",
+     "cited",
+     "cited_with_mention",
+     "citation_rate",
+     "days_to_referenced",
+     "days_to_cited",
+     "days_to_mention",
+     "daily_cited"
+    ],
+    "title": "ClientArticleRow",
+    "type": "object"
+   },
+   "ClientArticlesOut": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ClientArticleRow"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "window": {
+      "$ref": "#/components/schemas/ClientWindow"
+     }
+    },
+    "required": [
+     "window",
+     "answers",
+     "items"
+    ],
+    "title": "ClientArticlesOut",
+    "type": "object"
+   },
+   "ClientBoardRow": {
+    "properties": {
+     "ahead_of_own": {
+      "title": "Ahead Of Own",
+      "type": "integer"
+     },
+     "appearance": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "kind": {
+      "enum": [
+       "own",
+       "competitor",
+       "other"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "top1": {
+      "title": "Top1",
+      "type": "integer"
+     },
+     "top3": {
+      "title": "Top3",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "appearance",
+     "avg_rank",
+     "top1",
+     "top3",
+     "ahead_of_own"
+    ],
+    "title": "ClientBoardRow",
+    "type": "object"
+   },
+   "ClientBrandOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "ClientBrandOut",
+    "type": "object"
+   },
+   "ClientCompetitorsOut": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "board": {
+      "items": {
+       "$ref": "#/components/schemas/ClientBoardRow"
+      },
+      "title": "Board",
+      "type": "array"
+     },
+     "by_platform": {
+      "items": {
+       "$ref": "#/components/schemas/ClientPlatformLeaders"
+      },
+      "title": "By Platform",
+      "type": "array"
+     },
+     "criticism": {
+      "items": {
+       "$ref": "#/components/schemas/ClientWordTag"
+      },
+      "title": "Criticism",
+      "type": "array"
+     },
+     "praise": {
+      "items": {
+       "$ref": "#/components/schemas/ClientWordTag"
+      },
+      "title": "Praise",
+      "type": "array"
+     },
+     "window": {
+      "$ref": "#/components/schemas/ClientWindow"
+     }
+    },
+    "required": [
+     "window",
+     "answers",
+     "board",
+     "by_platform",
+     "praise",
+     "criticism"
+    ],
+    "title": "ClientCompetitorsOut",
+    "type": "object"
+   },
+   "ClientDashboardOut": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "avg_rank": {
+      "$ref": "#/components/schemas/ClientRank"
+     },
+     "brand": {
+      "$ref": "#/components/schemas/ClientBrandOut"
+     },
+     "by_platform": {
+      "items": {
+       "$ref": "#/components/schemas/ClientPlatformRow"
+      },
+      "title": "By Platform",
+      "type": "array"
+     },
+     "control_baseline": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ClientPlatformRow"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "incomplete": {
+      "title": "Incomplete",
+      "type": "boolean"
+     },
+     "latest_run_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Run Date"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/ClientRateChange"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/ClientRateChange"
+     },
+     "previous_window": {
+      "$ref": "#/components/schemas/ClientWindow"
+     },
+     "sentiment": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ClientRate"
+      },
+      "title": "Sentiment",
+      "type": "object"
+     },
+     "top10_rate": {
+      "$ref": "#/components/schemas/ClientRateChange"
+     },
+     "top1_rate": {
+      "$ref": "#/components/schemas/ClientRateChange"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/ClientRateChange"
+     },
+     "window": {
+      "$ref": "#/components/schemas/ClientWindow"
+     }
+    },
+    "required": [
+     "brand",
+     "latest_run_date",
+     "window",
+     "previous_window",
+     "answers",
+     "incomplete",
+     "mention_rate",
+     "top1_rate",
+     "top3_rate",
+     "top10_rate",
+     "negative_rate",
+     "avg_rank",
+     "sentiment",
+     "by_platform",
+     "control_baseline"
+    ],
+    "title": "ClientDashboardOut",
+    "type": "object"
+   },
+   "ClientMeOut": {
+    "properties": {
+     "brands": {
+      "items": {
+       "$ref": "#/components/schemas/ClientBrandOut"
+      },
+      "title": "Brands",
+      "type": "array"
+     },
+     "customer_name": {
+      "title": "Customer Name",
+      "type": "string"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "email": {
+      "title": "Email",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "display_name",
+     "customer_name",
+     "brands"
+    ],
+    "title": "ClientMeOut",
+    "type": "object"
+   },
+   "ClientOverviewOut": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "avg_rank": {
+      "$ref": "#/components/schemas/ClientRank"
+     },
+     "brand": {
+      "$ref": "#/components/schemas/ClientBrandOut"
+     },
+     "breaks": {
+      "items": {
+       "$ref": "#/components/schemas/ClientTrendBreak"
+      },
+      "title": "Breaks",
+      "type": "array"
+     },
+     "latest_run_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Run Date"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/ClientRateChange"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/ClientRateChange"
+     },
+     "platforms": {
+      "title": "Platforms",
+      "type": "integer"
+     },
+     "questions": {
+      "title": "Questions",
+      "type": "integer"
+     },
+     "sentiment": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ClientRate"
+      },
+      "title": "Sentiment",
+      "type": "object"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/ClientRateChange"
+     },
+     "trend": {
+      "items": {
+       "$ref": "#/components/schemas/ClientTrendPoint"
+      },
+      "title": "Trend",
+      "type": "array"
+     },
+     "window": {
+      "$ref": "#/components/schemas/ClientWindow"
+     }
+    },
+    "required": [
+     "brand",
+     "latest_run_date",
+     "window",
+     "answers",
+     "platforms",
+     "questions",
+     "mention_rate",
+     "top3_rate",
+     "negative_rate",
+     "avg_rank",
+     "sentiment",
+     "trend",
+     "breaks"
+    ],
+    "title": "ClientOverviewOut",
+    "type": "object"
+   },
+   "ClientPlatformLeaders": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "leaders": {
+      "items": {
+       "$ref": "#/components/schemas/ClientBoardRow"
+      },
+      "title": "Leaders",
+      "type": "array"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform_code",
+     "platform_name",
+     "answers",
+     "leaders"
+    ],
+    "title": "ClientPlatformLeaders",
+    "type": "object"
+   },
+   "ClientPlatformRow": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "incomplete": {
+      "title": "Incomplete",
+      "type": "boolean"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "platform_code": {
+      "title": "Platform Code",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     }
+    },
+    "required": [
+     "platform_code",
+     "platform_name",
+     "answers",
+     "incomplete",
+     "mention_rate",
+     "avg_rank",
+     "top3_rate",
+     "negative_rate"
+    ],
+    "title": "ClientPlatformRow",
+    "type": "object"
+   },
+   "ClientQuestionOption": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "text"
+    ],
+    "title": "ClientQuestionOption",
+    "type": "object"
+   },
+   "ClientRank": {
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "previous": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value",
+     "n",
+     "previous"
+    ],
+    "title": "ClientRank",
+    "type": "object"
+   },
+   "ClientRanking": {
+    "properties": {
+     "brand_name": {
+      "title": "Brand Name",
+      "type": "string"
+     },
+     "is_competitor": {
+      "title": "Is Competitor",
+      "type": "boolean"
+     },
+     "is_own": {
+      "title": "Is Own",
+      "type": "boolean"
+     },
+     "rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rank"
+     }
+    },
+    "required": [
+     "brand_name",
+     "rank",
+     "is_own",
+     "is_competitor"
+    ],
+    "title": "ClientRanking",
+    "type": "object"
+   },
+   "ClientRate": {
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "x": {
+      "title": "X",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "value",
+     "x",
+     "n"
+    ],
+    "title": "ClientRate",
+    "type": "object"
+   },
+   "ClientRateChange": {
+    "properties": {
+     "change_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pp"
+     },
+     "direction": {
+      "anyOf": [
+       {
+        "enum": [
+         "up",
+         "down"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Direction"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "previous": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "reason": {
+      "enum": [
+       "significant",
+       "within_noise",
+       "insufficient_samples",
+       "no_data"
+      ],
+      "title": "Reason",
+      "type": "string"
+     },
+     "significant": {
+      "title": "Significant",
+      "type": "boolean"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "x": {
+      "title": "X",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "value",
+     "x",
+     "n",
+     "previous",
+     "change_pp",
+     "significant",
+     "direction",
+     "reason"
+    ],
+    "title": "ClientRateChange",
+    "type": "object"
+   },
+   "ClientReference": {
+    "properties": {
+     "domain": {
+      "title": "Domain",
+      "type": "string"
+     },
+     "index": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Index"
+     },
+     "is_cited": {
+      "title": "Is Cited",
+      "type": "boolean"
+     },
+     "owner": {
+      "enum": [
+       "own",
+       "competitor",
+       "third"
+      ],
+      "title": "Owner",
+      "type": "string"
+     },
+     "site": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Site"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "index",
+     "title",
+     "url",
+     "domain",
+     "site",
+     "is_cited",
+     "owner"
+    ],
+    "title": "ClientReference",
+    "type": "object"
+   },
+   "ClientTrendBreak": {
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_date",
+     "label"
+    ],
+    "title": "ClientTrendBreak",
+    "type": "object"
+   },
+   "ClientTrendPoint": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "rolling_avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rolling Avg Rank"
+     },
+     "rolling_mention_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "rolling_negative_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "rolling_top3_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     }
+    },
+    "required": [
+     "run_date",
+     "answers",
+     "mention_rate",
+     "avg_rank",
+     "top3_rate",
+     "negative_rate",
+     "rolling_mention_rate",
+     "rolling_avg_rank",
+     "rolling_top3_rate",
+     "rolling_negative_rate"
+    ],
+    "title": "ClientTrendPoint",
+    "type": "object"
+   },
+   "ClientTrendsOut": {
+    "properties": {
+     "brand": {
+      "$ref": "#/components/schemas/ClientBrandOut"
+     },
+     "breaks": {
+      "items": {
+       "$ref": "#/components/schemas/ClientTrendBreak"
+      },
+      "title": "Breaks",
+      "type": "array"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/ClientTrendPoint"
+      },
+      "title": "Points",
+      "type": "array"
+     },
+     "window": {
+      "$ref": "#/components/schemas/ClientWindow"
+     }
+    },
+    "required": [
+     "brand",
+     "window",
+     "points",
+     "breaks"
+    ],
+    "title": "ClientTrendsOut",
+    "type": "object"
+   },
+   "ClientWindow": {
+    "properties": {
+     "end": {
+      "format": "date",
+      "title": "End",
+      "type": "string"
+     },
+     "start": {
+      "format": "date",
+      "title": "Start",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "ClientWindow",
+    "type": "object"
+   },
+   "ClientWordTag": {
+    "properties": {
+     "contexts": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Contexts",
+      "type": "array"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "platforms": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Platforms",
+      "type": "array"
+     },
+     "previous": {
+      "title": "Previous",
+      "type": "integer"
+     },
+     "rising": {
+      "title": "Rising",
+      "type": "boolean"
+     },
+     "word": {
+      "title": "Word",
+      "type": "string"
+     }
+    },
+    "required": [
+     "word",
+     "count",
+     "previous",
+     "rising",
+     "platforms",
+     "contexts"
+    ],
+    "title": "ClientWordTag",
+    "type": "object"
+   },
    "CompareOut": {
     "properties": {
      "a": {
@@ -22695,6 +23987,549 @@
     "summary": "Refresh",
     "tags": [
      "auth"
+    ]
+   }
+  },
+  "/api/client/me": {
+   "get": {
+    "operationId": "me_api_client_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientMeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Me",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/monitor/answers": {
+   "get": {
+    "operationId": "answers_api_client_monitor_answers_get",
+    "parameters": [
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 92,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "platform",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Platform"
+      }
+     },
+     {
+      "in": "query",
+      "name": "question_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Question Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "mentioned",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Mentioned"
+      }
+     },
+     {
+      "in": "query",
+      "name": "quadrant",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "ideal",
+          "cited_no_brand",
+          "found_not_cited",
+          "not_found"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Quadrant"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientAnswerPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Answers",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/monitor/answers/{answer_id}": {
+   "get": {
+    "operationId": "answer_detail_api_client_monitor_answers__answer_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "answer_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Answer Id",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientAnswerDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Answer Detail",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/monitor/competitors": {
+   "get": {
+    "operationId": "competitors_api_client_monitor_competitors_get",
+    "parameters": [
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientCompetitorsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Competitors",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/monitor/dashboard": {
+   "get": {
+    "operationId": "dashboard_api_client_monitor_dashboard_get",
+    "parameters": [
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 90,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientDashboardOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Dashboard",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/monitor/trends": {
+   "get": {
+    "operationId": "trends_api_client_monitor_trends_get",
+    "parameters": [
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 180,
+       "minimum": 7,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientTrendsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Trends",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/overview": {
+   "get": {
+    "description": "首页一次拿全（I-01）：近 7 天对比前 7 天 + 近 30 天趋势。",
+    "operationId": "overview_api_client_overview_get",
+    "parameters": [
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientOverviewOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Overview",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/tracking/articles": {
+   "get": {
+    "description": "只含已经发布出去的文章（article_url 只登记已发布的链接）；草稿、待审、排期中的一概不在这里。",
+    "operationId": "articles_api_client_tracking_articles_get",
+    "parameters": [
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 30,
+       "maximum": 180,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientArticlesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Articles",
+    "tags": [
+     "client"
     ]
    }
   },

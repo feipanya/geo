@@ -34,7 +34,7 @@ from app.db.models import (
     Question,
     RawAnswer,
 )
-from app.services import analysis, corrections, metrics, settings_store
+from app.services import analysis, corrections, metrics
 from app.services.metrics import AE, Counts, Filters, answer_effective
 from app.services.permissions import Perm
 
@@ -243,45 +243,8 @@ def trends(
 
 
 def _breaks(s: Session, brand_id: int, start: date, end: date) -> list[TrendBreak]:
-    """数据断层（D-07，《技术方案》§9.4）：断层两侧的数据不可直接比较。
-
-    - provider_change：当天数据来源（Provider / 版本）组合与前一个有数据的日子不同
-    - llm_fill：开始或停止用本地模型补算判定（B-04），判定口径随之改变
-    - metric_change：owner 手工登记的口径变更（指标定义、判定逻辑升级），对所有客户生效
-    """
-    rows = s.execute(
-        select(RawAnswer.run_date, RawAnswer.provider, RawAnswer.provider_version,
-               RawAnswer.llm_filled.is_not(None).label("filled"))
-        .where(RawAnswer.brand_id == brand_id, RawAnswer.run_date.between(start, end))
-        .distinct()
-    ).all()  # fmt: skip
-    by_day: dict[date, set[str]] = {}
-    filled: dict[date, bool] = {}
-    for d, provider, version, is_filled in rows:
-        by_day.setdefault(d, set()).add(f"{provider}/{version or '-'}")
-        filled[d] = filled.get(d, False) or is_filled
-    out, previous = [], None
-    for d in sorted(by_day):
-        if previous is not None:
-            prev_day, prev_sources = previous
-            if by_day[d] != prev_sources:
-                out.append(TrendBreak(run_date=d, kind="provider_change", before=sorted(prev_sources),
-                                      after=sorted(by_day[d])))  # fmt: skip
-            elif filled[d] != filled[prev_day]:
-                label = "开始用本地模型补算判定" if filled[d] else "停止本地模型补算"
-                out.append(TrendBreak(run_date=d, kind="llm_fill", before=sorted(prev_sources), after=sorted(by_day[d]),
-                                      label=label))  # fmt: skip
-        previous = (d, by_day[d])
-    for item in metric_breaks():
-        d = date.fromisoformat(item["date"])
-        if start <= d <= end:
-            out.append(TrendBreak(run_date=d, kind="metric_change", before=[], after=[], label=item.get("label")))
-    return sorted(out, key=lambda b: b.run_date)
-
-
-def metric_breaks() -> list[dict]:
-    """owner 在数据源管理页登记的口径变更（H-12），存 system_setting.metric_breaks。"""
-    return list((settings_store.get(settings_store.METRIC_BREAKS) or {}).get("items", []))
+    """数据断层（D-07，《技术方案》§9.4），计算在 services/metrics（客户端只拿日期，不拿数据来源）。"""
+    return [TrendBreak(**b.__dict__) for b in metrics.data_breaks(s, brand_id, start, end)]
 
 
 # ---- D-05 问答明细 -------------------------------------------------------------

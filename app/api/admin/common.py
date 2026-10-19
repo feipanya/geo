@@ -1,14 +1,11 @@
 """管理端端点共用的小工具。"""
 
-from datetime import date, timedelta
-
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import WorkspaceAccess
 from app.core.errors import Conflict, NotFound, Unprocessable
-from app.core.timeutil import biz_date
 from app.db.models import Brand, PlatformDict
 from app.services import metrics
 
@@ -43,12 +40,7 @@ def platform_names(s: Session) -> dict[str, str]:
     return dict(s.execute(select(PlatformDict.code, PlatformDict.name)).all())
 
 
-def resolve_window(s: Session, brand_id: int, end: date | None, days: int) -> tuple[date, date, date | None]:
-    """默认截止到该品牌最近有数据的一天；还没有数据时截止到今天。"""
-    latest = metrics.latest_run_date(s, brand_id)
-    if end is None:
-        end = latest or biz_date()
-    return end - timedelta(days=days - 1), end, latest
+resolve_window = metrics.resolve_window  # 客户端（/api/client）也要用，计算放在 service 层
 
 
 TIER_LABELS = {"core": "核心层", "important": "重要层", "longtail": "长尾层", "control": "对照组"}

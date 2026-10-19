@@ -10,13 +10,15 @@
 这样四个象限互斥且完整，任何一条回答都只落在一个格子里。
 """
 
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime
 
 from sqlalchemy import and_, case, func, select, text
 from sqlalchemy.orm import Session
 
+from app.core.timeutil import BIZ_TZ
 from app.db.models import AnswerReference, ArticleUrl, Brand, BrandAlias, Competitor, CompetitorAlias, Question
-from app.services.metrics import AE, answer_effective
+from app.services.metrics import AE, answer_effective, ratio
 
 QUADRANTS = ("ideal", "cited_no_brand", "found_not_cited", "not_found")
 
@@ -132,6 +134,51 @@ def keyword_rows(s: Session, f) -> list:
 
 
 # ---- E-11 作品引用追踪 -----------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CitationStats:
+    referenced: int  # 被搜到（出现在信源列表里）的回答数
+    cited: int  # 被引用（is_cited）的回答数
+    cited_with_mention: int  # 被引用且品牌被提及
+    valid_answers: int  # 同期该品牌有效回答数（§9.2「文章被引率」的分母）
+    citation_rate: float | None
+
+
+@dataclass(frozen=True)
+class Milestones:
+    """收录滞后期四时点（《技术方案》§10）：发文 → 首次被搜到 → 首次被引用 → 首次带来提及。"""
+
+    published_at: datetime | None
+    first_referenced: date | None
+    first_cited: date | None
+    first_mention: date | None
+    days_to_referenced: int | None
+    days_to_cited: int | None
+    days_to_mention: int | None
+
+
+def citation_stats(rows: list, valid: int) -> CitationStats:
+    """rows 是 article_reference_rows 的结果（同一篇文章）；同一条回答里出现多次只算一次。"""
+    answers = {(r.answer_id, r.run_date): r for r in rows}
+    cited = [r for r in answers.values() if r.is_cited]
+    return CitationStats(
+        referenced=len(answers), cited=len(cited), cited_with_mention=sum(1 for r in cited if r.mentioned),
+        valid_answers=valid, citation_rate=ratio(len(cited), valid),
+    )  # fmt: skip
+
+
+def milestones(published_at: datetime | None, history: list) -> Milestones:
+    """history 是这篇文章的全部历史引用行；发布日按北京时间。"""
+    ref = min((r.run_date for r in history), default=None)
+    cited = min((r.run_date for r in history if r.is_cited), default=None)
+    mention = min((r.run_date for r in history if r.is_cited and r.mentioned), default=None)
+    pub = published_at.astimezone(BIZ_TZ).date() if published_at else None
+
+    def lag(d: date | None) -> int | None:
+        return None if d is None or pub is None else (d - pub).days
+
+    return Milestones(published_at, ref, cited, mention, lag(ref), lag(cited), lag(mention))
 
 
 def article_reference_rows(

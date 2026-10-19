@@ -18,8 +18,9 @@ from sqlalchemy import Boolean, Date, Integer, Text, func, select, table
 from sqlalchemy import column as sa_column
 from sqlalchemy.orm import Session
 
+from app.core.timeutil import biz_date
 from app.db.models import ProviderSubtask, ProviderTask, Question, RawAnswer
-from app.services import alerts
+from app.services import alerts, settings_store
 
 # answer_effective 是视图，没有 ORM 模型；用轻量 table() 描述它的列
 answer_effective = table(
@@ -179,6 +180,59 @@ def total(s: Session, f: Filters) -> Counts:
 
 def latest_run_date(s: Session, brand_id: int) -> date | None:
     return s.scalar(select(func.max(RawAnswer.run_date)).where(RawAnswer.brand_id == brand_id))
+
+
+def resolve_window(s: Session, brand_id: int, end: date | None, days: int) -> tuple[date, date, date | None]:
+    """(起, 止, 最近有数据的一天)。默认截止到该品牌最近有数据的一天；还没有数据时截止到今天。"""
+    latest = latest_run_date(s, brand_id)
+    if end is None:
+        end = latest or biz_date()
+    return end - timedelta(days=days - 1), end, latest
+
+
+# ---- 数据断层（D-07，§9.4） ---------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DataBreak:
+    """断层两侧的数据不可直接比较。kind：provider_change 换数据源或版本 / llm_fill 开始或停止本地补算 /
+    metric_change owner 手工登记的口径变更（对所有客户生效）。before / after 是数据来源，只给内部看。"""
+
+    run_date: date
+    kind: str
+    before: list[str]
+    after: list[str]
+    label: str | None = None
+
+
+def data_breaks(s: Session, brand_id: int, start: date, end: date) -> list[DataBreak]:
+    rows = s.execute(
+        select(RawAnswer.run_date, RawAnswer.provider, RawAnswer.provider_version,
+               RawAnswer.llm_filled.is_not(None).label("filled"))
+        .where(RawAnswer.brand_id == brand_id, RawAnswer.run_date.between(start, end))
+        .distinct()
+    ).all()  # fmt: skip
+    by_day: dict[date, set[str]] = {}
+    filled: dict[date, bool] = {}
+    for d, provider, version, is_filled in rows:
+        by_day.setdefault(d, set()).add(f"{provider}/{version or '-'}")
+        filled[d] = filled.get(d, False) or is_filled
+    out, previous = [], None
+    for d in sorted(by_day):
+        if previous is not None:
+            prev_day, prev_sources = previous
+            if by_day[d] != prev_sources:
+                out.append(DataBreak(d, "provider_change", sorted(prev_sources), sorted(by_day[d])))
+            elif filled[d] != filled[prev_day]:
+                label = "开始用本地模型补算判定" if filled[d] else "停止本地模型补算"
+                out.append(DataBreak(d, "llm_fill", sorted(prev_sources), sorted(by_day[d]), label))
+        previous = (d, by_day[d])
+    registered = (settings_store.get(settings_store.METRIC_BREAKS) or {}).get("items", [])
+    for item in registered:  # owner 在数据源管理页登记的口径变更（H-12）
+        d = date.fromisoformat(item["date"])
+        if start <= d <= end:
+            out.append(DataBreak(d, "metric_change", [], [], item.get("label")))
+    return sorted(out, key=lambda b: b.run_date)
 
 
 # ---- 显著性（§9.3） -----------------------------------------------------------

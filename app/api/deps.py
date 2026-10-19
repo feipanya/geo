@@ -101,6 +101,36 @@ def workspace_access(
         yield WorkspaceAccess(user=user, workspace_id=workspace_id, roles=roles, session=session)
 
 
+@dataclass(frozen=True)
+class ClientAccess:
+    """客户账号的作用域（/api/client，M5）：客户从账号的绑定推出，路径里不带客户——没有可以探测的参数。"""
+
+    user: CurrentUser
+    workspace_id: int
+    workspace_name: str
+    session: Session
+
+
+SERVICE_ENDED_STATUSES = ("terminated", "archived")
+
+
+def client_access(user: CurrentUserDep) -> Iterator[ClientAccess]:
+    if user.user_type != "client":
+        raise Forbidden("客户视图只给客户账号")
+    bound = [ws for ws, roles in user.workspace_roles.items() if "client" in roles]
+    if len(bound) != 1:  # 一个客户账号只绑一个客户（迁移 015 的部分唯一索引）；解除绑定后为空
+        raise Forbidden("这个账号还没有绑定客户，请联系服务方", code="CLIENT_UNBOUND")
+    session = workspace_session(bound[0])
+    with session, session.begin():
+        ws = session.get(Workspace, bound[0])
+        if ws is None or ws.deleted_at is not None or ws.status in SERVICE_ENDED_STATUSES:
+            raise Forbidden("服务已结束，无法查看", code="SERVICE_ENDED")
+        yield ClientAccess(user=user, workspace_id=ws.id, workspace_name=ws.name, session=session)
+
+
+ClientDep = Annotated[ClientAccess, Depends(client_access, scope="function")]
+
+
 def require(perm: Perm) -> Callable[..., WorkspaceAccess]:
     """端点声明需要的功能点：access: Annotated[WorkspaceAccess, Depends(require(Perm.X))]。"""
 
