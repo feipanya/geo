@@ -65,6 +65,17 @@ def require_owner(user: CurrentUserDep) -> CurrentUser:
 OwnerDep = Annotated[CurrentUser, Depends(require_owner)]
 
 
+def require_internal(user: CurrentUserDep) -> CurrentUser:
+    """客户账号只走 /api/client（M5）。main.py 把它挂在整个 /api/admin 上，先于端点自己的依赖执行：
+    客户角色带「查看监测数据」功能点，单靠功能点挡不住；统一 403，不论路径里的资源属于谁、存不存在。"""
+    if user.user_type != "internal":
+        raise Forbidden()
+    return user
+
+
+InternalUser = Annotated[CurrentUser, Depends(require_internal)]
+
+
 @dataclass(frozen=True)
 class WorkspaceAccess:
     user: CurrentUser

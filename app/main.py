@@ -5,7 +5,7 @@
 --no-access-log：回调路径里含密钥，访问日志一律由应用自己的结构化日志记（《部署与运维方案》§10）。
 """
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from sqlalchemy import text
 
 from app.api import hook
@@ -27,6 +27,7 @@ from app.api.admin import (
     tracking,
 )
 from app.api.auth import routes as auth_routes
+from app.api.deps import require_internal
 from app.api.system import llm as system_llm
 from app.api.system import maintenance as system_maintenance
 from app.api.system import ops as system_ops
@@ -52,13 +53,17 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
     for module in (
-        auth_routes, overview, brands, knowledge, kb, lexicon, articles, publishing, questions, monitor, monitoring,
-        insights, market, operation, tasks, tracking, system_routes, system_ops, system_platform, system_llm,
-        system_maintenance, hook,
+        auth_routes, system_routes, system_ops, system_platform, system_llm, system_maintenance, hook,
     ):  # fmt: skip
         app.include_router(module.router)
-    app.include_router(monitor.run_router)
-    app.include_router(operation.ws_router)
+    # /api/admin 只给内部账号：客户账号一律 403，先于各端点自己的依赖（M5 第 1 批，tests/security/test_idor.py）
+    internal_only = [Depends(require_internal)]
+    for router in (
+        overview.router, brands.router, knowledge.router, kb.router, lexicon.router, articles.router,
+        publishing.router, questions.router, monitor.router, monitoring.router, insights.router, market.router,
+        operation.router, tasks.router, tracking.router, monitor.run_router, operation.ws_router,
+    ):  # fmt: skip
+        app.include_router(router, dependencies=internal_only)
 
     @app.get("/api/health", tags=["ops"])
     def health() -> dict[str, str]:

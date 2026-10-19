@@ -4,6 +4,7 @@
 - owner 强制 MFA：密码正确但未绑定时，只发 10 分钟有效的 setup_token，不发登录令牌
 - refresh token 只存哈希，每次刷新轮换；每个请求都校验会话未吊销，强制下线立即生效
 - 邀请制：不允许管理员代设密码；已有密码的账号接受新邀请时必须输入原密码
+- 账号类型不互转（M5）：内部账号不能收客户邀请、反过来也不行；一个客户账号只绑一个客户。邀请与接受时各校验一次
 """
 
 from dataclasses import dataclass, field
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.core.errors import Conflict, Forbidden, NotFound, TooManyRequests, Unauthorized, Unprocessable
 from app.core.timeutil import utcnow
-from app.db.models import AppUser, Invitation, MfaRecoveryCode, UserSession, UserWorkspaceRole
+from app.db.models import AppUser, Invitation, MfaRecoveryCode, UserSession, UserWorkspaceRole, Workspace
 from app.db.session import system_session
 from app.services import security
 from app.services.audit import CLI_ACTOR, Action, Actor, record
@@ -32,6 +33,7 @@ class Tokens:
     access_token: str
     refresh_token: str
     expires_in: int  # 秒
+    user_type: str  # internal / client：前端据此决定登录后去管理端还是客户视图，免得客户账号先撞一次 403
 
 
 @dataclass(frozen=True)
@@ -106,7 +108,9 @@ def _issue_tokens(s: Session, user: AppUser, now: datetime, ip: str | None, ua: 
     user.last_login_at = now
     ttl = timedelta(minutes=settings.access_token_ttl_minutes)
     access = security.encode_jwt({"sub": str(user.id), "sid": sess.id, "typ": "access"}, ttl)
-    return Tokens(access_token=access, refresh_token=refresh, expires_in=int(ttl.total_seconds()))
+    return Tokens(
+        access_token=access, refresh_token=refresh, expires_in=int(ttl.total_seconds()), user_type=user.user_type
+    )
 
 
 def _replace_recovery_codes(s: Session, user_id: int) -> list[str]:
@@ -224,7 +228,9 @@ def refresh(refresh_token: str) -> Tokens:
         sess.refresh_token_hash = security.token_hash(new_refresh)
         ttl = timedelta(minutes=settings.access_token_ttl_minutes)
         access = security.encode_jwt({"sub": str(user.id), "sid": sess.id, "typ": "access"}, ttl)
-    return Tokens(access_token=access, refresh_token=new_refresh, expires_in=int(ttl.total_seconds()))
+    return Tokens(
+        access_token=access, refresh_token=new_refresh, expires_in=int(ttl.total_seconds()), user_type=user.user_type
+    )
 
 
 def logout(user: CurrentUser, actor: Actor) -> None:
@@ -373,14 +379,49 @@ def change_password(user: CurrentUser, old: str, new: str, actor: Actor) -> None
     record(Action.PASSWORD_CHANGED, actor)
 
 
+def _check_account_type(s: Session, email: str, role: str, workspace_id: int | None) -> None:
+    """已有账号的类型必须与邀请的角色一致；客户账号已绑定别的客户时不能再绑（迁移 015 的部分唯一索引兜底）。"""
+    user = _find_user(s, email)
+    if user is None:
+        return
+    if (role == Role.CLIENT) != (user.user_type == "client"):
+        kind = "客户" if user.user_type == "client" else "内部"
+        raise Conflict(f"该邮箱已是{kind}账号，账号类型不能互转；请换一个邮箱", code="USER_TYPE_MISMATCH")
+    if role == Role.CLIENT:
+        bound = s.scalar(
+            select(UserWorkspaceRole.workspace_id).where(
+                UserWorkspaceRole.user_id == user.id, UserWorkspaceRole.role == Role.CLIENT
+            )
+        )
+        if bound is not None and bound != workspace_id:
+            raise Conflict("该客户账号已绑定别的客户；一个客户账号只能看一个客户", code="CLIENT_ALREADY_BOUND")
+
+
 def create_invitation(email: str, role: Role, workspace_id: int | None, actor: Actor) -> str:
-    """返回原始邀请 token（只出现这一次，库里只存哈希）。"""
+    """返回原始邀请 token（只出现这一次，库里只存哈希）。同一邮箱、角色、客户的旧邀请作废，只有最新一封有效。"""
     if (role is Role.OWNER) != (workspace_id is None):
         raise Unprocessable("owner 是全局角色，不绑定客户；其他角色必须指定客户", code="INVALID_ROLE_SCOPE")
+    email = email.strip().lower()
     token = security.new_token()
     with system_session() as s, s.begin():
+        if workspace_id is not None:
+            ws = s.get(Workspace, workspace_id)
+            if ws is None or ws.deleted_at is not None:
+                raise NotFound("客户不存在")
+        _check_account_type(s, email, role.value, workspace_id)
+        s.execute(
+            update(Invitation)
+            .where(
+                func.lower(Invitation.email) == email,
+                Invitation.role == role.value,
+                Invitation.workspace_id.is_(None) if workspace_id is None else Invitation.workspace_id == workspace_id,
+                Invitation.accepted_at.is_(None),
+                Invitation.revoked_at.is_(None),
+            )
+            .values(revoked_at=utcnow())
+        )
         inv = Invitation(
-            email=email.strip().lower(),
+            email=email,
             workspace_id=workspace_id,
             role=role.value,
             token_hash=security.token_hash(token),
@@ -423,12 +464,14 @@ def accept_invitation(
             .where(
                 Invitation.token_hash == security.token_hash(token),
                 Invitation.accepted_at.is_(None),
+                Invitation.revoked_at.is_(None),
                 Invitation.expires_at > now,
             )
             .with_for_update()
         )
         if inv is None:
             raise Unprocessable("邀请链接无效或已过期", code="INVITATION_INVALID")
+        _check_account_type(s, inv.email, inv.role, inv.workspace_id)  # 发出邀请后情况可能变了，接受时再校验一次
         user = _find_user(s, inv.email)
         if user is None:
             _check_password_policy(password)

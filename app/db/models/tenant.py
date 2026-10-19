@@ -87,6 +87,7 @@ class Invitation(Base):
     invited_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("app_user.id"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 撤销即失效（M5）
     created_at: Mapped[datetime] = created_at_column()
 
 

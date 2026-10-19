@@ -1,6 +1,6 @@
 """/api/system/*（仅 owner，《API 接口规范》§8）。
 
-M0：邀请与强制下线；M2：客户与套餐（H-01、H-02）。
+M0：邀请与强制下线；M2：客户与套餐（H-01、H-02）；M5：用户与权限（H-05，内部 / 客户分栏）。
 路径参数叫 ws_id 而不是 workspace_id：后者是 /api/admin 下「按客户作用域」的约定，越权测试按它枚举。
 """
 
@@ -15,7 +15,7 @@ from app.api.deps import ActorDep, OwnerDep
 from app.core.money import to_api_str
 from app.core.timeutil import biz_date, utcnow
 from app.db.models import Workspace
-from app.services import auth, workspaces
+from app.services import auth, users, workspaces
 from app.services.permissions import Role
 
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -47,6 +47,96 @@ class RevokeOut(BaseModel):
 def revoke_sessions(_owner: OwnerDep, actor: ActorDep, user_id: int = Path(ge=1)) -> RevokeOut:
     """强制下线：该用户所有会话立即失效，下一个请求即 401（A-04）。"""
     return RevokeOut(revoked=auth.revoke_all_sessions(user_id, actor))
+
+
+# ---- 用户与权限（H-05） ----------------------------------------------------------
+
+
+class UserRoleOut(BaseModel):
+    id: int
+    role: str
+    workspace_id: int | None
+    workspace_name: str | None
+
+
+class SystemUserOut(BaseModel):
+    id: int
+    email: str
+    display_name: str
+    user_type: str
+    is_active: bool
+    mfa_enabled: bool
+    locked: bool
+    last_login_at: datetime | None
+    created_at: datetime
+    active_sessions: int
+    roles: list[UserRoleOut]
+
+
+def _user_out(u: users.UserItem) -> SystemUserOut:
+    return SystemUserOut(
+        **{k: v for k, v in u.__dict__.items() if k != "roles"},
+        roles=[UserRoleOut(**r.__dict__) for r in u.roles],
+    )
+
+
+@router.get("/users")
+def list_users(_owner: OwnerDep, type: Literal["internal", "client"] = "internal") -> list[SystemUserOut]:
+    """内部账号与客户账号分开列（分栏管理，避免误把客户账号提权）。"""
+    return [_user_out(u) for u in users.list_users(type)]
+
+
+class UserPatch(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    is_active: bool | None = None
+
+
+@router.patch("/users/{user_id}")
+def update_user(body: UserPatch, _owner: OwnerDep, actor: ActorDep, user_id: int = Path(ge=1)) -> SystemUserOut:
+    """停用即强制下线；不能停用自己（409，所以始终留着一个可用的 owner）。"""
+    return _user_out(users.update_user(user_id, actor, display_name=body.display_name, is_active=body.is_active))
+
+
+class UserRoleIn(BaseModel):
+    workspace_id: int = Field(ge=1)
+    role: Literal["operator", "reviewer"]
+
+
+@router.post("/users/{user_id}/roles", status_code=201)
+def add_user_role(body: UserRoleIn, _owner: OwnerDep, actor: ActorDep, user_id: int = Path(ge=1)) -> SystemUserOut:
+    """给内部账号加某个客户下的 operator / reviewer；客户账号 409。"""
+    return _user_out(users.add_role(user_id, body.workspace_id, Role(body.role), actor))
+
+
+@router.delete("/users/{user_id}/roles/{role_id}")
+def remove_user_role(
+    _owner: OwnerDep, actor: ActorDep, user_id: int = Path(ge=1), role_id: int = Path(ge=1)
+) -> SystemUserOut:
+    """撤销 operator / reviewer，或解除客户账号与客户的绑定；owner 不能在这里撤销（409）。"""
+    return _user_out(users.remove_role(user_id, role_id, actor))
+
+
+class PendingInvitationOut(BaseModel):
+    id: int
+    email: str
+    role: str
+    workspace_id: int | None
+    workspace_name: str | None
+    invited_by: str | None
+    created_at: datetime
+    expires_at: datetime
+
+
+@router.get("/invitations")
+def list_invitations(_owner: OwnerDep) -> list[PendingInvitationOut]:
+    """还没接受、没撤销、没过期的邀请。"""
+    return [PendingInvitationOut(**i.__dict__) for i in users.pending_invitations()]
+
+
+@router.delete("/invitations/{invitation_id}", status_code=204)
+def revoke_invitation(_owner: OwnerDep, actor: ActorDep, invitation_id: int = Path(ge=1)) -> None:
+    """撤销后链接立即失效；已接受的邀请 409。"""
+    users.revoke_invitation(invitation_id, actor)
 
 
 # ---- 客户与套餐（H-01、H-02） --------------------------------------------------

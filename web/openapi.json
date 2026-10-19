@@ -8561,6 +8561,77 @@
     "title": "PatternDef",
     "type": "object"
    },
+   "PendingInvitationOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "invited_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invited By"
+     },
+     "role": {
+      "title": "Role",
+      "type": "string"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
+     },
+     "workspace_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Name"
+     }
+    },
+    "required": [
+     "id",
+     "email",
+     "role",
+     "workspace_id",
+     "workspace_name",
+     "invited_by",
+     "created_at",
+     "expires_at"
+    ],
+    "title": "PendingInvitationOut",
+    "type": "object"
+   },
    "PlanIn": {
     "properties": {
      "account_id": {
@@ -11421,6 +11492,81 @@
     "title": "SuggestionOut",
     "type": "object"
    },
+   "SystemUserOut": {
+    "properties": {
+     "active_sessions": {
+      "title": "Active Sessions",
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "is_active": {
+      "title": "Is Active",
+      "type": "boolean"
+     },
+     "last_login_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Login At"
+     },
+     "locked": {
+      "title": "Locked",
+      "type": "boolean"
+     },
+     "mfa_enabled": {
+      "title": "Mfa Enabled",
+      "type": "boolean"
+     },
+     "roles": {
+      "items": {
+       "$ref": "#/components/schemas/UserRoleOut"
+      },
+      "title": "Roles",
+      "type": "array"
+     },
+     "user_type": {
+      "title": "User Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "email",
+     "display_name",
+     "user_type",
+     "is_active",
+     "mfa_enabled",
+     "locked",
+     "last_login_at",
+     "created_at",
+     "active_sessions",
+     "roles"
+    ],
+    "title": "SystemUserOut",
+    "type": "object"
+   },
    "TaskCreatedOut": {
     "properties": {
      "article_id": {
@@ -11834,11 +11980,16 @@
       "default": "bearer",
       "title": "Token Type",
       "type": "string"
+     },
+     "user_type": {
+      "title": "User Type",
+      "type": "string"
      }
     },
     "required": [
      "access_token",
-     "expires_in"
+     "expires_in",
+     "user_type"
     ],
     "title": "TokenOut",
     "type": "object"
@@ -12380,6 +12531,101 @@
      "breaks"
     ],
     "title": "TrendsOut",
+    "type": "object"
+   },
+   "UserPatch": {
+    "properties": {
+     "display_name": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     }
+    },
+    "title": "UserPatch",
+    "type": "object"
+   },
+   "UserRoleIn": {
+    "properties": {
+     "role": {
+      "enum": [
+       "operator",
+       "reviewer"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "workspace_id": {
+      "minimum": 1.0,
+      "title": "Workspace Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "workspace_id",
+     "role"
+    ],
+    "title": "UserRoleIn",
+    "type": "object"
+   },
+   "UserRoleOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "role": {
+      "title": "Role",
+      "type": "string"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
+     },
+     "workspace_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Name"
+     }
+    },
+    "required": [
+     "id",
+     "role",
+     "workspace_id",
+     "workspace_name"
+    ],
+    "title": "UserRoleOut",
     "type": "object"
    },
    "ValidateIn": {
@@ -23178,6 +23424,35 @@
    }
   },
   "/api/system/invitations": {
+   "get": {
+    "description": "还没接受、没撤销、没过期的邀请。",
+    "operationId": "list_invitations_api_system_invitations_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PendingInvitationOut"
+         },
+         "title": "Response List Invitations Api System Invitations Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Invitations",
+    "tags": [
+     "system"
+    ]
+   },
    "post": {
     "description": "返回的 token 只出现这一次，拼成邀请链接发给对方（邮件发送后续接入）。",
     "operationId": "create_invitation_api_system_invitations_post",
@@ -23219,6 +23494,48 @@
      }
     ],
     "summary": "Create Invitation",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/invitations/{invitation_id}": {
+   "delete": {
+    "description": "撤销后链接立即失效；已接受的邀请 409。",
+    "operationId": "revoke_invitation_api_system_invitations__invitation_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invitation_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Invitation Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Revoke Invitation",
     "tags": [
      "system"
     ]
@@ -24464,6 +24781,240 @@
      }
     ],
     "summary": "Retry Task",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/users": {
+   "get": {
+    "description": "内部账号与客户账号分开列（分栏管理，避免误把客户账号提权）。",
+    "operationId": "list_users_api_system_users_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "type",
+      "required": false,
+      "schema": {
+       "default": "internal",
+       "enum": [
+        "internal",
+        "client"
+       ],
+       "title": "Type",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SystemUserOut"
+         },
+         "title": "Response List Users Api System Users Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Users",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/users/{user_id}": {
+   "patch": {
+    "description": "停用即强制下线；不能停用自己（409，所以始终留着一个可用的 owner）。",
+    "operationId": "update_user_api_system_users__user_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "User Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemUserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update User",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/users/{user_id}/roles": {
+   "post": {
+    "description": "给内部账号加某个客户下的 operator / reviewer；客户账号 409。",
+    "operationId": "add_user_role_api_system_users__user_id__roles_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "User Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserRoleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemUserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add User Role",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/users/{user_id}/roles/{role_id}": {
+   "delete": {
+    "description": "撤销 operator / reviewer，或解除客户账号与客户的绑定；owner 不能在这里撤销（409）。",
+    "operationId": "remove_user_role_api_system_users__user_id__roles__role_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "User Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "role_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Role Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemUserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove User Role",
     "tags": [
      "system"
     ]

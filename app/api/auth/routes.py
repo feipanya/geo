@@ -29,6 +29,7 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int
+    user_type: str  # internal / client
 
 
 def _set_refresh_cookie(response: Response, token: str) -> None:
@@ -46,7 +47,7 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
 
 def _token_out(response: Response, tokens: auth.Tokens) -> TokenOut:
     _set_refresh_cookie(response, tokens.refresh_token)
-    return TokenOut(access_token=tokens.access_token, expires_in=tokens.expires_in)
+    return TokenOut(access_token=tokens.access_token, expires_in=tokens.expires_in, user_type=tokens.user_type)
 
 
 @router.post("/login")

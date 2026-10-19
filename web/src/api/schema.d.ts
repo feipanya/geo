@@ -2113,7 +2113,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Invitations
+         * @description 还没接受、没撤销、没过期的邀请。
+         */
+        get: operations["list_invitations_api_system_invitations_get"];
         put?: never;
         /**
          * Create Invitation
@@ -2121,6 +2125,26 @@ export interface paths {
          */
         post: operations["create_invitation_api_system_invitations_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Invitation
+         * @description 撤销后链接立即失效；已接受的邀请 409。
+         */
+        delete: operations["revoke_invitation_api_system_invitations__invitation_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2576,6 +2600,86 @@ export interface paths {
          */
         post: operations["retry_task_api_system_tasks__provider_task_id__retry_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Users
+         * @description 内部账号与客户账号分开列（分栏管理，避免误把客户账号提权）。
+         */
+        get: operations["list_users_api_system_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update User
+         * @description 停用即强制下线；不能停用自己（409，所以始终留着一个可用的 owner）。
+         */
+        patch: operations["update_user_api_system_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/system/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add User Role
+         * @description 给内部账号加某个客户下的 operator / reviewer；客户账号 409。
+         */
+        post: operations["add_user_role_api_system_users__user_id__roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/users/{user_id}/roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove User Role
+         * @description 撤销 operator / reviewer，或解除客户账号与客户的绑定；owner 不能在这里撤销（409）。
+         */
+        delete: operations["remove_user_role_api_system_users__user_id__roles__role_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5495,6 +5599,31 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** PendingInvitationOut */
+        PendingInvitationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: number;
+            /** Invited By */
+            invited_by: string | null;
+            /** Role */
+            role: string;
+            /** Workspace Id */
+            workspace_id: number | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
         /** PlanIn */
         PlanIn: {
             /** Account Id */
@@ -6423,6 +6552,34 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** SystemUserOut */
+        SystemUserOut: {
+            /** Active Sessions */
+            active_sessions: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Login At */
+            last_login_at: string | null;
+            /** Locked */
+            locked: boolean;
+            /** Mfa Enabled */
+            mfa_enabled: boolean;
+            /** Roles */
+            roles: components["schemas"]["UserRoleOut"][];
+            /** User Type */
+            user_type: string;
+        };
         /** TaskCreatedOut */
         TaskCreatedOut: {
             /** Article Id */
@@ -6559,6 +6716,8 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+            /** User Type */
+            user_type: string;
         };
         /** TopVideoOut */
         TopVideoOut: {
@@ -6705,6 +6864,34 @@ export interface components {
             /** Points */
             points: components["schemas"]["TrendPoint"][];
             window: components["schemas"]["WindowOut"];
+        };
+        /** UserPatch */
+        UserPatch: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
+        /** UserRoleIn */
+        UserRoleIn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "operator" | "reviewer";
+            /** Workspace Id */
+            workspace_id: number;
+        };
+        /** UserRoleOut */
+        UserRoleOut: {
+            /** Id */
+            id: number;
+            /** Role */
+            role: string;
+            /** Workspace Id */
+            workspace_id: number | null;
+            /** Workspace Name */
+            workspace_name: string | null;
         };
         /** ValidateIn */
         ValidateIn: {
@@ -11599,6 +11786,26 @@ export interface operations {
             };
         };
     };
+    list_invitations_api_system_invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingInvitationOut"][];
+                };
+            };
+        };
+    };
     create_invitation_api_system_invitations_post: {
         parameters: {
             query?: never;
@@ -11620,6 +11827,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvitationOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_invitation_api_system_invitations__invitation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -12402,6 +12638,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RetryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_api_system_users_get: {
+        parameters: {
+            query?: {
+                type?: "internal" | "client";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemUserOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_api_system_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemUserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_user_role_api_system_users__user_id__roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserRoleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemUserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_user_role_api_system_users__user_id__roles__role_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+                role_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemUserOut"];
                 };
             };
             /** @description Validation Error */

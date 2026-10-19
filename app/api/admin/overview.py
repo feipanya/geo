@@ -5,9 +5,8 @@
 """
 
 from datetime import date, datetime, timedelta
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from app.api.admin.monitoring import (
@@ -20,8 +19,7 @@ from app.api.admin.monitoring import (
     rate_out,
     sample_out,
 )
-from app.api.deps import CurrentUserDep, client_meta
-from app.core.errors import Forbidden
+from app.api.deps import InternalUser, client_meta
 from app.core.money import to_api_str
 from app.services import metrics, overview
 from app.services.audit import record_client_access
@@ -29,15 +27,6 @@ from app.services.auth import CurrentUser
 from app.services.permissions import Perm, allowed
 
 router = APIRouter(prefix="/api/admin", tags=["overview"])
-
-
-def require_internal(user: CurrentUserDep) -> CurrentUser:
-    if user.user_type != "internal":
-        raise Forbidden()
-    return user
-
-
-InternalUser = Annotated[CurrentUser, Depends(require_internal)]
 
 
 def _scope(user: CurrentUser) -> set[int] | None:

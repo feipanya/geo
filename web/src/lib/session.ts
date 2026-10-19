@@ -1,6 +1,6 @@
 // 登录态与全局上下文（当前用户、可访问的客户与品牌）。不用状态库：几项全局状态，一个 reactive 足够。
 import { reactive } from "vue";
-import { api, refreshAccessToken, setAccessToken, unwrap, type Schemas } from "../api/client";
+import { accessUserType, api, refreshAccessToken, setAccessToken, unwrap, type Schemas } from "../api/client";
 
 type Me = Schemas["MeOut"];
 type WorkspaceBrief = Schemas["WorkspaceBrief"];
@@ -22,18 +22,19 @@ export async function bootstrap(): Promise<boolean> {
 }
 
 export async function loadContext(): Promise<void> {
-  // 两个请求并行：跨境每个来回约 200ms，首屏少等一轮（I-01）。客户账号拿不到客户列表（403），按空处理
+  // 两个请求并行：跨境每个来回约 200ms，首屏少等一轮（I-01）。客户账号不调管理端接口（对它一律 403，浏览器会记成控制台错误）
+  const internal = accessUserType() !== "client";
   const [me, workspaces] = await Promise.all([
     unwrap(api.GET("/api/auth/me")),
-    unwrap(api.GET("/api/admin/workspaces")).catch(() => [] as WorkspaceBrief[]),
+    internal ? unwrap(api.GET("/api/admin/workspaces")).catch(() => [] as WorkspaceBrief[]) : Promise.resolve([] as WorkspaceBrief[]),
   ]);
   session.me = me;
   session.workspaces = me.user_type === "internal" ? workspaces : [];
   session.ready = true;
 }
 
-export async function signedIn(accessToken: string): Promise<void> {
-  setAccessToken(accessToken);
+export async function signedIn(accessToken: string, userType: string | null = null): Promise<void> {
+  setAccessToken(accessToken, userType);
   await loadContext();
 }
 

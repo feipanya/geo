@@ -5,11 +5,17 @@ import createClient from "openapi-fetch";
 import type { paths } from "./schema";
 
 let accessToken: string | null = null;
+let userType: string | null = null; // 令牌接口一并返回：客户账号登录后不去调管理端接口（对它一律 403）
 let refreshing: Promise<boolean> | null = null;
 let onUnauthorized: () => void = () => {};
 
-export function setAccessToken(token: string | null): void {
+export function setAccessToken(token: string | null, type: string | null = null): void {
   accessToken = token;
+  userType = token ? type : null;
+}
+
+export function accessUserType(): string | null {
+  return userType;
 }
 
 export function hasAccessToken(): boolean {
@@ -25,7 +31,9 @@ export async function refreshAccessToken(): Promise<boolean> {
     try {
       const res = await fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" });
       if (!res.ok) return false;
-      accessToken = (await res.json()).access_token;
+      const body = await res.json();
+      accessToken = body.access_token;
+      userType = body.user_type ?? null;
       return true;
     } catch {
       return false;
@@ -38,14 +46,21 @@ export async function refreshAccessToken(): Promise<boolean> {
 
 const NO_RETRY = ["/api/auth/login", "/api/auth/refresh", "/api/auth/mfa/verify", "/api/auth/invitation/accept"];
 
+// 204 没有正文，openapi-fetch 不去读它；不读完，浏览器就一直挂着这个请求，页面关闭时记成 ERR_ABORTED
+async function drained(res: Response): Promise<Response> {
+  if (res.status !== 204) return res;
+  await res.arrayBuffer();
+  return new Response(null, { status: 204, statusText: res.statusText, headers: res.headers });
+}
+
 async function authFetch(input: Request): Promise<Response> {
   const retry = input.clone();
   if (accessToken) input.headers.set("Authorization", `Bearer ${accessToken}`);
-  const res = await fetch(input);
+  const res = await fetch(input).then(drained);
   if (res.status !== 401 || NO_RETRY.some((p) => input.url.includes(p))) return res;
   if (await refreshAccessToken()) {
     retry.headers.set("Authorization", `Bearer ${accessToken}`);
-    const again = await fetch(retry);
+    const again = await fetch(retry).then(drained);
     if (again.status !== 401) return again;
   }
   accessToken = null;

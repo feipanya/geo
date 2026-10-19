@@ -190,7 +190,8 @@ def test_queue_samples_unreviewed_and_roles(client, make_workspace, make_user, l
     )
     assert client.get(url(ws, bid, "corrections/queue"), headers=owner).json()["unreviewed_total"] == 3
     viewer = login(make_user([("client", ws)]))
-    assert client.get(url(ws, bid, "dashboard"), headers=viewer).status_code == 200
+    # 客户账号只走 /api/client（M5 第 1 批）：管理端连看板都读不到，更不能校正
+    assert client.get(url(ws, bid, "dashboard"), headers=viewer).status_code == 403
     assert (
         client.post(
             url(ws, bid, f"answers/{first['id']}/correct"), headers=viewer, json={"field": "sentiment", "value": None}

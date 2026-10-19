@@ -106,7 +106,7 @@ def victim(make_workspace):
     return ids
 
 
-@pytest.mark.parametrize("attacker_role", ["operator", "reviewer", "client"])
+@pytest.mark.parametrize("attacker_role", ["operator", "reviewer"])
 def test_workspace_routes_hide_other_workspaces(client, make_workspace, make_user, login, victim, attacker_role):
     ws_a = make_workspace()
     headers = login(make_user([(attacker_role, ws_a)]))
@@ -134,6 +134,22 @@ def test_own_workspace_with_foreign_ids_is_404(client, make_workspace, make_user
             assert resp.status_code == 404, f"{attacker_role}: {method} {path} → {resp.status_code} {resp.text[:200]}"
         else:  # 写操作：请求体校验（400）或权限（403）可能先于资源校验，但绝不能成功或暴露存在性（409）
             assert resp.status_code in (400, 403, 404, 422), f"{attacker_role}: {method} {path} → {resp.status_code}"
+
+
+@pytest.mark.parametrize("target", ["own", "other"])
+def test_client_account_is_kept_out_of_admin_and_system(client, make_workspace, make_user, login, victim, target):
+    """客户账号只走 /api/client（M5 第 1 批）：管理端与系统管理的每个路由，不论路径里是自己的客户还是别人的，
+    一律 403——统一的 403 不泄露资源是否存在。客户角色带「查看监测数据」功能点，单靠功能点挡不住。"""
+    ws_a = make_workspace()
+    user = make_user([("client", ws_a)])
+    headers = login(user)
+    values = {**victim, "user_id": user.id, "ws_id": ws_a, "break_date": "2026-10-14", "code": "doubao"}
+    if target == "own":
+        values["workspace_id"] = ws_a
+    for method, path in _routes(lambda p: p.startswith(("/api/admin", "/api/system"))):
+        url = re.sub(r"\{(\w+)\}", lambda m: str(values.get(m[1], 1)), path)
+        resp = client.request(method, url, headers=headers, json={})
+        assert resp.status_code == 403, f"client({target}): {method} {path} → {resp.status_code} {resp.text[:200]}"
 
 
 def test_task_of_other_workspace_is_hidden(client, make_workspace, make_user, login, victim):

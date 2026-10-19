@@ -32,7 +32,7 @@ async function submit() {
       ...(step.value === "mfa" ? (useRecovery.value ? { recovery_code: code.value } : { mfa_code: code.value }) : {}),
     };
     const tokens = await unwrap(api.POST("/api/auth/login", { body }));
-    await signedIn(tokens.access_token);
+    await signedIn(tokens.access_token, tokens.user_type);
     await go();
   } catch (e) {
     if (e instanceof ApiError && e.code === "MFA_REQUIRED") {
