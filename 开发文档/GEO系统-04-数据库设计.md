@@ -5,7 +5,7 @@
 > 更新于 2026-10-10。第一轮：修正 `geo_app` 授权与分区子表权限、`consumer_task_id` 格式、`kb_chunk` 向量索引时机、分区函数的迁移位置与 `::DATE` 调用；新增 §5.1 权限自检、`raw_answer` 子任务唯一索引。
 > 第二轮：租户表复合外键（§3.4）、补齐枚举 CHECK、实际监测模式判定规则、`answer_effective` 校正有效值视图、MFA 恢复码与密钥加密、新增 `direction_analysis` / `report` / `async_job` 表、自检 ④。
 > 本文全部 DDL 已在 PostgreSQL 16 + pgvector 上按 §8 迁移顺序完整跑通，§5.1 自检通过。
-> 更新于 2026-10-13（M3：新增 §4 ⑨ 迁移 012——归因结果的状态与结构化输出、候选池来源平台、本地模型补算标记、路由参数、内容任务去重索引）。2026-10-15（M4：新增 §4 ⑩ 迁移 013——知识库处理结果、候选池接入语义扩展、文章生成与检测结果、修改快照、发布排期、备份与恢复演练记录）。
+> 更新于 2026-10-13（M3：新增 §4 ⑨ 迁移 012——归因结果的状态与结构化输出、候选池来源平台、本地模型补算标记、路由参数、内容任务去重索引）。2026-10-15（M4：新增 §4 ⑩ 迁移 013——知识库处理结果、候选池接入语义扩展、文章生成与检测结果、修改快照、发布排期、备份与恢复演练记录）。2026-10-19（M5：新增 §4 ⑫ 迁移 015——账号分列约束、告警重推次数、复盘报告数据快照、客户交付设置）。
 
 ---
 
@@ -1332,6 +1332,73 @@ CREATE POLICY ws_isolation ON article_review
   );
 ```
 
+### ⑫ M5 增量（迁移 015）
+
+M5 新增一张租户表（客户交付设置），其余是给已有表补约束、补列。新表在本迁移里显式开启并强制 RLS（理由同 ⑪）：
+
+```sql
+-- 账号分列（H-05）：owner 是全局角色、其余角色必须绑定客户（应用层早已这样校验，这里落成约束）；
+-- 客户账号只读单个客户，一个客户账号只能绑一个客户
+ALTER TABLE user_workspace_role
+  ADD CONSTRAINT ck_uwr_scope CHECK ((role = 'owner') = (workspace_id IS NULL));
+CREATE UNIQUE INDEX uq_uwr_client ON user_workspace_role (user_id) WHERE role = 'client';
+ALTER TABLE invitation
+  ADD COLUMN revoked_at TIMESTAMPTZ,                -- 撤销的邀请链接立即失效
+  ADD CONSTRAINT ck_invitation_scope CHECK ((role = 'owner') = (workspace_id IS NULL));
+
+-- 告警推送失败重推（M5 告警链路）：high / critical 级全部渠道都失败的，由 retry-alerts 重推，最多 3 次
+ALTER TABLE alert_log ADD COLUMN push_attempts SMALLINT NOT NULL DEFAULT 1;
+
+-- 复盘报告（G-01 / G-02）：起草时把用到的数字整份存进快照，预览、PPT 与数字校验都只读快照——
+-- 已发布的报告不随后续人工校正变动（《技术方案》§9）。重新起草 = 同一品牌同一周期的新版本
+ALTER TABLE report
+  ADD COLUMN origin        TEXT NOT NULL DEFAULT 'manual' CHECK (origin IN ('manual','scheduled')),
+  ADD COLUMN data_snapshot JSONB,                   -- 指标、按平台拆分、竞品、本期动作、效果、下期计划素材
+  ADD COLUMN data_as_of    TIMESTAMPTZ,             -- 数据截取时间，报告上注明
+  ADD COLUMN draft_md      TEXT,                    -- 模型初稿；content_md 是人工改过的终稿
+  ADD COLUMN error         TEXT,
+  ADD COLUMN pushed_at     TIMESTAMPTZ,
+  ADD COLUMN push_result   JSONB;                   -- 推送给客户的各渠道结果（G-06）
+CREATE UNIQUE INDEX uq_report_version ON report (brand_id, period_start, period_end, version);
+
+-- 客户交付设置（G-06 / G-07）：白标、报告周期、客户侧推送渠道。每个客户最多一行，没有行 = 全部默认。
+-- webhook 地址本身就是凭据（拿到就能往客户群里发消息）：应用层加密后存，接口只返回「已配置」，不回显
+CREATE TABLE delivery_setting (
+  workspace_id       BIGINT PRIMARY KEY REFERENCES workspace(id) ON DELETE CASCADE,
+  display_name       TEXT,                          -- 交付品牌名，覆盖全局（system_setting.delivery_brand）
+  logo_oss_key       TEXT,                          -- 交付品牌 logo，覆盖全局
+  report_cycle       TEXT NOT NULL DEFAULT 'off' CHECK (report_cycle IN ('off','weekly','monthly')),
+  wecom_webhook_enc  TEXT,
+  feishu_webhook_enc TEXT,
+  feishu_secret_enc  TEXT,                          -- 飞书机器人开了签名校验时的密钥
+  push_emails        TEXT[],
+  updated_by         BIGINT REFERENCES app_user(id),
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE delivery_setting ENABLE ROW LEVEL SECURITY;
+ALTER TABLE delivery_setting FORCE ROW LEVEL SECURITY;
+CREATE POLICY ws_isolation ON delivery_setting
+  USING (
+    current_setting('app.is_owner', true) = 'on'
+    OR workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::BIGINT
+  )
+  WITH CHECK (
+    current_setting('app.is_owner', true) = 'on'
+    OR workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::BIGINT
+  );
+```
+
+迁移 015 同时写入默认数据（不在上面的代码块里，与 012、013 同样处理）：`llm_route_config` 的 `report` 默认路由（《开发执行方案》§4.1），`system_setting.export_limits` 默认导出限额（operator 50、客户 20，每个业务日），均不覆盖线上已改过的配置。全局交付品牌（`system_setting.delivery_brand`：名称与 logo）不写默认值，未设置时客户端与报告显示中性的标题。
+
+**几处取舍**：
+
+- **约束落到数据库**：「owner 是全局角色、其余角色必须绑定客户」应用层从 M0 起就这样校验，这里补成 CHECK；「一个客户账号只绑一个客户」用部分唯一索引兜底。「客户账号不能拿内部角色」跨两张表（`app_user.user_type` 与 `user_workspace_role.role`），用触发器代价大于收益，留在应用层校验（邀请与接受时各校验一次，有测试）
+- **报告存数据快照**：已发布的报告不随后续人工校正变动（《技术方案》§9），而 `answer_effective` 视图是实时的，所以起草时把用到的数字整份存进 `data_snapshot`，预览、PPT、数字校验都只读快照。模型初稿另存 `draft_md`，与终稿对比就是审阅人的修改量
+- **重新起草 = 新版本**：同一品牌同一周期再起草一次是新的一行（`version` 顺延），旧版本留着可对比；`uq_report_version` 防并发重复
+- **客户推送渠道按客户存、加密存**：客户的群机器人地址各不相同，不能放 `.env`；地址本身就是凭据，应用层加密（与 MFA 密钥同一套机制），接口只返回「已配置」、不回显。我们自己的告警渠道仍在 `.env`
+- **告警重推只记次数**：哪个渠道失败已在 `channel_result` 里，重推只需要知道推过几次（最多 3 次）。只要有一个渠道成功就算送达，不再重推
+
 ---
 
 ## 5. 行级安全（RLS）
@@ -1537,6 +1604,7 @@ ORDER BY submitted_at LIMIT 200;
 | 012 | m3_analysis_llm | §4 ⑨：归因结果列、候选池来源平台、`raw_answer.llm_filled`、路由参数、异步任务类型、内容任务去重索引；默认路由与 LLM 单价 |
 | 013 | m4_content_loop | §4 ⑩：知识库与切块补列、方向分析依据、问题分类、候选池接入语义扩展、文章生成与检测列、修改快照、排期补列与唯一约束、prompt 版本绑定模型、异步任务类型、`backup_record`；M4 默认路由与联网搜索 / embedding 单价 |
 | 014 | m4_review | §4 ⑪：审核记录表（每次通过 / 打回一条，打回率与修改量按它统计）及其 RLS |
+| 015 | m5_delivery | §4 ⑫：账号分列约束、邀请可撤销、告警推送次数、报告数据快照与版本唯一、客户交付设置表及其 RLS；`report` 默认路由与导出限额 |
 
 > **分区表必须在 005 一次建对**（`PARTITION BY` 不能后加），这是整套迁移里唯一不可逆的决定。
 >

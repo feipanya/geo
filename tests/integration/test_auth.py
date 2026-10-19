@@ -24,8 +24,8 @@ def test_login_me_logout(client, make_workspace, make_user, login):
     assert _audit_actions(user.id)[-2:] == ["login", "logout"]
 
 
-def test_lockout_after_five_failures(client, make_user):
-    user = make_user([("operator", None)], user_type="internal")
+def test_lockout_after_five_failures(client, make_workspace, make_user):
+    user = make_user([("operator", make_workspace())])
     for _ in range(4):
         r = client.post("/api/auth/login", json={"email": user.email, "password": "wrong-password"})
         assert r.status_code == 401
@@ -73,8 +73,8 @@ def test_owner_must_bind_mfa_then_logs_in(client, make_user):
     assert {"mfa_enabled", "recovery_code_used", "login"} <= set(_audit_actions(owner.id))
 
 
-def test_refresh_rotates_token(client, make_user, login):
-    user = make_user([("reviewer", None)], user_type="internal")
+def test_refresh_rotates_token(client, make_workspace, make_user, login):
+    user = make_user([("reviewer", make_workspace())])
     login(user)
     first = client.cookies.get("geo_refresh")
     r = client.post("/api/auth/refresh")
@@ -85,9 +85,9 @@ def test_refresh_rotates_token(client, make_user, login):
     assert client.post("/api/auth/refresh").status_code == 401
 
 
-def test_forced_logout_takes_effect_immediately(client, make_user, login):
+def test_forced_logout_takes_effect_immediately(client, make_workspace, make_user, login):
     owner = make_user([("owner", None)], mfa=True)
-    victim = make_user([("operator", None)], user_type="internal")
+    victim = make_user([("operator", make_workspace())])
     victim_headers = login(victim)
     assert client.get("/api/auth/me", headers=victim_headers).status_code == 200
     r = client.post(f"/api/system/users/{victim.id}/sessions/revoke", headers=login(owner))
@@ -119,9 +119,9 @@ def test_invitation_flow_and_existing_account_protection(client, make_workspace,
     assert r.status_code == 200
 
     # 已有账号接受新邀请：必须输入原密码，邀请不能被用来改别人的密码
-    ws2 = make_workspace()
+    # （客户账号只能绑一个客户，所以对同一个客户重发邀请；绑第二个客户的情形见 test_users.py）
     token2 = client.post(
-        "/api/system/invitations", headers=owner_headers, json={"email": email, "role": "client", "workspace_id": ws2}
+        "/api/system/invitations", headers=owner_headers, json={"email": email, "role": "client", "workspace_id": ws}
     ).json()["token"]
     r = client.post("/api/auth/invitation/accept", json={"token": token2, "password": "attacker-password"})
     assert r.status_code == 401
@@ -141,8 +141,8 @@ def test_owner_invitation_must_be_global(client, make_workspace, make_user, logi
     assert r.status_code == 422
 
 
-def test_non_owner_cannot_use_system_api(client, make_user, login):
-    operator = make_user([("operator", None)], user_type="internal")
+def test_non_owner_cannot_use_system_api(client, make_workspace, make_user, login):
+    operator = make_user([("operator", make_workspace())])
     r = client.post(
         "/api/system/invitations",
         headers=login(operator),
@@ -160,8 +160,8 @@ def test_cli_reset_mfa_revokes_sessions(client, make_user, login):
     assert r.json()["code"] == "MFA_SETUP_REQUIRED"  # 下次登录强制重新绑定
 
 
-def test_password_change_revokes_other_sessions(client, make_user, login):
-    user = make_user([("reviewer", None)], user_type="internal")
+def test_password_change_revokes_other_sessions(client, make_workspace, make_user, login):
+    user = make_user([("reviewer", make_workspace())])
     other = login(user)
     current = login(user)
     r = client.post(

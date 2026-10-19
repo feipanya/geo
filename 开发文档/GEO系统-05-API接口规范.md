@@ -6,6 +6,7 @@
 > 更新于 2026-10-13（M2 已实现的端点按实际路径修正，标「M2」；与原清单不同的地方逐条说明）。
 > 更新于 2026-10-13（M3 开工：运营中心、竞品与信源、候选池、效果归因、系统管理各端点的计划路径，标「M3」）。
 > 更新于 2026-10-15（M4 开工：知识库、方向分析、词库、文章生成、审核、发布、文章库、Prompt 与路由、分区与备份各端点的计划路径，标「M4」）。
+> 更新于 2026-10-19（M5 开工：用户管理、告警测试、到期列表、交付设置、复盘报告、客户只读端各端点的计划路径，标「M5」）。
 
 ---
 
@@ -18,7 +19,7 @@
 | `/api/auth/*` | 认证 | 公开 / 已登录 |
 | `/api/admin/*` | 管理端业务 | owner / operator / reviewer |
 | `/api/system/*` | 系统管理 | **仅 owner** |
-| `/api/client/*` | 客户只读 | client |
+| `/api/client/*` | 客户只读 | client（M5：客户账号访问 `/api/admin/*`、`/api/system/*` 一律 403） |
 | `/hook/*` | 外部回调 | 密钥校验 |
 
 > **客户端接口独立实现，不复用管理端接口再过滤字段**——那样极易漏字段泄露。
@@ -294,12 +295,16 @@
 
 ## 7. 管理端 · 报告
 
+M5 计划：与文章一样放在品牌下（`/api/admin/workspaces/{ws}/brands/{brand_id}/reports`），权限沿用 `GENERATE_ARTICLE`（起草、修改）与 `REVIEW_ARTICLE`（标记已审），发布与推送只给 owner（发布即对客户可见）。先认品牌再认权限，别的客户的品牌一律 404。
+
 | 方法 | 路径 |
 |---|---|
-| GET/POST | `.../reports` — 创建复盘报告（异步） |
-| GET | `.../reports/{id}` — 在线预览 |
-| GET | `.../reports/{id}/download` — PPT/PDF |
-| POST | `.../reports/{id}/send` — 推送企微/飞书/邮件 |
+| GET/POST | `.../reports` — 列表（按周期倒序，带版本与状态）/ 起草（M5：`{period_start, period_end, platforms?}`，异步，返回 `task_id` 与报告 id；周期不能晚于今天、不超过 92 天） |
+| GET/PATCH | `.../reports/{report_id}` — 详情：快照、终稿、模型初稿、数字与工具痕迹校验结果（M5）/ 改标题与正文（已审的改稿退回草稿；已发布的不能改，409） |
+| POST | `.../reports/{report_id}/review` · `/publish` · `/withdraw` — 标记已审 / 发布（须已审）/ 撤回发布（M5，全部写审计日志） |
+| POST | `.../reports/{report_id}/regenerate` — 同一周期重新起草，生成新版本（M5，异步） |
+| GET | `.../reports/{report_id}/download?format=pptx` — PPTX 下载（M5：签名链接；PDF 由在线预览页的浏览器打印另存，《开发执行方案》§6 M5 口径 1） |
+| POST | `.../reports/{report_id}/send` — 手动推送到客户的企业微信 / 飞书 / 邮件（M5，须已发布；只发标题、摘要与客户端登录链接） |
 
 ---
 
@@ -307,12 +312,12 @@
 
 | 模块 | 端点 |
 |---|---|
-| 客户与套餐 | `GET/POST /api/system/workspaces`<br>`GET/PATCH /api/system/workspaces/{ws_id}`<br>`POST /api/system/workspaces/{ws_id}/status`（状态机流转，非法流转 409 并给出可去的状态）<br>`GET /api/system/workspaces/expiring`（到期提醒；M2 先进总览待办）<br>（M2 已实现前三项。路径参数叫 `ws_id`：`workspace_id` 是 `/api/admin` 下按客户作用域的约定，越权测试按它枚举） |
-| 用户与权限 | `GET/POST /api/system/users`<br>`PATCH /api/system/users/{id}`<br>`POST /api/system/users/{id}/roles`<br>`POST /api/system/users/{id}/sessions/revoke`（强制下线）<br>`POST /api/system/invitations` |
+| 客户与套餐 | `GET/POST /api/system/workspaces`<br>`GET/PATCH /api/system/workspaces/{ws_id}`<br>`POST /api/system/workspaces/{ws_id}/status`（状态机流转，非法流转 409 并给出可去的状态）<br>`GET /api/system/workspaces/expiring?days=30`（到期提醒；M2 先进总览待办；M5 实现，H-03：试用 / 正式中、服务期在 N 天内到期或已过期的客户）<br>`GET/PUT /api/system/workspaces/{ws_id}/delivery`、`POST /api/system/workspaces/{ws_id}/delivery/logo`（M5，G-06 / G-07：交付品牌覆盖、报告周期、客户推送渠道；webhook 只写不读，返回「已配置」）<br>`GET/PUT /api/system/delivery-brand`、`POST /api/system/delivery-brand/logo`（M5：全局交付品牌）<br>（M2 已实现前三项。路径参数叫 `ws_id`：`workspace_id` 是 `/api/admin` 下按客户作用域的约定，越权测试按它枚举） |
+| 用户与权限 | `GET /api/system/users?type=internal\|client`（M5，H-05：内部 / 客户分栏，带角色、客户、最近登录、是否停用）<br>`PATCH /api/system/users/{user_id}`（M5：`{display_name?, is_active?}`；停用即强制下线；不能停用自己与最后一个 owner）<br>`POST /api/system/users/{user_id}/roles`、`DELETE /api/system/users/{user_id}/roles/{role_id}`（M5：只调整内部账号的 operator / reviewer；客户账号的客户不能改，要换客户就重新邀请）<br>`POST /api/system/users/{user_id}/sessions/revoke`（强制下线，M0 已实现）<br>`GET/POST /api/system/invitations`、`DELETE /api/system/invitations/{invitation_id}`（M5：待接受的邀请列表 / 新建 / 撤销；邀请与接受时校验账号类型，内部邮箱收客户邀请或反过来 409 `USER_TYPE_MISMATCH`，客户账号已绑定别的客户 409） |
 | 成本与配额 | `GET /api/system/cost/summary?month=YYYY-MM`（M3 已实现：按客户拆分监测与大模型成本，当月按已过天数外推到月底，对比月服务费给出 `loss` / `thin` / `ok` / `no_fee`，比值以「预计成本/服务费」两个金额给出）<br>`GET /api/system/cost/records`<br>`GET /api/system/balance`<br>`GET /api/system/reconciliation` |
 | 数据源 | `GET /api/system/providers`（M3：当前 Provider、能力矩阵、近 7 日成功率、限流）<br>`POST /api/system/providers/measure-price` **★ 单价实测**（M3，异步）<br>`GET/PUT /api/system/price-table`（M3）<br>`GET/POST /api/system/metric-breaks`、`DELETE /api/system/metric-breaks/{break_date}`（M3：手工登记口径变更，趋势图标断层，D-07 / H-12；同一天只能登记一条）<br>（M3 已实现以上全部；单价实测返回 `task_id`，结果在异步任务的 `result.measured` 里） |
 | Prompt 与模型 | `GET/POST /api/system/prompts`（M4 已实现：`GET ?task_type=` 列表带启用状态、分流权重、绑定模型、改了什么，打回率 x/n 与平均修改量（文章生成，近 90 天跨全部客户，`reference_only` 表示样本少于 20）、近 30 天调用 / 失败 / 平均成本；`POST {task_type, content, note, provider?, model?}` 在线编辑即新建版本，版本号由服务端顺延、默认不启用，front matter 或变量不合法 422 `BAD_PROMPT`，绑定的模型没价 422 `MODEL_UNPRICED`）<br>`GET /api/system/prompts/{prompt_id}`（含全文）、`GET /api/system/prompts/compare?a=&b=`（同一任务两版的 unified diff）<br>`POST /api/system/prompts/{prompt_id}/activate`（`{ab_weight?, exclusive}`：同一任务可多版同时启用即 A/B；`exclusive=true` 只用这一版 = 回滚）· `/deactivate`（任务至少保留一个启用版本，否则 409 `LAST_ACTIVE`）<br>`GET /api/system/llm-routes` · `PUT /api/system/llm-routes/{task_type}`（M4 已实现，H-14：`{provider, model, fallback_provider?, fallback_model?, max_tokens?, temperature?, options: {effort?, web_search?: {max_uses}}}`，不认识的参数 400；模型须在单价表里有价，生产环境 provider 须已接入；只能改已有任务）<br>`GET/PUT /api/system/llm-prices`（M4：模型单价列表 / 新增或改价 `{provider, model, input, output, currency}`，每百万 token）<br>`GET /api/system/llm-usage`（M3：按任务 × 模型的调用、token、成本、失败数）。全部改动写审计日志 |
-| 告警规则 | `GET/POST /api/system/alert-rules`、`PATCH/DELETE /api/system/alert-rules/{rule_id}`（M3 已实现：全局规则 + 按客户覆盖，同一客户同类型一条；阈值按规则类型严格校验，拼错的键也拒绝；全局规则只能停用不能删除，409。`GET` 同时返回各类型阈值字段的 JSON Schema 与可选渠道）<br>`GET /api/system/alert-logs?days=&level=&workspace_id=`（M3 已实现） |
+| 告警规则 | `GET/POST /api/system/alert-rules`、`PATCH/DELETE /api/system/alert-rules/{rule_id}`（M3 已实现：全局规则 + 按客户覆盖，同一客户同类型一条；阈值按规则类型严格校验，拼错的键也拒绝；全局规则只能停用不能删除，409。`GET` 同时返回各类型阈值字段的 JSON Schema 与可选渠道）<br>`GET /api/system/alert-logs?days=&level=&workspace_id=`（M3 已实现）<br>`POST /api/system/alert-rules/test`（M5：`{channel?}`，按真实链路发一条测试消息，返回各渠道结果与错误码；服务器上用 `python -m app.cli alert-test`） |
 | 任务与队列 | `GET /api/system/tasks`（M3：今日执行概况，按客户 × 平台）<br>`GET /api/system/tasks/failed`（M3）<br>`POST /api/system/tasks/{provider_task_id}/retry` **★**（M3）· `POST /api/system/tasks/retry-batch`<br>`POST /api/system/tasks/enqueue`（M3：某客户某层立即跑一次）<br>`GET /api/system/queue/stats`（M3）<br>`GET /api/system/tasks/pending-timeout` **★ 跨境回调丢失信号**（M3）<br>（M3 已实现以上全部。重试：已拿到供应商任务号的重新轮询拉取，没拿到的沿用原 ID 重提，返回 `repoll` / `resubmit` / `already_completed`；手动入队请求体 `{ws_id, brand_id?, tier, run_date?}`，照样过配额闸并写审计） |
 | 人工校正 | `GET /api/system/corrections/queue?days=&size=&platforms=`（M3 已实现：跨客户随机抽检队列，每条带客户、品牌与高亮词，校正仍走品牌下的端点）<br>准确率趋势见 §5 `monitor/corrections/accuracy-trend` |
 | 审计日志 | `GET /api/system/audit-logs`（按用户/客户/时间/操作搜索）<br>`GET /api/system/audit-logs/export` |
@@ -322,21 +327,25 @@
 
 ## 9. 客户只读端
 
-**独立实现，不复用管理端接口。** workspace 从当前用户绑定关系推导，**不接受路径参数**（避免越权探测）。
+**独立实现，不复用管理端接口。** workspace 从当前用户绑定关系推导，**不接受路径参数**（避免越权探测）。M5 实现：品牌用查询参数 `brand_id`（必填，在本客户内校验，读不到 404）；返回模型全部定义在 `app/api/client/` 里，不 import 管理端的任何 schema。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
+| GET | `/api/client/me` | 当前账号、客户名、交付品牌（名称、logo 签名链接）、可看的品牌（M5） |
 | GET | `/api/client/overview` | 提及率、排名、情感、趋势 |
 | GET | `/api/client/monitor/dashboard` | 指标看板 |
-| GET | `/api/client/monitor/answers` | 问答明细 + 证据链 |
-| GET | `/api/client/monitor/trends` | 趋势 |
+| GET | `/api/client/monitor/answers` | 问答明细 + 证据链（M5：不含检索词、原始响应、判定来源与校正人） |
+| GET | `/api/client/monitor/answers/{answer_id}` | 单条详情：回答原文、本品提及、信源三色、截图签名链接（M5） |
+| GET | `/api/client/monitor/trends` | 趋势（M5：断层只标「数据口径调整」，不写数据源或模型名） |
 | GET | `/api/client/monitor/competitors` | 竞品排名 |
-| GET | `/api/client/tracking/articles` | 自己的文章效果 |
-| GET | `/api/client/reports` · `/{id}/download` | 复盘报告 |
+| GET | `/api/client/tracking/articles` | 自己的文章效果（M5：只含已发布的文章） |
+| GET | `/api/client/reports` · `/{id}` · `/{id}/download` | 复盘报告（M5：只含已发布的；下载限流并审计） |
 
 **绝不暴露**：成本、单价、配额、Provider 信息、系统配置、未发布文章、任何其他客户的数据。检索词图谱默认不开放（商业决策）。
 
-**导出限流**：每用户每日导出次数上限，全部记审计日志。
+**导出限流**：每用户每日导出次数上限，全部记审计日志（M5，G-05：owner 不限，operator 50、客户 20 次每业务日，`system_setting.export_limits` 可改；超限 429 `EXPORT_LIMIT`）。
+
+**零泄露（G-04）**由三道测试保证：响应字段名对照禁用词表、金丝雀字符串遍历全部客户端端点、客户账号遍历全部管理端路由（《开发执行方案》§6 M5）。
 
 ---
 
