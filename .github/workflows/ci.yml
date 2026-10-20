@@ -72,3 +72,5 @@ jobs:
       - name: 类型检查与构建
         run: npm run build
         working-directory: web
+      - name: 客户入口能加载到的文件里没有系统名与管理端接口路径（G-04 / G-07）
+        run: python scripts/check_client_bundle.py

@@ -19,7 +19,7 @@ cp .env.example .env            # 按注释填值，chmod 600 .env
 
 ```bash
 cd web && npm ci
-npm run dev        # http://localhost:5173，/api 代理到 127.0.0.1:8000
+npm run dev        # 管理端 http://localhost:5173，客户视图 http://localhost:5173/c/；/api 代理到 127.0.0.1:8000
 npm run build      # 类型检查 + 生产构建，产物在 web/dist（由 Nginx 托管）
 ```
 
@@ -37,6 +37,8 @@ npm run build      # 类型检查 + 生产构建，产物在 web/dist（由 Ngin
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 .venv/bin/python scripts/check_code_rules.py     # 架构纪律
 .venv/bin/python scripts/check_doc_sql_sync.py   # 迁移与《数据库设计》一致
+.venv/bin/python scripts/check_doc_prompt_sync.py   # prompt 基线与《Prompt 设计规范》一致
+.venv/bin/python scripts/check_client_bundle.py  # 先 npm run build：客户入口的包里没有系统名与管理端接口路径
 TEST_PG_ADMIN_URL=postgresql+psycopg://postgres:密码@127.0.0.1:5432/postgres .venv/bin/pytest
 ```
 
