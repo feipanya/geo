@@ -4458,6 +4458,830 @@
     "title": "ClientReference",
     "type": "object"
    },
+   "ClientReportAction": {
+    "properties": {
+     "platform_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform Type"
+     },
+     "published": {
+      "format": "date",
+      "title": "Published",
+      "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "url",
+     "platform_type",
+     "published"
+    ],
+    "title": "ClientReportAction",
+    "type": "object"
+   },
+   "ClientReportCited": {
+    "properties": {
+     "cited": {
+      "title": "Cited",
+      "type": "integer"
+     },
+     "cited_with_mention": {
+      "title": "Cited With Mention",
+      "type": "integer"
+     },
+     "referenced": {
+      "title": "Referenced",
+      "type": "integer"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "url",
+     "referenced",
+     "cited",
+     "cited_with_mention"
+    ],
+    "title": "ClientReportCited",
+    "type": "object"
+   },
+   "ClientReportCompetitor": {
+    "properties": {
+     "appearance": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "kind": {
+      "enum": [
+       "own",
+       "competitor",
+       "other"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "top1": {
+      "title": "Top1",
+      "type": "integer"
+     },
+     "top3": {
+      "title": "Top3",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "appearance",
+     "avg_rank",
+     "top1",
+     "top3"
+    ],
+    "title": "ClientReportCompetitor",
+    "type": "object"
+   },
+   "ClientReportControl": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "change_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pp"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "incomplete": {
+      "title": "Incomplete",
+      "type": "boolean"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "previous_mention_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     }
+    },
+    "required": [
+     "code",
+     "name",
+     "answers",
+     "incomplete",
+     "mention_rate",
+     "top3_rate",
+     "negative_rate",
+     "avg_rank",
+     "previous_mention_rate",
+     "change_pp"
+    ],
+    "title": "ClientReportControl",
+    "type": "object"
+   },
+   "ClientReportDetail": {
+    "properties": {
+     "content_md": {
+      "title": "Content Md",
+      "type": "string"
+     },
+     "data_as_of": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data As Of"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+     },
+     "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "view": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ClientReportView"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "period_start",
+     "period_end",
+     "published_at",
+     "data_as_of",
+     "content_md",
+     "view"
+    ],
+    "title": "ClientReportDetail",
+    "type": "object"
+   },
+   "ClientReportEffect": {
+    "properties": {
+     "after": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "before": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "change_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pp"
+     },
+     "confidence": {
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ],
+      "title": "Confidence",
+      "type": "string"
+     },
+     "control_change_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Control Change Pp"
+     },
+     "net_change_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Net Change Pp"
+     },
+     "observed_days": {
+      "title": "Observed Days",
+      "type": "integer"
+     },
+     "published": {
+      "format": "date",
+      "title": "Published",
+      "type": "string"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "url",
+     "published",
+     "before",
+     "after",
+     "observed_days",
+     "change_pp",
+     "control_change_pp",
+     "net_change_pp",
+     "confidence",
+     "reasons"
+    ],
+    "title": "ClientReportEffect",
+    "type": "object"
+   },
+   "ClientReportItem": {
+    "properties": {
+     "data_as_of": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data As Of"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+     },
+     "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "period_start",
+     "period_end",
+     "published_at",
+     "data_as_of"
+    ],
+    "title": "ClientReportItem",
+    "type": "object"
+   },
+   "ClientReportList": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReportItem"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "ClientReportList",
+    "type": "object"
+   },
+   "ClientReportMetrics": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "avg_rank": {
+      "$ref": "#/components/schemas/ClientReportRank"
+     },
+     "incomplete": {
+      "title": "Incomplete",
+      "type": "boolean"
+     },
+     "previous_answers": {
+      "title": "Previous Answers",
+      "type": "integer"
+     },
+     "rates": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ClientReportRate"
+      },
+      "title": "Rates",
+      "type": "object"
+     },
+     "sentiment": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ClientRate"
+      },
+      "title": "Sentiment",
+      "type": "object"
+     }
+    },
+    "required": [
+     "answers",
+     "previous_answers",
+     "incomplete",
+     "rates",
+     "avg_rank",
+     "sentiment"
+    ],
+    "title": "ClientReportMetrics",
+    "type": "object"
+   },
+   "ClientReportPeriod": {
+    "properties": {
+     "days": {
+      "default": 0,
+      "title": "Days",
+      "type": "integer"
+     },
+     "end": {
+      "format": "date",
+      "title": "End",
+      "type": "string"
+     },
+     "start": {
+      "format": "date",
+      "title": "Start",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "ClientReportPeriod",
+    "type": "object"
+   },
+   "ClientReportPlatform": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "avg_rank": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Rank"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "incomplete": {
+      "title": "Incomplete",
+      "type": "boolean"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "negative_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "top3_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     }
+    },
+    "required": [
+     "code",
+     "name",
+     "answers",
+     "incomplete",
+     "mention_rate",
+     "top3_rate",
+     "negative_rate",
+     "avg_rank"
+    ],
+    "title": "ClientReportPlatform",
+    "type": "object"
+   },
+   "ClientReportPlatformName": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "name"
+    ],
+    "title": "ClientReportPlatformName",
+    "type": "object"
+   },
+   "ClientReportRank": {
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "previous": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value",
+     "previous",
+     "n"
+    ],
+    "title": "ClientReportRank",
+    "type": "object"
+   },
+   "ClientReportRate": {
+    "properties": {
+     "change_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pp"
+     },
+     "direction": {
+      "anyOf": [
+       {
+        "enum": [
+         "up",
+         "down"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Direction"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "previous": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "reason": {
+      "enum": [
+       "significant",
+       "within_noise",
+       "insufficient_samples",
+       "no_data"
+      ],
+      "title": "Reason",
+      "type": "string"
+     },
+     "significant": {
+      "title": "Significant",
+      "type": "boolean"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "x": {
+      "title": "X",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "value",
+     "x",
+     "n",
+     "label",
+     "previous",
+     "change_pp",
+     "significant",
+     "direction",
+     "reason"
+    ],
+    "title": "ClientReportRate",
+    "type": "object"
+   },
+   "ClientReportTrendPoint": {
+    "properties": {
+     "answers": {
+      "title": "Answers",
+      "type": "integer"
+     },
+     "mention_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "rolling_mention_rate": {
+      "$ref": "#/components/schemas/ClientRate"
+     },
+     "run_date": {
+      "format": "date",
+      "title": "Run Date",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_date",
+     "answers",
+     "mention_rate",
+     "rolling_mention_rate"
+    ],
+    "title": "ClientReportTrendPoint",
+    "type": "object"
+   },
+   "ClientReportView": {
+    "description": "报告里的图表与数据表（只读快照）。",
+    "properties": {
+     "actions": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReportAction"
+      },
+      "title": "Actions",
+      "type": "array"
+     },
+     "breaks": {
+      "items": {
+       "format": "date",
+       "type": "string"
+      },
+      "title": "Breaks",
+      "type": "array"
+     },
+     "by_platform": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReportPlatform"
+      },
+      "title": "By Platform",
+      "type": "array"
+     },
+     "cited": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReportCited"
+      },
+      "title": "Cited",
+      "type": "array"
+     },
+     "competitors": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReportCompetitor"
+      },
+      "title": "Competitors",
+      "type": "array"
+     },
+     "control": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ClientReportControl"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "effects": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReportEffect"
+      },
+      "title": "Effects",
+      "type": "array"
+     },
+     "metrics": {
+      "$ref": "#/components/schemas/ClientReportMetrics"
+     },
+     "period": {
+      "$ref": "#/components/schemas/ClientReportPeriod"
+     },
+     "platforms": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReportPlatformName"
+      },
+      "title": "Platforms",
+      "type": "array"
+     },
+     "previous_period": {
+      "$ref": "#/components/schemas/ClientReportPeriod"
+     },
+     "trend": {
+      "items": {
+       "$ref": "#/components/schemas/ClientReportTrendPoint"
+      },
+      "title": "Trend",
+      "type": "array"
+     }
+    },
+    "required": [
+     "period",
+     "previous_period",
+     "platforms",
+     "metrics",
+     "by_platform",
+     "control",
+     "competitors",
+     "trend",
+     "breaks",
+     "actions",
+     "effects",
+     "cited"
+    ],
+    "title": "ClientReportView",
+    "type": "object"
+   },
    "ClientTrendBreak": {
     "properties": {
      "label": {
@@ -9641,6 +10465,24 @@
     "title": "NearbyOut",
     "type": "object"
    },
+   "NumberFlag": {
+    "properties": {
+     "context": {
+      "title": "Context",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value",
+     "context"
+    ],
+    "title": "NumberFlag",
+    "type": "object"
+   },
    "OperationDetail": {
     "properties": {
      "answers": {
@@ -12339,6 +13181,608 @@
     "title": "RejectIn",
     "type": "object"
    },
+   "ReportChecksOut": {
+    "description": "标给审阅人看，不自动拒绝。numbers：正文里在模型输入中找不到出处的数字；traces：工具、供应商、模型名称。",
+    "properties": {
+     "numbers": {
+      "items": {
+       "$ref": "#/components/schemas/NumberFlag"
+      },
+      "title": "Numbers",
+      "type": "array"
+     },
+     "traces": {
+      "items": {
+       "$ref": "#/components/schemas/TraceFlag"
+      },
+      "title": "Traces",
+      "type": "array"
+     }
+    },
+    "required": [
+     "numbers",
+     "traces"
+    ],
+    "title": "ReportChecksOut",
+    "type": "object"
+   },
+   "ReportCreateIn": {
+    "properties": {
+     "period_end": {
+      "description": "不能晚于今天；周期不超过 92 天",
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+     },
+     "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+     },
+     "platforms": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "只看这些平台；不传 = 全部",
+      "title": "Platforms"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "不传则按品牌与周期生成",
+      "title": "Title"
+     }
+    },
+    "required": [
+     "period_start",
+     "period_end"
+    ],
+    "title": "ReportCreateIn",
+    "type": "object"
+   },
+   "ReportDetailOut": {
+    "properties": {
+     "brand_name": {
+      "title": "Brand Name",
+      "type": "string"
+     },
+     "checks": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ReportChecksOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "content_md": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Content Md"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "data_as_of": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data As Of"
+     },
+     "delivery_name": {
+      "description": "交付品牌（白标）：预览与 PPTX 页脚用它，与客户看到的一致",
+      "title": "Delivery Name",
+      "type": "string"
+     },
+     "draft_md": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "模型初稿；与终稿对比就是审阅人的修改量",
+      "title": "Draft Md"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "llm_inputs": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "本次起草的模型输入；数字校验以它为准",
+      "title": "Llm Inputs"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "next_plan": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "下期计划素材：只给模型与审阅人，不进客户端",
+      "title": "Next Plan"
+     },
+     "origin": {
+      "enum": [
+       "manual",
+       "scheduled"
+      ],
+      "title": "Origin",
+      "type": "string"
+     },
+     "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+     },
+     "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+     },
+     "platforms": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platforms"
+     },
+     "prompt_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Version"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     },
+     "reviewed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed By"
+     },
+     "status": {
+      "enum": [
+       "generating",
+       "draft",
+       "reviewed",
+       "published",
+       "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "起草中时的异步任务，轮询 /api/admin/tasks/{task_id}",
+      "title": "Task Id"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     },
+     "versions": {
+      "description": "同一周期的全部版本",
+      "items": {
+       "$ref": "#/components/schemas/ReportVersion"
+      },
+      "title": "Versions",
+      "type": "array"
+     },
+     "view": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ClientReportView"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "图表与数据表（与客户端同一份）"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "period_start",
+     "period_end",
+     "platforms",
+     "version",
+     "status",
+     "origin",
+     "error",
+     "created_by",
+     "created_at",
+     "updated_at",
+     "reviewed_at",
+     "published_at",
+     "brand_name",
+     "delivery_name",
+     "content_md",
+     "draft_md",
+     "model",
+     "prompt_version",
+     "reviewed_by",
+     "data_as_of",
+     "task_id",
+     "view",
+     "next_plan",
+     "llm_inputs",
+     "checks",
+     "versions"
+    ],
+    "title": "ReportDetailOut",
+    "type": "object"
+   },
+   "ReportItem": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "origin": {
+      "enum": [
+       "manual",
+       "scheduled"
+      ],
+      "title": "Origin",
+      "type": "string"
+     },
+     "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+     },
+     "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+     },
+     "platforms": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platforms"
+     },
+     "published_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published At"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     },
+     "status": {
+      "enum": [
+       "generating",
+       "draft",
+       "reviewed",
+       "published",
+       "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "period_start",
+     "period_end",
+     "platforms",
+     "version",
+     "status",
+     "origin",
+     "error",
+     "created_by",
+     "created_at",
+     "updated_at",
+     "reviewed_at",
+     "published_at"
+    ],
+    "title": "ReportItem",
+    "type": "object"
+   },
+   "ReportListOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReportItem"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "ReportListOut",
+    "type": "object"
+   },
+   "ReportPatchIn": {
+    "properties": {
+     "content_md": {
+      "anyOf": [
+       {
+        "maxLength": 50000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Content Md"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "title": "ReportPatchIn",
+    "type": "object"
+   },
+   "ReportStartedOut": {
+    "properties": {
+     "report_id": {
+      "title": "Report Id",
+      "type": "integer"
+     },
+     "task_id": {
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "report_id",
+     "task_id"
+    ],
+    "title": "ReportStartedOut",
+    "type": "object"
+   },
+   "ReportVersion": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "generating",
+       "draft",
+       "reviewed",
+       "published",
+       "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "version",
+     "status"
+    ],
+    "title": "ReportVersion",
+    "type": "object"
+   },
    "ResolveIn": {
     "properties": {
      "decision": {
@@ -13604,6 +15048,24 @@
      "platforms"
     ],
     "title": "TopVideoOut",
+    "type": "object"
+   },
+   "TraceFlag": {
+    "properties": {
+     "context": {
+      "title": "Context",
+      "type": "string"
+     },
+     "word": {
+      "title": "Word",
+      "type": "string"
+     }
+    },
+    "required": [
+     "word",
+     "context"
+    ],
+    "title": "TraceFlag",
     "type": "object"
    },
    "TrackedArticleDetail": {
@@ -22645,6 +24107,636 @@
     ]
    }
   },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports": {
+   "get": {
+    "operationId": "list_reports_api_admin_workspaces__workspace_id__brands__brand_id__reports_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportListOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Reports",
+    "tags": [
+     "reports"
+    ]
+   },
+   "post": {
+    "description": "会产生费用（调用模型一次）。数据快照在任务里算。",
+    "operationId": "create_report_api_admin_workspaces__workspace_id__brands__brand_id__reports_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportCreateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportStartedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}": {
+   "get": {
+    "operationId": "get_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportDetailOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Report",
+    "tags": [
+     "reports"
+    ]
+   },
+   "patch": {
+    "description": "已审的改稿退回草稿；已发布的不能改（409，要改先撤回）。",
+    "operationId": "update_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportPatchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportDetailOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/download": {
+   "get": {
+    "description": "已发布的给存档的那一份；其余按当前稿现生成。PDF 由预览页的浏览器打印另存（口径 1）。",
+    "operationId": "download_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__download_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "format",
+      "required": false,
+      "schema": {
+       "const": "pptx",
+       "default": "pptx",
+       "title": "Format",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Download Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/publish": {
+   "post": {
+    "description": "须已审。发布即客户可见；同一周期之前发布的版本自动撤回。PPTX 在这一刻生成并存档。",
+    "operationId": "publish_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__publish_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportDetailOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Publish Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/regenerate": {
+   "post": {
+    "description": "同一周期、同样的平台与标题重新起草，生成新版本；旧版本原样留着。",
+    "operationId": "regenerate_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__regenerate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportStartedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Regenerate Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/review": {
+   "post": {
+    "operationId": "review_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__review_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportDetailOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Review Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/withdraw": {
+   "post": {
+    "description": "撤回后客户看不到；回到「已审」，可以改稿（改了退回草稿）或再次发布。",
+    "operationId": "withdraw_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportDetailOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Withdraw Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/search-keywords/gaps": {
    "get": {
     "description": "高频但没有内容覆盖的检索词。「一键建选题」等 M4 有文章生成再接（MVP 只出清单）。",
@@ -24657,6 +26749,170 @@
      }
     ],
     "summary": "Overview",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/reports": {
+   "get": {
+    "operationId": "list_reports_api_client_reports_get",
+    "parameters": [
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientReportList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Reports",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/reports/{report_id}": {
+   "get": {
+    "operationId": "report_detail_api_client_reports__report_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClientReportDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Report Detail",
+    "tags": [
+     "client"
+    ]
+   }
+  },
+  "/api/client/reports/{report_id}/download": {
+   "get": {
+    "description": "发布时存下的那一份 PPTX（客户拿到的与发布时审过的一致）。限流与审计在 G-05。",
+    "operationId": "download_report_api_client_reports__report_id__download_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "本客户的品牌 id",
+      "in": "query",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "description": "本客户的品牌 id",
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Download Report",
     "tags": [
      "client"
     ]

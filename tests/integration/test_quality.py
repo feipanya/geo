@@ -69,8 +69,15 @@ def test_cross_client_queue(client, make_workspace, owner):
     for w in (ws, other):
         run_to_completion(w, run_date=today)
     q = "/api/system/corrections/queue?days=7&size=100"
-    before = client.get(q, headers=owner).json()
-    mine = [it for it in before["items"] if it["workspace_id"] in (ws, other)]
+    # 队列是从全部客户近 7 天没看过的回答里随机抽 100 条；共用的测试库里前面的用例也有今天的回答，
+    # 一次抽样不一定抽到这两个客户（偶发失败）。每次抽样相互独立，抽到两个客户都出现为止
+    for _ in range(30):
+        before = client.get(q, headers=owner).json()
+        mine = [it for it in before["items"] if it["workspace_id"] in (ws, other)]
+        if {it["workspace_id"] for it in mine} == {ws, other}:
+            break
+    else:
+        pytest.fail(f"抽样 30 次都没同时抽到这两个客户（未看过的回答共 {before['unreviewed_total']} 条）")
     assert mine and all(it["highlight_own"] == ["Lebonta", "乐朋塔"] for it in mine)  # 长词在前
     assert all(it["brand_name"] == "乐朋塔" and it["workspace_name"] for it in mine)
     target = next(it for it in mine if it["workspace_id"] == ws)

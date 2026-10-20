@@ -21,7 +21,7 @@ from app.api.admin.common import (
 )
 from app.api.admin.monitoring import WindowOut
 from app.api.deps import WorkspaceAccess, require
-from app.db.models import Article, Question
+from app.db.models import Question
 from app.services import analysis, metrics, rewrites
 from app.services.metrics import Filters
 from app.services.permissions import Perm
@@ -260,43 +260,16 @@ def keyword_gaps(
     s = access.session
     brand_or_404(access, brand_id)
     f = _filters(access, brand_id, end, days, tiers, platforms)
-    rows = analysis.keyword_rows(s, f)
-    occurrence: Counter[str] = Counter()
-    answers: dict[str, set[int]] = defaultdict(set)
-    plats: dict[str, set[str]] = defaultdict(set)
-    qids: dict[str, set[int]] = defaultdict(set)
-    own_hit: set[str] = set()
-    for r in rows:
-        occurrence[r.keyword] += 1
-        answers[r.keyword].add(r.answer_id)
-        plats[r.keyword].add(r.platform_code)
-        qids[r.keyword].add(r.question_id)
-        if r.has_own:
-            own_hit.add(r.keyword)
-    targeted = _targeted_keywords(access, brand_id, set(occurrence))
-    covered = own_hit | targeted
+    found, covered = analysis.keyword_gaps(s, f, min_occurrence)
     texts = dict(s.execute(select(Question.id, Question.text).where(Question.brand_id == brand_id)).all())
     gaps = [
-        KeywordGap(keyword=k, occurrence=n, answers=len(answers[k]), platforms=sorted(plats[k]),
-                   questions=sorted(texts.get(q, str(q)) for q in qids[k]))
-        for k, n in occurrence.most_common()
-        if k not in covered and n >= min_occurrence
-    ][:limit]  # fmt: skip
+        KeywordGap(keyword=g.keyword, occurrence=g.occurrence, answers=g.answers, platforms=g.platforms,
+                   questions=sorted(texts.get(q, str(q)) for q in g.question_ids))
+        for g in found[:limit]
+    ]  # fmt: skip
     return KeywordGapsOut(
         window=WindowOut(start=f.start, end=f.end),
         rule="模型用这个词搜索时，信源里从没出现过我的内容，且没有登记文章以它为目标词或在标题里包含它",
         gaps=gaps,
-        covered_count=len(covered & set(occurrence)),
+        covered_count=covered,
     )
-
-
-def _targeted_keywords(access: WorkspaceAccess, brand_id: int, keywords: set[str]) -> set[str]:
-    rows = access.session.execute(
-        select(Article.title, Article.target_keywords).where(Article.brand_id == brand_id, Article.deleted_at.is_(None))
-    ).all()
-    hit: set[str] = set()
-    for title, targets in rows:
-        lowered_title = (title or "").lower()
-        target_set = {t.strip().lower() for t in targets or ()}
-        hit |= {k for k in keywords if k in target_set or k in lowered_title}
-    return hit

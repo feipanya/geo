@@ -11,6 +11,7 @@ from app.db.models.content import (
     Correction,
     PublishAccount,
     PublishPlan,
+    Report,
 )
 from app.db.models.knowledge import (
     BrandAlias,
@@ -69,6 +70,6 @@ __all__ = [
     "Keyword",
     "LlmCallLog", "LlmRouteConfig", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable",
     "PromptTemplate", "ProviderSubtask", "ProviderTask", "PublishAccount", "PublishPlan", "Question",
-    "QuestionCandidate", "RawAnswer", "ReconciliationLog", "SystemSetting", "UserSession", "UserWorkspaceRole",
-    "Workspace",
+    "QuestionCandidate", "RawAnswer", "ReconciliationLog", "Report", "SystemSetting", "UserSession",
+    "UserWorkspaceRole", "Workspace",
 ]  # fmt: skip

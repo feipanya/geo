@@ -7,6 +7,7 @@
 > 更新于 2026-10-13（M3 开工：运营中心、竞品与信源、候选池、效果归因、系统管理各端点的计划路径，标「M3」）。
 > 更新于 2026-10-15（M4 开工：知识库、方向分析、词库、文章生成、审核、发布、文章库、Prompt 与路由、分区与备份各端点的计划路径，标「M4」）。
 > 更新于 2026-10-19（M5 开工：用户管理、告警测试、到期列表、交付设置、复盘报告、客户只读端各端点的计划路径，标「M5」）。
+> 更新于 2026-10-20（M5 第 5 批：复盘报告的管理端与客户端接口按实际实现修正——下载直接返回文件字节，不给签名链接）。
 
 ---
 
@@ -295,16 +296,20 @@
 
 ## 7. 管理端 · 报告
 
-M5 计划：与文章一样放在品牌下（`/api/admin/workspaces/{ws}/brands/{brand_id}/reports`），权限沿用 `GENERATE_ARTICLE`（起草、修改）与 `REVIEW_ARTICLE`（标记已审），发布与推送只给 owner（发布即对客户可见）。先认品牌再认权限，别的客户的品牌一律 404。
+与文章一样放在品牌下（`/api/admin/workspaces/{ws}/brands/{brand_id}/reports`）。M5 第 5 批已实现除 `send` 外的全部端点。权限：读给能写稿的运营与审核员（`GENERATE_ARTICLE` 或 `REVIEW_ARTICLE`）；起草、改稿、重新起草 `GENERATE_ARTICLE`；标记已审 `REVIEW_ARTICLE`；发布、撤回与推送只给 owner（发布即对客户可见）。**先认品牌再认权限**：别的客户的品牌一律 404，本客户没有权限 403。状态：`generating` → `draft` → `reviewed` → `published`，另有 `failed`（起草任务被清理而报告还停在起草中的，按任务状态显示为 `failed`）。
 
 | 方法 | 路径 |
 |---|---|
-| GET/POST | `.../reports` — 列表（按周期倒序，带版本与状态）/ 起草（M5：`{period_start, period_end, platforms?}`，异步，返回 `task_id` 与报告 id；周期不能晚于今天、不超过 92 天） |
-| GET/PATCH | `.../reports/{report_id}` — 详情：快照、终稿、模型初稿、数字与工具痕迹校验结果（M5）/ 改标题与正文（已审的改稿退回草稿；已发布的不能改，409） |
-| POST | `.../reports/{report_id}/review` · `/publish` · `/withdraw` — 标记已审 / 发布（须已审）/ 撤回发布（M5，全部写审计日志） |
-| POST | `.../reports/{report_id}/regenerate` — 同一周期重新起草，生成新版本（M5，异步） |
-| GET | `.../reports/{report_id}/download?format=pptx` — PPTX 下载（M5：签名链接；PDF 由在线预览页的浏览器打印另存，《开发执行方案》§6 M5 口径 1） |
-| POST | `.../reports/{report_id}/send` — 手动推送到客户的企业微信 / 飞书 / 邮件（M5，须已发布；只发标题、摘要与客户端登录链接） |
+| GET | `.../reports?limit=100` — 列表：按周期倒序、同周期按版本倒序，每项 `{id, title, period_start, period_end, platforms, version, status, origin, error, created_by, created_at, updated_at, reviewed_at, published_at}`（`created_by` 是起草人的显示名） |
+| POST | `.../reports` — 起草：`{period_start, period_end, platforms?, title?}` → 202 `{report_id, task_id}`。会调用一次模型；周期晚于今天 422 `FUTURE_PERIOD`、超过 92 天 422 `PERIOD_TOO_LONG`、结束早于开始 422 `BAD_PERIOD`、未知平台 422 `BAD_PLATFORM`；同一品牌同一周期正在起草 409 `JOB_RUNNING`。同一周期再起草版本号顺延；标题不传则为「品牌 复盘报告（开始 至 结束）」 |
+| GET | `.../reports/{report_id}` — 详情：列表字段 + `brand_name`、`delivery_name`（交付品牌，预览与 PPTX 页脚用）、`content_md`（终稿）、`draft_md`（模型初稿）、`model`、`prompt_version`、`reviewed_by`、`data_as_of`、`task_id`（起草中时）、`view`（图表与数据表，与客户端同一个模型 `ClientReportView`）、`next_plan`（下期计划素材，只在管理端）、`llm_inputs`（本次模型输入，数字校验以它为准）、`checks: {numbers: [{value, context}], traces: [{word, context}]}`（按当前正文现算）、`versions`（同一周期全部版本 `{id, version, status}`） |
+| PATCH | `.../reports/{report_id}` — `{title?, content_md?}`，返回详情。已审的改稿退回 `draft`；已发布、起草中、失败的 409 `NOT_EDITABLE`（已发布的要改先撤回）；空标题 422 `EMPTY_TITLE` |
+| POST | `.../reports/{report_id}/review` — 标记已审（只有 `draft`，否则 409 `NOT_DRAFT`；正文为空 422 `EMPTY_CONTENT`） |
+| POST | `.../reports/{report_id}/publish` — 发布（须已审，否则 409 `NOT_REVIEWED`）：此刻生成 PPTX 并存档；同一周期之前发布的版本自动退回「已审」，客户手里同一周期只有一份 |
+| POST | `.../reports/{report_id}/withdraw` — 撤回发布（只有 `published`，否则 409 `NOT_PUBLISHED`），回到「已审」。审阅、发布、撤回都写审计日志（`report_review` / `report_publish` / `report_withdraw`） |
+| POST | `.../reports/{report_id}/regenerate` — 同一周期、同样的平台与标题重新起草：202 `{report_id, task_id}`，新版本；旧版本原样留着 |
+| GET | `.../reports/{report_id}/download?format=pptx` — PPTX 文件字节（经鉴权直接返回，不给签名链接：本地存储的签名链接是 `file://`，与 logo 同一个原因）。已发布的给存档的那一份，其余按当前稿现生成；文件名只用 ASCII `report-YYYYMMDD-vN.pptx`；还没起草完成 409 `NOT_READY`。PDF 由预览页的浏览器打印另存（《开发执行方案》§6 M5 口径 1） |
+| POST | `.../reports/{report_id}/send` — 手动推送到客户的企业微信 / 飞书 / 邮件（M5 第 6 批，须已发布；只发标题、摘要与客户端登录链接） |
 
 ---
 
@@ -329,7 +334,7 @@ M5 计划：与文章一样放在品牌下（`/api/admin/workspaces/{ws}/brands/
 
 **独立实现，不复用管理端接口。** workspace 从当前用户绑定关系推导，**不接受路径参数**（避免越权探测）。M5 实现：品牌用查询参数 `brand_id`（必填，在本客户内校验，读不到 404）；返回模型全部定义在 `app/api/client/` 里、统一 `Client` 前缀，不 import 管理端的任何 schema。
 
-M5 第 3 批已实现除报告外的全部接口。只给客户账号：内部账号 403；账号没绑定客户 403 `CLIENT_UNBOUND`；客户已终止或已归档 403 `SERVICE_ENDED`。窗口一律截止到该品牌最近有数据的一天，参数只有 `days`；比率都是 `{value, x, n}`，环比带 `{previous, change_pp, significant, direction, reason}`（与管理端同口径，《技术方案》§9）。对照组只以聚合基线出现，问答明细里没有对照组问题。
+M5 第 3 批实现了除报告外的全部接口，第 5 批补上报告。只给客户账号：内部账号 403；账号没绑定客户 403 `CLIENT_UNBOUND`；客户已终止或已归档 403 `SERVICE_ENDED`。窗口一律截止到该品牌最近有数据的一天，参数只有 `days`；比率都是 `{value, x, n}`，环比带 `{previous, change_pp, significant, direction, reason}`（与管理端同口径，《技术方案》§9）。对照组只以聚合基线出现，问答明细里没有对照组问题。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -342,7 +347,9 @@ M5 第 3 批已实现除报告外的全部接口。只给客户账号：内部�
 | GET | `/api/client/monitor/trends?brand_id=&days=30` | 趋势：四种指标的日值与 7 日滚动值；`breaks: [{run_date, label}]` 只说「数据口径调整」，不给数据来源、版本与登记说明 |
 | GET | `/api/client/monitor/competitors?brand_id=&days=30` | 竞品排名：`board`（上榜率 x/n、平均名次、Top1 / Top3、排在本品前面的次数）、`by_platform`、`praise` / `criticism`（AI 回答里评价本品的正负面词，带上一窗口计数与上下文）。不带一键转内容任务与问题 id |
 | GET | `/api/client/tracking/articles?brand_id=&days=30` | 自己的文章效果：只含已发布的文章（`article_url`），`{title, url, platform_type, published_at, referenced, cited, cited_with_mention, citation_rate, days_to_referenced, days_to_cited, days_to_mention, daily_cited}`；不区分系统内发布还是外部登记 |
-| GET | `/api/client/reports` · `/{id}` · `/{id}/download` | 复盘报告（M5：只含已发布的；下载限流并审计） |
+| GET | `/api/client/reports?brand_id=` | 已发布的复盘报告：`items: [{id, title, period_start, period_end, published_at, data_as_of}]`，按周期倒序（M5） |
+| GET | `/api/client/reports/{report_id}?brand_id=` | 报告详情：上面的字段 + `content_md`（终稿）+ `view`（图表与数据表：周期与上期、平台、核心指标与环比、按平台拆分、对照组基线、竞品前 5、每日与 7 日滚动的提及率、口径调整日期、本期发布的内容、发文前后效果、被引用的内容）。**不给**模型初稿、下期计划素材、模型输入、校验结果、模型与 prompt 版本、审阅人；未发布的、别的品牌的 404（M5） |
+| GET | `/api/client/reports/{report_id}/download?brand_id=` | 发布时存档的 PPTX 文件字节（M5；下载限流与审计在第 6 批，G-05） |
 
 **绝不暴露**：成本、单价、配额、Provider 信息、系统配置、未发布文章、任何其他客户的数据。检索词图谱默认不开放（商业决策）。
 

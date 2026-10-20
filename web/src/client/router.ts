@@ -12,6 +12,8 @@ const routes: RouteRecordRaw[] = [
   { path: "/answers/:id(\\d+)", name: "answer", component: () => import("./views/AnswerDetailView.vue"), meta: { title: "问答详情" } },
   { path: "/competitors", name: "competitors", component: () => import("./views/CompetitorsView.vue"), meta: { title: "竞品与口碑" } },
   { path: "/articles", name: "articles", component: () => import("./views/ArticlesView.vue"), meta: { title: "内容效果" } },
+  { path: "/reports", name: "reports", component: () => import("./views/ReportsView.vue"), meta: { title: "复盘报告" } },
+  { path: "/reports/:id(\\d+)", name: "report", component: () => import("./views/ReportDetailView.vue"), meta: { title: "复盘报告" } },
   { path: "/:rest(.*)*", redirect: "/" },
 ];
 

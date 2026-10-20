@@ -189,3 +189,38 @@ class AttributionAnalysis(Base):
     cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = created_at_column()
+
+
+class Report(Base):
+    """复盘报告（G-01 / G-02，迁移 007 建表、015 补列）：起草 → 人工改稿 → 已审 → 发布，只有 published 对客户可见。
+    data_snapshot 是起草时算好的全部数字与模型输入，预览、PPT、数字校验、客户端都只读它。"""
+
+    __tablename__ = "report"
+
+    id: Mapped[int] = id_column()
+    workspace_id: Mapped[int] = mapped_column(BigInteger)
+    brand_id: Mapped[int] = mapped_column(BigInteger)
+    title: Mapped[str] = mapped_column(Text)
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    platform_codes: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
+    status: Mapped[str] = mapped_column(Text, server_default="generating")
+    origin: Mapped[str] = mapped_column(Text, server_default="manual")  # manual / scheduled
+    content_md: Mapped[str | None] = mapped_column(Text)  # 终稿（人工改过）
+    draft_md: Mapped[str | None] = mapped_column(Text)  # 模型初稿
+    data_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    data_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pptx_oss_key: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    job_id: Mapped[int | None] = mapped_column(BigInteger)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(BigInteger)
+    reviewed_by: Mapped[int | None] = mapped_column(BigInteger)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    push_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = created_at_column()

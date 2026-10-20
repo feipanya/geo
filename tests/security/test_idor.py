@@ -24,6 +24,7 @@ from app.db.models import (
     Question,
     QuestionCandidate,
     RawAnswer,
+    Report,
 )
 from app.db.session import system_session
 from app.main import app
@@ -97,10 +98,13 @@ def victim(make_workspace):
         s.add_all([task, account])
         s.flush()
         plan = PublishPlan(workspace_id=ws_b, article_id=task.id, account_id=account.id, scheduled_at=utcnow())
-        s.add(plan)
+        report = Report(workspace_id=ws_b, brand_id=brand.id, title="B 的报告", period_start=biz_date(),
+                        period_end=biz_date(), status="published", content_md="## 本期结论\n- B")  # fmt: skip
+        s.add_all([plan, report])
         s.flush()
         ids = {"workspace_id": ws_b, "brand_id": brand.id, "answer_id": answer.id, "article_id": task.id,
-               "account_id": account.id, "plan_id": plan.id, **{k: v.id for k, v in rows.items()}}  # fmt: skip
+               "account_id": account.id, "plan_id": plan.id, "report_id": report.id,
+               **{k: v.id for k, v in rows.items()}}  # fmt: skip
     ids["slot"] = 1
     ids["task_id"] = jobs.create("export", workspace_id=ws_b, created_by=None).public_id
     return ids

@@ -10,7 +10,9 @@
 客户账号访问管理端的那一道在 test_idor.py（遍历全部 /api/admin、/api/system 路由）。
 """
 
+import io
 import re
+import zipfile
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -30,11 +32,15 @@ from app.db.models import (
     PublishPlan,
     Question,
     RawAnswer,
+    Report,
     Workspace,
 )
 from app.db.session import system_session
 from app.main import app
 from app.providers import mock
+from app.services import reports
+from app.services.audit import Actor
+from tests.integration.test_llm_gateway import prompts_synced  # noqa: F401  fixture
 
 RUN = date(2026, 10, 12)  # 与 conftest 的 monitored_brand 同一天
 
@@ -111,11 +117,12 @@ CANARIES = {
     "CORRECTION": "金丝雀校正说明", "CORRECTOR": "canary-corrector", "CONTROL-Q": "金丝雀对照组问题",
     "QUOTA": "987654", "FEE": "13579.24", "COST": "4242.42", "PLAN": "金丝雀套餐", "NOTE": "金丝雀客户备注",
     "CONTACT": "canary-contact", "ALERT": "金丝雀告警", "KB": "金丝雀知识库", "PROVIDER": "mock",
+    "REPORT-DRAFT": "金丝雀草稿报告", "REPORT-FIRST-DRAFT": "金丝雀模型初稿", "B-REPORT": "金丝雀B报告",
 }  # fmt: skip
 
 
 @pytest.fixture
-def world(monitored_brand, make_user):
+def world(monitored_brand, make_user, prompts_synced):  # noqa: F811
     ws_a, brand_a = monitored_brand(questions=(("蛋白粉怎么选", "core"), ("新手增肌吃什么", "core"),
                                                (CANARIES["CONTROL-Q"], "control")))  # fmt: skip
     ws_b, brand_b = monitored_brand(name=CANARIES["B-BRAND"], questions=((CANARIES["B-QUESTION"], "core"),))
@@ -161,6 +168,24 @@ def world(monitored_brand, make_user):
         ids = {"ws_a": ws_a, "ws_b": ws_b, "brand_a": brand_a, "brand_b": brand_b, "answer_a": answer.id,
                "control_answer_a": control_answer.id}  # fmt: skip
         ids["answer_b"] = s.scalar(select(RawAnswer.id).where(RawAnswer.workspace_id == ws_b))
+        draft_report = Report(workspace_id=ws_a, brand_id=brand_a, title=CANARIES["REPORT-DRAFT"], status="draft",
+                              period_start=RUN, period_end=RUN, content_md=CANARIES["REPORT-DRAFT"])  # fmt: skip
+        b_report = Report(workspace_id=ws_b, brand_id=brand_b, title=CANARIES["B-REPORT"], status="published",
+                          period_start=RUN, period_end=RUN, content_md=CANARIES["B-REPORT"])  # fmt: skip
+        s.add_all([draft_report, b_report])
+        s.flush()
+        ids["draft_report_a"], ids["report_b"] = draft_report.id, b_report.id
+    # A 的一份已发布报告：数据快照在埋好金丝雀之后才算。Mock 模型把输入原样写进正文——检索词、未发布标题、
+    # 对照组问题如果混进了模型输入（下期计划素材），就会出现在客户拿到的正文与 PPTX 里
+    started = reports.start(ws_a, brand_a, RUN - timedelta(days=6), RUN, platforms=None, title=None, user_id=None)
+    reports.generate(ws_a, started.report_id)
+    actor = Actor(user_id=corrector.id, email="owner@example.com")
+    with system_session() as s, s.begin():
+        r = s.get(Report, started.report_id)
+        reports.review(s, r, actor)
+        reports.publish(s, r, actor)
+        r.draft_md, r.model, r.prompt_version = CANARIES["REPORT-FIRST-DRAFT"], CANARIES["MODEL"], CANARIES["PROMPT"]
+    ids["report_a"] = started.report_id
     yield ids
     mock.reset()
     with system_session() as s, s.begin():  # 共用一个库：全局性的数据用完清掉
@@ -173,11 +198,11 @@ def _json_get(ops) -> bool:
     return "get" in ops and "application/json" in ops["get"]["responses"].get("200", {}).get("content", {})
 
 
-def _get_all(client, headers, brand_id, answer_id):
+def _get_all(client, headers, brand_id, answer_id, report_id):
     bodies = {}
     for path, ops in app.openapi()["paths"].items():
         if path.startswith("/api/client") and _json_get(ops):
-            url = path.format(answer_id=answer_id)
+            url = path.format(answer_id=answer_id, report_id=report_id)
             params = (
                 {"brand_id": brand_id} if any(p["name"] == "brand_id" for p in ops["get"].get("parameters", [])) else {}
             )
@@ -189,12 +214,14 @@ def _get_all(client, headers, brand_id, answer_id):
 
 def test_canaries_never_reach_client(client, make_user, login, world):
     headers = login(make_user([("client", world["ws_a"])]))
-    bodies = _get_all(client, headers, world["brand_a"], world["answer_a"])
+    bodies = _get_all(client, headers, world["brand_a"], world["answer_a"], world["report_a"])
     assert all(r.status_code == 200 for r in bodies.values()), {k: r.status_code for k, r in bodies.items()}
     page = next(r.json() for (p, _), r in bodies.items() if p == "/api/client/monitor/answers")
     assert page["total"] > 0, "A 客户没有回答数据，金丝雀测试就是空转"
     articles = next(r.json() for (p, _), r in bodies.items() if p == "/api/client/tracking/articles")
     assert [a["title"] for a in articles["items"]] == ["已发布的文章"]  # 草稿、排期中的不在
+    report = next(r.json() for (p, _), r in bodies.items() if p == "/api/client/reports/{report_id}")
+    assert "## 下期计划" in report["content_md"] and report["view"]["metrics"]["answers"] > 0, "报告是空的，测试空转"
     text = "\n".join(r.text for r in bodies.values())
     found = {k: v for k, v in CANARIES.items() if v in text}
     assert not found, f"客户端返回里出现了不该给客户看的内容：{found}"
@@ -209,13 +236,19 @@ def test_client_cannot_reach_other_customer_or_control_answers(client, make_user
             or "brand_id" not in str(ops["get"].get("parameters"))
         ):
             continue
-        r = client.get(path.format(answer_id=world["answer_a"]), headers=headers, params={"brand_id": world["brand_b"]})
+        url = path.format(answer_id=world["answer_a"], report_id=world["report_a"])
+        r = client.get(url, headers=headers, params={"brand_id": world["brand_b"]})
         assert r.status_code == 404, f"别的客户的品牌：{path} → {r.status_code}"
     detail = "/api/client/monitor/answers/{}"
     assert client.get(detail.format(world["answer_b"]), headers=headers,
                       params={"brand_id": world["brand_a"]}).status_code == 404  # fmt: skip
     assert client.get(detail.format(world["control_answer_a"]), headers=headers,
                       params={"brand_id": world["brand_a"]}).status_code == 404  # 对照组是内部基线  # fmt: skip
+    for report_id in (world["draft_report_a"], world["report_b"]):  # 未发布的、别的客户的报告
+        for suffix in ("", "/download"):
+            r = client.get(f"/api/client/reports/{report_id}{suffix}", headers=headers,
+                           params={"brand_id": world["brand_a"]})  # fmt: skip
+            assert r.status_code == 404, f"报告 {report_id}{suffix} → {r.status_code}"
 
 
 @pytest.mark.parametrize("role", ["owner", "operator", "reviewer"])
@@ -225,7 +258,7 @@ def test_internal_accounts_are_kept_out_of_client_api(client, make_workspace, ma
     headers = login(user)
     for path in app.openapi()["paths"]:
         if path.startswith("/api/client"):
-            r = client.get(path.format(answer_id=1), headers=headers, params={"brand_id": 1})
+            r = client.get(path.format(answer_id=1, report_id=1), headers=headers, params={"brand_id": 1})
             assert r.status_code == 403, f"{role}: {path} → {r.status_code}"
 
 
@@ -248,3 +281,32 @@ def test_unbound_or_ended_client_is_forbidden(client, make_workspace, make_user,
     unbound = make_user([], user_type="client")
     r = client.get("/api/client/me", headers=login(unbound))
     assert r.status_code == 403 and r.json()["code"] == "CLIENT_UNBOUND"
+
+
+def _parts(blob: bytes, prefix: str = "") -> dict[str, str]:
+    """PPTX 解包后的每个部件（图表内嵌的数据表也是一个压缩包，同样展开）。"""
+    out = {}
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        for name in z.namelist():
+            data = z.read(name)
+            if name.endswith(".xlsx"):
+                out |= _parts(data, f"{prefix}{name}:")
+            else:
+                out[prefix + name] = data.decode("utf-8", "ignore")
+    return out
+
+
+def test_downloaded_report_has_no_canaries_or_tool_traces(client, make_user, login, world):
+    headers = login(make_user([("client", world["ws_a"])]))
+    r = client.get(f"/api/client/reports/{world['report_a']}/download", headers=headers,
+                   params={"brand_id": world["brand_a"]})  # fmt: skip
+    assert r.status_code == 200
+    parts = _parts(r.content)
+    assert any(":xl/" in name for name in parts), "没有图表内嵌的数据表，测试没覆盖到"
+    found = {(k, name) for name, text in parts.items() for k, v in CANARIES.items() if v in text}
+    assert not found, f"下载的报告里出现了不该给客户看的内容：{found}"
+    # 生成工具的痕迹：python-pptx 默认的文件属性、系统名与模型名（只看文字，XML 标签名里有 prstGeom 之类）
+    raw = "\n".join(parts.values())
+    assert not re.search(r"python-pptx|Canny|XlsxWriter", raw, re.I)
+    text = "\n".join(re.findall(r"<a:t>([^<]*)</a:t>", raw))
+    assert "乐朋塔" in text and not re.search(r"GEO|模力|Claude|Anthropic|运营后台", text)

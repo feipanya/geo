@@ -28,11 +28,12 @@ def _run(job_id: int, fn, done) -> None:
     预期内的失败（模型没配或调用失败、输出不合格、对象已不存在）只记到任务上给用户看；
     意外异常照样抛出，进 Worker 日志与 Sentry。"""
     from app.services.articles.generation import GenerationError
+    from app.services.reports import ReportError
 
     jobs.mark_running(job_id)
     try:
         result = fn()
-    except (LLMError, GenerationError, LookupError) as exc:
+    except (LLMError, GenerationError, ReportError, LookupError) as exc:
         jobs.fail(job_id, str(exc))
         return
     except Exception as exc:
@@ -86,3 +87,12 @@ def check_article(job_id: int, workspace_id: int, article_id: int) -> None:
 
     _run(job_id, lambda: checks.run(workspace_id, article_id),
          lambda r: {"article_id": article_id, "complete": r.complete, "overall": r.overall})  # fmt: skip
+
+
+@celery.task(name="content.generate_report")
+def generate_report(job_id: int, workspace_id: int, report_id: int) -> None:
+    """复盘报告起草（G-01）：算数据快照 → 调用模型 → 写初稿。失败时报告记 failed 与原因。"""
+    from app.services import reports
+
+    _run(job_id, lambda: reports.generate(workspace_id, report_id),
+         lambda r: {"report_id": r.report_id, "chars": r.chars})  # fmt: skip

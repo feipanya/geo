@@ -117,6 +117,8 @@ def _output(task: str, req: LLMRequest) -> str:
         }, ensure_ascii=False)  # fmt: skip
     if task == "article_gen":
         return _article(variables)
+    if task == "report":
+        return _report(variables)
     if task == "direction":
         brand = str(variables.get("brand_name") or "品牌")
         return "根据搜索结果整理如下：\n" + json.dumps({
@@ -180,3 +182,18 @@ def _article(v: dict[str, Any]) -> str:
         body += ["", para * 3]
     alt = "\n".join(f"{n}. （模拟）{kws[0]}备选标题 {n}" for n in (1, 2, 3))
     return f"# {kws[0]}：（模拟）{q}\n\n" + "\n".join(body) + f"\n\n---\n备选标题：\n{alt}\n"
+
+
+def _report(v: dict[str, Any]) -> str:
+    """确定性的复盘报告：四个二级标题，内容原样取自输入（数字校验应当全部通过；输入里混进了不该给客户看的
+    素材，就会原样出现在正文里——零泄露测试靠这一点）。"""
+
+    def items(name: str) -> list[str]:
+        return [f"- {line.removeprefix('- ')}" for line in str(v.get(name) or "").splitlines() if line.strip()]
+
+    return "\n".join([
+        "以下是本期复盘：", "## 本期结论", f"- （模拟）{v.get('brand_name')} 本期数据如下", *items("metrics"),
+        "## 本期做了什么", *items("actions"),
+        "## 效果与归因", *items("control_baseline"), *items("effects"), *items("cited_articles"),
+        "## 下期计划", *items("next_plan"),
+    ]) + "\n"  # fmt: skip

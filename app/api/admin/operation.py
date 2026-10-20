@@ -27,6 +27,7 @@ from app.db.models import (
     MonitorConfig,
     OwnedDomain,
     Question,
+    Report,
 )
 from app.services import analysis, competition, jobs, metrics, operation
 from app.services.metrics import Filters
@@ -507,6 +508,8 @@ def workspace_overview(access: CanView, days: int = Query(default=7, ge=1, le=30
         )
     ) or 0  # fmt: skip
     tracked = s.scalar(select(func.count()).select_from(ArticleUrl)) or 0
+    last_report = s.scalar(select(func.max(Report.published_at)).where(Report.status == "published"))
+    drafts = s.scalar(select(func.count()).select_from(Report).where(Report.status.in_(("draft", "reviewed")))) or 0
     questions = sum(by_tier.values())
     fresh = latest_all is not None and (today - latest_all).days <= 2
     steps = [
@@ -522,7 +525,9 @@ def workspace_overview(access: CanView, days: int = Query(default=7, ge=1, le=30
              detail=f"近 7 天建了 {tasks_7d} 个内容任务" if tasks_7d else "近 7 天还没从诊断建过内容任务"),
         Step(key="tracking", title="⑥ 发布与回流追踪", status="done" if tracked else "todo", route="tracking",
              detail=f"{tracked} 篇文章在追踪" if tracked else "还没有登记已发布的文章"),
-        Step(key="report", title="⑦ 复盘报告", status="later", route=None, detail="复盘报告随 M5 上线"),
+        Step(key="report", title="⑦ 复盘报告", status="done" if last_report else "todo", route="reports",
+             detail=(f"最近一次发布 {biz_date(last_report)}" if last_report else "还没有发布过复盘报告")
+             + (f"；{drafts} 份待审阅或待发布" if drafts else "")),
     ]  # fmt: skip
     return WorkspaceOverviewOut(
         workspace_id=access.workspace_id, window=WindowOut(start=today - timedelta(days=days - 1), end=today),

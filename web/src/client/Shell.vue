@@ -24,11 +24,14 @@ const NAV = [
   { name: "answers", label: "问答明细" },
   { name: "competitors", label: "竞品与口碑" },
   { name: "articles", label: "内容效果" },
+  { name: "reports", label: "复盘报告" },
 ];
 
 function switchBrand(ev: Event) {
   chooseBrand(Number((ev.target as HTMLSelectElement).value)); // 各页面把当前品牌当依赖，切换后自动重新取数
-  if (router.currentRoute.value.name === "answer") void router.replace({ name: "answers" }); // 单条回答属于原来的品牌
+  const name = router.currentRoute.value.name; // 单条回答、单份报告属于原来的品牌
+  if (name === "answer") void router.replace({ name: "answers" });
+  else if (name === "report") void router.replace({ name: "reports" });
 }
 async function logout() {
   await signOut();
@@ -38,7 +41,7 @@ async function logout() {
 
 <template>
   <div class="client">
-    <header class="top">
+    <header class="top no-print">
       <div class="mark">
         <img v-if="logo" :src="logo" alt="" class="logo" />
         <span class="name">{{ ctx.me?.delivery.name }}</span>
@@ -51,7 +54,7 @@ async function logout() {
         <button class="link" :title="ctx.me?.email" @click="logout">退出</button>
       </div>
     </header>
-    <nav class="tabs nav" aria-label="页面">
+    <nav class="tabs nav no-print" aria-label="页面">
       <RouterLink v-for="n in NAV" :key="n.name" v-slot="{ href, navigate, isActive }" :to="{ name: n.name }" custom>
         <a :href="href" :class="{ on: isActive }" :aria-current="isActive ? 'page' : undefined" @click="navigate">{{ n.label }}</a>
       </RouterLink>

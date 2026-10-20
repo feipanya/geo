@@ -78,6 +78,13 @@ export function canCreateTasks(wsId: number): boolean {
   return roles.includes("owner") || roles.includes("operator");
 }
 
+/** 能否审核（后端 REVIEW_ARTICLE：owner / reviewer）：文章审核与复盘报告的「标记已审」。 */
+export function canReview(wsId: number): boolean {
+  if (session.me?.is_owner) return true;
+  const roles = workspaceById(wsId)?.roles ?? [];
+  return roles.includes("owner") || roles.includes("reviewer");
+}
+
 /** 能否改知识库与品牌口径（后端 EDIT_KNOWLEDGE：owner / operator）。审核员与客户只读。 */
 export function canEditKnowledge(wsId: number): boolean {
   return canCreateTasks(wsId);

@@ -51,6 +51,8 @@ const routes: RouteRecordRaw[] = [
   brand("publish", "publish", () => import("./views/PublishView.vue"), "发布排期"),
   brand("direction", "direction", () => import("./views/DirectionView.vue"), "方向分析"),
   brand("lexicon", "lexicon", () => import("./views/LexiconView.vue"), "核心词与扩展"),
+  brand("reports", "reports", () => import("./views/ReportsView.vue"), "复盘报告"),
+  brand("reports/:id(\\d+)", "report", () => import("./views/ReportEditorView.vue"), "复盘报告编辑"),
   { path: "/:rest(.*)*", redirect: "/" },
 ];
 

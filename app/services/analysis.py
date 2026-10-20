@@ -10,6 +10,7 @@
 这样四个象限互斥且完整，任何一条回答都只落在一个格子里。
 """
 
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -17,7 +18,7 @@ from sqlalchemy import and_, case, func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.timeutil import BIZ_TZ
-from app.db.models import AnswerReference, ArticleUrl, Brand, BrandAlias, Competitor, CompetitorAlias, Question
+from app.db.models import AnswerReference, Article, ArticleUrl, Brand, BrandAlias, Competitor, CompetitorAlias, Question
 from app.services.metrics import AE, answer_effective, ratio
 
 QUADRANTS = ("ideal", "cited_no_brand", "found_not_cited", "not_found")
@@ -131,6 +132,52 @@ def keyword_rows(s: Session, f) -> list:
     if f.platforms:
         params["platforms"] = list(f.platforms)
     return s.execute(text(sql), params).all()
+
+
+@dataclass(frozen=True)
+class KeywordGapStat:
+    keyword: str
+    occurrence: int  # 出现次数（一条回答里出现多次各算一次）
+    answers: int
+    platforms: list[str]
+    question_ids: list[int]
+
+
+def keyword_gaps(s: Session, f, min_occurrence: int = 2) -> tuple[list[KeywordGapStat], int]:
+    """E-03 覆盖缺口：模型用这个词搜索时信源里从没出现过我的内容，且没有文章以它为目标词或在标题里包含它。
+    返回 (按出现次数排的缺口, 已覆盖的检索词数)。"""
+    occurrence: Counter[str] = Counter()
+    answers: dict[str, set[int]] = defaultdict(set)
+    plats: dict[str, set[str]] = defaultdict(set)
+    qids: dict[str, set[int]] = defaultdict(set)
+    own_hit: set[str] = set()
+    for r in keyword_rows(s, f):
+        occurrence[r.keyword] += 1
+        answers[r.keyword].add(r.answer_id)
+        plats[r.keyword].add(r.platform_code)
+        qids[r.keyword].add(r.question_id)
+        if r.has_own:
+            own_hit.add(r.keyword)
+    covered = own_hit | _targeted_keywords(s, f.brand_id, set(occurrence))
+    gaps = [
+        KeywordGapStat(keyword=k, occurrence=n, answers=len(answers[k]), platforms=sorted(plats[k]),
+                       question_ids=sorted(qids[k]))
+        for k, n in occurrence.most_common()
+        if k not in covered and n >= min_occurrence
+    ]  # fmt: skip
+    return gaps, len(covered & set(occurrence))
+
+
+def _targeted_keywords(s: Session, brand_id: int, keywords: set[str]) -> set[str]:
+    rows = s.execute(
+        select(Article.title, Article.target_keywords).where(Article.brand_id == brand_id, Article.deleted_at.is_(None))
+    ).all()
+    hit: set[str] = set()
+    for title, targets in rows:
+        lowered_title = (title or "").lower()
+        target_set = {t.strip().lower() for t in targets or ()}
+        hit |= {k for k in keywords if k in target_set or k in lowered_title}
+    return hit
 
 
 # ---- E-11 作品引用追踪 -----------------------------------------------------------

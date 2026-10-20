@@ -37,6 +37,9 @@ class Action(StrEnum):
     SESSIONS_REVOKED = "sessions_revoked"
     MONITOR_RUN_NOW = "monitor_run_now"
     ALERT_TEST = "alert_test"
+    REPORT_REVIEW = "report_review"  # 复盘报告（M5）：标记已审 / 发布 / 撤回发布
+    REPORT_PUBLISH = "report_publish"
+    REPORT_WITHDRAW = "report_withdraw"
 
 
 @dataclass(frozen=True)

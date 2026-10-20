@@ -180,3 +180,20 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
   .grid-3 { grid-template-columns: 1fr; }
   .table-wrap table.data { min-width: 560px; }
 }
+
+/* 打印（复盘报告「下载 PDF」= 浏览器打印另存，M5 口径 1）：一律用浅色令牌——暗色主题下打印出来是白纸浅字；
+   页头、侧栏、按钮等标了 .no-print 的不打印。:root 叠三次是为了压过暗色主题的选择器 */
+@media print {
+  :root:root:root {
+    color-scheme: light;
+    --page: #ffffff; --surface: #ffffff; --surface-2: #f3f2ee;
+    --ink: #0b0b0b; --ink-2: #52514e; --muted: #6d6b66; --grid: #e1e0d9; --axis: #c3c2b7;
+    --border: rgba(11, 11, 11, 0.12); --accent: #2a78d6; --accent-wash: rgba(42, 120, 214, 0.1); --deemph: #c3c2b7;
+  }
+  .no-print { display: none !important; }
+  body { background: var(--page); }
+  .card { break-inside: avoid; }
+  .table-wrap { overflow: visible; }
+  table.data th { position: static; }
+  a { color: inherit; text-decoration: none; }
+}

@@ -1491,6 +1491,145 @@ export interface paths {
         patch: operations["update_question_api_admin_workspaces__workspace_id__brands__brand_id__questions__question_id__patch"];
         trace?: never;
     };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reports */
+        get: operations["list_reports_api_admin_workspaces__workspace_id__brands__brand_id__reports_get"];
+        put?: never;
+        /**
+         * Create Report
+         * @description 会产生费用（调用模型一次）。数据快照在任务里算。
+         */
+        post: operations["create_report_api_admin_workspaces__workspace_id__brands__brand_id__reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Report
+         * @description 已审的改稿退回草稿；已发布的不能改（409，要改先撤回）。
+         */
+        patch: operations["update_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Report
+         * @description 已发布的给存档的那一份；其余按当前稿现生成。PDF 由预览页的浏览器打印另存（口径 1）。
+         */
+        get: operations["download_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Report
+         * @description 须已审。发布即客户可见；同一周期之前发布的版本自动撤回。PPTX 在这一刻生成并存档。
+         */
+        post: operations["publish_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate Report
+         * @description 同一周期、同样的平台与标题重新起草，生成新版本；旧版本原样留着。
+         */
+        post: operations["regenerate_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Report */
+        post: operations["review_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Report
+         * @description 撤回后客户看不到；回到「已审」，可以改稿（改了退回草稿）或再次发布。
+         */
+        post: operations["withdraw_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/search-keywords/gaps": {
         parameters: {
             query?: never;
@@ -1978,6 +2117,60 @@ export interface paths {
          * @description 首页一次拿全（I-01）：近 7 天对比前 7 天 + 近 30 天趋势。
          */
         get: operations["overview_api_client_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reports */
+        get: operations["list_reports_api_client_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report Detail */
+        get: operations["report_detail_api_client_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/reports/{report_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Report
+         * @description 发布时存下的那一份 PPTX（客户拿到的与发布时审过的一致）。限流与审计在 G-05。
+         */
+        get: operations["download_report_api_client_reports__report_id__download_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4510,6 +4703,277 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** ClientReportAction */
+        ClientReportAction: {
+            /** Platform Type */
+            platform_type: string | null;
+            /**
+             * Published
+             * Format: date
+             */
+            published: string;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string;
+        };
+        /** ClientReportCited */
+        ClientReportCited: {
+            /** Cited */
+            cited: number;
+            /** Cited With Mention */
+            cited_with_mention: number;
+            /** Referenced */
+            referenced: number;
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string;
+        };
+        /** ClientReportCompetitor */
+        ClientReportCompetitor: {
+            appearance: components["schemas"]["ClientRate"];
+            /** Avg Rank */
+            avg_rank: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "own" | "competitor" | "other";
+            /** Name */
+            name: string;
+            /** Top1 */
+            top1: number;
+            /** Top3 */
+            top3: number;
+        };
+        /** ClientReportControl */
+        ClientReportControl: {
+            /** Answers */
+            answers: number;
+            /** Avg Rank */
+            avg_rank: number | null;
+            /** Change Pp */
+            change_pp: number | null;
+            /** Code */
+            code: string;
+            /** Incomplete */
+            incomplete: boolean;
+            mention_rate: components["schemas"]["ClientRate"];
+            /** Name */
+            name: string;
+            negative_rate: components["schemas"]["ClientRate"];
+            previous_mention_rate: components["schemas"]["ClientRate"];
+            top3_rate: components["schemas"]["ClientRate"];
+        };
+        /** ClientReportDetail */
+        ClientReportDetail: {
+            /** Content Md */
+            content_md: string;
+            /** Data As Of */
+            data_as_of: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /** Published At */
+            published_at: string | null;
+            /** Title */
+            title: string;
+            view: components["schemas"]["ClientReportView"] | null;
+        };
+        /** ClientReportEffect */
+        ClientReportEffect: {
+            after: components["schemas"]["ClientRate"];
+            before: components["schemas"]["ClientRate"];
+            /** Change Pp */
+            change_pp: number | null;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "low";
+            /** Control Change Pp */
+            control_change_pp: number | null;
+            /** Net Change Pp */
+            net_change_pp: number | null;
+            /** Observed Days */
+            observed_days: number;
+            /**
+             * Published
+             * Format: date
+             */
+            published: string;
+            /** Reasons */
+            reasons: string[];
+            /** Title */
+            title: string | null;
+            /** Url */
+            url: string;
+        };
+        /** ClientReportItem */
+        ClientReportItem: {
+            /** Data As Of */
+            data_as_of: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /** Published At */
+            published_at: string | null;
+            /** Title */
+            title: string;
+        };
+        /** ClientReportList */
+        ClientReportList: {
+            /** Items */
+            items: components["schemas"]["ClientReportItem"][];
+        };
+        /** ClientReportMetrics */
+        ClientReportMetrics: {
+            /** Answers */
+            answers: number;
+            avg_rank: components["schemas"]["ClientReportRank"];
+            /** Incomplete */
+            incomplete: boolean;
+            /** Previous Answers */
+            previous_answers: number;
+            /** Rates */
+            rates: {
+                [key: string]: components["schemas"]["ClientReportRate"];
+            };
+            /** Sentiment */
+            sentiment: {
+                [key: string]: components["schemas"]["ClientRate"];
+            };
+        };
+        /** ClientReportPeriod */
+        ClientReportPeriod: {
+            /**
+             * Days
+             * @default 0
+             */
+            days: number;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /** ClientReportPlatform */
+        ClientReportPlatform: {
+            /** Answers */
+            answers: number;
+            /** Avg Rank */
+            avg_rank: number | null;
+            /** Code */
+            code: string;
+            /** Incomplete */
+            incomplete: boolean;
+            mention_rate: components["schemas"]["ClientRate"];
+            /** Name */
+            name: string;
+            negative_rate: components["schemas"]["ClientRate"];
+            top3_rate: components["schemas"]["ClientRate"];
+        };
+        /** ClientReportPlatformName */
+        ClientReportPlatformName: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** ClientReportRank */
+        ClientReportRank: {
+            /** N */
+            n: number;
+            /** Previous */
+            previous: number | null;
+            /** Value */
+            value: number | null;
+        };
+        /** ClientReportRate */
+        ClientReportRate: {
+            /** Change Pp */
+            change_pp: number | null;
+            /** Direction */
+            direction: ("up" | "down") | null;
+            /** Label */
+            label: string;
+            /** N */
+            n: number;
+            previous: components["schemas"]["ClientRate"];
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "significant" | "within_noise" | "insufficient_samples" | "no_data";
+            /** Significant */
+            significant: boolean;
+            /** Value */
+            value: number | null;
+            /** X */
+            x: number;
+        };
+        /** ClientReportTrendPoint */
+        ClientReportTrendPoint: {
+            /** Answers */
+            answers: number;
+            mention_rate: components["schemas"]["ClientRate"];
+            rolling_mention_rate: components["schemas"]["ClientRate"];
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+        };
+        /**
+         * ClientReportView
+         * @description 报告里的图表与数据表（只读快照）。
+         */
+        ClientReportView: {
+            /** Actions */
+            actions: components["schemas"]["ClientReportAction"][];
+            /** Breaks */
+            breaks: string[];
+            /** By Platform */
+            by_platform: components["schemas"]["ClientReportPlatform"][];
+            /** Cited */
+            cited: components["schemas"]["ClientReportCited"][];
+            /** Competitors */
+            competitors: components["schemas"]["ClientReportCompetitor"][];
+            control: components["schemas"]["ClientReportControl"] | null;
+            /** Effects */
+            effects: components["schemas"]["ClientReportEffect"][];
+            metrics: components["schemas"]["ClientReportMetrics"];
+            period: components["schemas"]["ClientReportPeriod"];
+            /** Platforms */
+            platforms: components["schemas"]["ClientReportPlatformName"][];
+            previous_period: components["schemas"]["ClientReportPeriod"];
+            /** Trend */
+            trend: components["schemas"]["ClientReportTrendPoint"][];
+        };
         /** ClientTrendBreak */
         ClientTrendBreak: {
             /** Label */
@@ -6236,6 +6700,13 @@ export interface components {
             /** Too Close */
             too_close: boolean;
         };
+        /** NumberFlag */
+        NumberFlag: {
+            /** Context */
+            context: string;
+            /** Value */
+            value: string;
+        };
         /** OperationDetail */
         OperationDetail: {
             /** Answers */
@@ -7113,6 +7584,218 @@ export interface components {
             /** Reject Reason */
             reject_reason?: string | null;
         };
+        /**
+         * ReportChecksOut
+         * @description 标给审阅人看，不自动拒绝。numbers：正文里在模型输入中找不到出处的数字；traces：工具、供应商、模型名称。
+         */
+        ReportChecksOut: {
+            /** Numbers */
+            numbers: components["schemas"]["NumberFlag"][];
+            /** Traces */
+            traces: components["schemas"]["TraceFlag"][];
+        };
+        /** ReportCreateIn */
+        ReportCreateIn: {
+            /**
+             * Period End
+             * Format: date
+             * @description 不能晚于今天；周期不超过 92 天
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Platforms
+             * @description 只看这些平台；不传 = 全部
+             */
+            platforms?: string[] | null;
+            /**
+             * Title
+             * @description 不传则按品牌与周期生成
+             */
+            title?: string | null;
+        };
+        /** ReportDetailOut */
+        ReportDetailOut: {
+            /** Brand Name */
+            brand_name: string;
+            checks: components["schemas"]["ReportChecksOut"] | null;
+            /** Content Md */
+            content_md: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Data As Of */
+            data_as_of: string | null;
+            /**
+             * Delivery Name
+             * @description 交付品牌（白标）：预览与 PPTX 页脚用它，与客户看到的一致
+             */
+            delivery_name: string;
+            /**
+             * Draft Md
+             * @description 模型初稿；与终稿对比就是审阅人的修改量
+             */
+            draft_md: string | null;
+            /** Error */
+            error: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Llm Inputs
+             * @description 本次起草的模型输入；数字校验以它为准
+             */
+            llm_inputs: {
+                [key: string]: string | null;
+            } | null;
+            /** Model */
+            model: string | null;
+            /**
+             * Next Plan
+             * @description 下期计划素材：只给模型与审阅人，不进客户端
+             */
+            next_plan: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "manual" | "scheduled";
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /** Platforms */
+            platforms: string[] | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "generating" | "draft" | "reviewed" | "published" | "failed";
+            /**
+             * Task Id
+             * @description 起草中时的异步任务，轮询 /api/admin/tasks/{task_id}
+             */
+            task_id: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+            /**
+             * Versions
+             * @description 同一周期的全部版本
+             */
+            versions: components["schemas"]["ReportVersion"][];
+            /** @description 图表与数据表（与客户端同一份） */
+            view: components["schemas"]["ClientReportView"] | null;
+        };
+        /** ReportItem */
+        ReportItem: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Error */
+            error: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "manual" | "scheduled";
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /** Platforms */
+            platforms: string[] | null;
+            /** Published At */
+            published_at: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "generating" | "draft" | "reviewed" | "published" | "failed";
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /** ReportListOut */
+        ReportListOut: {
+            /** Items */
+            items: components["schemas"]["ReportItem"][];
+        };
+        /** ReportPatchIn */
+        ReportPatchIn: {
+            /** Content Md */
+            content_md?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** ReportStartedOut */
+        ReportStartedOut: {
+            /** Report Id */
+            report_id: number;
+            /** Task Id */
+            task_id: string;
+        };
+        /** ReportVersion */
+        ReportVersion: {
+            /** Id */
+            id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "generating" | "draft" | "reviewed" | "published" | "failed";
+            /** Version */
+            version: number;
+        };
         /** ResolveIn */
         ResolveIn: {
             /**
@@ -7528,6 +8211,13 @@ export interface components {
             title: string | null;
             /** Url */
             url: string | null;
+        };
+        /** TraceFlag */
+        TraceFlag: {
+            /** Context */
+            context: string;
+            /** Word */
+            word: string;
         };
         /** TrackedArticleDetail */
         TrackedArticleDetail: {
@@ -11360,6 +12050,311 @@ export interface operations {
             };
         };
     };
+    list_reports_api_admin_workspaces__workspace_id__brands__brand_id__reports_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_report_api_admin_workspaces__workspace_id__brands__brand_id__reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportStartedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                report_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                report_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__download_get: {
+        parameters: {
+            query?: {
+                format?: "pptx";
+            };
+            header?: never;
+            path: {
+                brand_id: number;
+                report_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                report_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regenerate_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                report_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportStartedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                report_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                report_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     keyword_gaps_api_admin_workspaces__workspace_id__brands__brand_id__search_keywords_gaps_get: {
         parameters: {
             query?: {
@@ -12314,6 +13309,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClientOverviewOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports_api_client_reports_get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientReportList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_detail_api_client_reports__report_id__get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+            };
+            header?: never;
+            path: {
+                report_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientReportDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_report_api_client_reports__report_id__download_get: {
+        parameters: {
+            query: {
+                /** @description 本客户的品牌 id */
+                brand_id: number;
+            };
+            header?: never;
+            path: {
+                report_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
