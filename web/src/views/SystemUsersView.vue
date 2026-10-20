@@ -4,6 +4,7 @@
 import { computed, reactive, ref } from "vue";
 import { ApiError, api, unwrap, type Schemas } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
+import ExportLimitsCard from "../components/ExportLimitsCard.vue";
 import { useAsync } from "../lib/async";
 import { copyText } from "../lib/files";
 import { dateTime } from "../lib/format";
@@ -191,6 +192,7 @@ const isMe = (u: User) => u.id === session.me?.id;
         <p v-else class="muted small">没有待接受的邀请</p>
       </AsyncState>
     </div>
+    <ExportLimitsCard style="margin-top: 12px" />
   </div>
 </template>
 

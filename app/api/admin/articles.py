@@ -16,13 +16,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.api.admin.common import brand_or_404
-from app.api.deps import WorkspaceAccess, require
+from app.api.deps import ActorDep, WorkspaceAccess, require
 from app.core import images
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from app.core.storage import get_storage
 from app.core.timeutil import biz_date, utcnow
 from app.db.models import AppUser, Article, ArticleReview, ArticleRevision, ArticleUrl, Question
-from app.services import effect, jobs
+from app.services import effect, exports, jobs
 from app.services.articles import checks, generation, markdown
 from app.services.permissions import Perm, allowed
 
@@ -564,10 +564,11 @@ class ExportOut(BaseModel):
 
 @router.get("/{article_id}/export", response_model=ExportOut)
 def export_article(
-    access: CanRead, brand_id: BrandId, article_id: ArticleId,
+    access: CanRead, actor: ActorDep, brand_id: BrandId, article_id: ArticleId,
     format: Literal["docx", "markdown", "text", "wechat"] = "docx",
 ) -> Response | ExportOut:  # fmt: skip
-    """docx 直接下载（文件名只用 ASCII，部分环境下中文文件名会被换成 download）；其余返回文本供复制。"""
+    """docx 直接下载（文件名只用 ASCII，部分环境下中文文件名会被换成 download）；其余返回文本供复制。
+    只有 docx 算一次导出（G-05，每个业务日有上限）：复制用的文本本来就在页面上。"""
     brand_or_404(access, brand_id)
     a = _article_or_404(access, brand_id, article_id)
     if not a.body:
@@ -578,6 +579,8 @@ def export_article(
         return ExportOut(format=format, content=markdown.to_text(a.title, a.body))
     if format == "wechat":
         return ExportOut(format=format, content=markdown.to_wechat_html(a.title, a.body))
+    exports.consume(actor, user_type=access.user.user_type, is_owner=access.user.is_owner, kind="article_docx",
+                    workspace_id=access.workspace_id, object_type="article", object_id=a.id)  # fmt: skip
     storage = get_storage()
     images = {i["slot"]: storage.read(i["oss_key"]) for i in a.images or [] if i.get("oss_key")}
     data = markdown.to_docx(a.title, a.body, images)

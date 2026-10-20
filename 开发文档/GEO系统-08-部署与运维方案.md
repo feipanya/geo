@@ -321,7 +321,7 @@ maxmemory 1gb
 | **月度分区创建** | 每月 25 日（**失败告警 critical**；用迁移角色执行，不能用 `geo_app`） | `create-partitions`（`..._CREATE_PARTITIONS`） |
 | 计划发布提醒 | 每 10 分钟 | `publish-reminders`（`..._PUBLISH_REMINDERS`）：到点的排期推一次提醒（企微 / 飞书，同一条只推一次）；过点 24 小时还没回填链接的再推一次并进总览待办。半自动发布不由系统代发，只提醒（M4）。先用条件 UPDATE 认领再推送，重叠执行不会重复推；`--workspace <id>` 只处理一个客户 |
 | 告警推送失败重推 | 每 10 分钟 | `retry-alerts`（`..._RETRY_ALERTS`）：high / critical 级、全部渠道都没推成功的告警重推，最多 3 次（M5） |
-| 定时起草复盘报告 | 每天 06:30 | `schedule-reports`（`..._SCHEDULE_REPORTS`）：按客户的报告周期，每周一起草上周、每月 1 日起草上月；**只起草不发布、不推送**，起草完提醒你审阅（M5） |
+| 定时起草复盘报告 | 每天 06:30 | `schedule-reports`（`..._SCHEDULE_REPORTS`）：按客户的报告周期（「交付与白标」页设置），最近一个完整周期（上周一至周日 / 上个月）还没有报告的品牌就起草——所以周一起草上周、1 日起草上月，漏跑一天第二天补上，重复跑不会多起草；**只起草不发布、不推送**，起草完给我们自己的告警渠道发一条「待审阅」提醒（M5） |
 | 日志清理 | 每周（logrotate 留 7 天） | 系统 logrotate |
 
 > 入队、轮询这些命令只负责**投递**，真正的提交、轮询、拉取、截图转存都在 Worker 里执行。Worker 没起来时命令照样成功，但任务会堆在队列里——每天早上看「今日任务进度」与 pending 超时数（《运维手册》§1）。
@@ -360,7 +360,7 @@ maxmemory 1gb
 - [ ] **大模型（M3）**：`.env` 配 `ANTHROPIC_API_KEY`（或国内模型的 `LLM_OPENAI_COMPAT`），生产环境不能用 Mock（配成 mock 启动即失败）；部署后 `python -m app.cli sync-prompts` 导入 prompt 基线、`python -m app.cli llm-smoke` 冒烟（每个路由各调一次，打印模型、耗时、token 与成本；会产生极少量费用）。`system_setting.llm_prices` 里的汇率按实际修正
 - [ ] **向量检索（M4）**：`LLM_OPENAI_COMPAT` 里加一个 embedding 服务的配置（推荐百炼，配置名用 `bailian`，地址填百炼的 OpenAI 兼容地址），`.env` 设 `EMBEDDING_PROVIDER=bailian`、`EMBEDDING_MODEL=text-embedding-v3`。不配也能用，知识库检索退化为关键词匹配。配好后跑 `llm-smoke`（含一次 embedding 调用），再跑 `python -m app.cli reembed` 给已有知识库补向量。`llm_prices` 里 embedding 的配置名与模型要与这里一致，否则成本记不上
 - [ ] **联网搜索（M4）**：方向分析用 Claude 的服务端联网搜索，Anthropic 控制台的组织设置里有联网搜索的开关，确认它处于启用状态（被关闭时方向分析会失败并提示原因）；按次计费，每次分析最多 5 次
-- [ ] **告警与报告推送（M5）**：飞书机器人开了签名校验的，`.env` 配 `ALERT_FEISHU_SECRET`；邮件渠道配 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`、`SMTP_TLS`（`ssl` 或 `starttls`）与 `ALERT_EMAIL_TO`（我们自己收告警的邮箱）。配好后 `python -m app.cli alert-test` 逐个渠道发测试消息，返回里看到每个渠道 `ok` 才算通；再停掉一个计划任务，确认外部心跳服务发出告警（《运维手册》告警链路实测清单）。客户侧的群机器人与邮箱在管理端按客户配置，不放 `.env`；推送里的登录链接用 `PUBLIC_BASE_URL`。**M5 之前的版本会把 webhook 完整地址写进日志**：已配过 webhook 的服务器换一个新机器人地址并清理旧日志（《运维手册》§3.15）
+- [ ] **告警与报告推送（M5）**：飞书机器人开了签名校验的，`.env` 配 `ALERT_FEISHU_SECRET`；邮件渠道配 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`、`SMTP_TLS`（`ssl` 或 `starttls`）与 `ALERT_EMAIL_TO`（我们自己收告警的邮箱）。配好后 `python -m app.cli alert-test` 逐个渠道发测试消息，返回里看到每个渠道 `ok` 才算通；再停掉一个计划任务，确认外部心跳服务发出告警（《运维手册》告警链路实测清单）。客户侧的群机器人与邮箱在管理端按客户配置，不放 `.env`；推送里的登录链接用 `PUBLIC_BASE_URL`。**`SMTP_FROM` 的显示名会出现在客户的收件箱里**（报告推送与告警共用一个发件人）：写成交付品牌或中性名称，不写系统名。**M5 之前的版本会把 webhook 完整地址写进日志**：已配过 webhook 的服务器换一个新机器人地址并清理旧日志（《运维手册》§3.15）
 - [ ] 定期检查宝塔面板安全更新
 
 ---

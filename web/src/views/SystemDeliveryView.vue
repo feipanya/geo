@@ -78,6 +78,53 @@ function uploadLogo(o: Schemas["DeliveryOverrideOut"], ev: Event) {
 function removeLogo(o: Schemas["DeliveryOverrideOut"]) {
   act(() => unwrap(api.DELETE("/api/system/workspaces/{ws_id}/delivery/logo", { params: { path: { ws_id: o.workspace_id } } })), `「${o.workspace_name}」沿用全局 logo`);
 }
+
+// 报告周期与客户推送渠道（G-06）：地址与密钥加密存、不回显——输入框留空 = 不改，勾「清除」= 删掉
+type Override = Schemas["DeliveryOverrideOut"];
+const CYCLE: Record<string, string> = { off: "不自动起草", weekly: "每周起草", monthly: "每月起草" };
+const editing = ref<number | null>(null);
+const push = reactive({ report_cycle: "off" as "off" | "weekly" | "monthly", wecom: "", feishu: "", feishu_secret: "", emails: "",
+  clearWecom: false, clearFeishu: false, clearSecret: false });
+const tested = ref<Record<string, Schemas["PushChannelResultOut"]> | null>(null);
+function channels(o: Override): string {
+  const parts = [o.wecom && "企业微信", o.feishu && (o.feishu_signed ? "飞书（签名）" : "飞书"), o.push_emails.length && `${o.push_emails.length} 个邮箱`].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "未配置推送";
+}
+function fill(o: Override) {
+  Object.assign(push, { report_cycle: o.report_cycle, wecom: "", feishu: "", feishu_secret: "", emails: o.push_emails.join("\n"),
+    clearWecom: false, clearFeishu: false, clearSecret: false });
+}
+function openPush(o: Override) {
+  editing.value = editing.value === o.workspace_id ? null : o.workspace_id;
+  fill(o);
+  tested.value = null;
+}
+const secretField = (value: string, clear: boolean) => (clear ? "" : value.trim() || null);
+function savePush(o: Override) {
+  const body = {
+    report_cycle: push.report_cycle, push_emails: push.emails.split(/[\s,，;；]+/).map((x) => x.trim()).filter(Boolean),
+    wecom_webhook: secretField(push.wecom, push.clearWecom), feishu_webhook: secretField(push.feishu, push.clearFeishu),
+    feishu_secret: secretField(push.feishu_secret, push.clearSecret),
+  };
+  act(() => unwrap(api.PUT("/api/system/workspaces/{ws_id}/delivery/push", { params: { path: { ws_id: o.workspace_id } }, body })), `已保存「${o.workspace_name}」的报告周期与推送渠道`)
+    .then(() => {
+      const fresh = s.data.value?.overrides.find((x) => x.workspace_id === o.workspace_id);
+      if (!error.value && fresh) fill(fresh); // 输入框清空：已保存的地址不回显
+    });
+}
+async function testPush(o: Override) {
+  if (!confirm(`会往「${o.workspace_name}」已配置的群和邮箱各发一条测试消息（客户能看到）。继续？`)) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    tested.value = await unwrap(api.POST("/api/system/workspaces/{ws_id}/delivery/push-test", { params: { path: { ws_id: o.workspace_id } } }));
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : "发送失败";
+  } finally {
+    busy.value = false;
+  }
+}
+const CHANNEL: Record<string, string> = { wecom: "企业微信", feishu: "飞书", email: "邮件", none: "推送" };
 </script>
 
 <template>
@@ -107,11 +154,12 @@ function removeLogo(o: Schemas["DeliveryOverrideOut"]) {
 
         <div class="card table-wrap" style="margin-top: 12px">
           <h2>按客户覆盖</h2>
-          <p class="muted small">留空表示沿用全局。适合客户要求在报告和视图里用他们自己的 logo 的情况</p>
+          <p class="muted small">留空表示沿用全局。适合客户要求在报告和视图里用他们自己的 logo 的情况。报告周期只决定自动起草（审阅、发布仍由人来）；发布后推送到客户配置的群和邮箱</p>
           <table class="data">
-            <thead><tr><th>客户</th><th>显示名称</th><th>logo</th></tr></thead>
+            <thead><tr><th>客户</th><th>显示名称</th><th>logo</th><th>报告与推送</th></tr></thead>
             <tbody>
-              <tr v-for="o in s.data.value.overrides" :key="o.workspace_id">
+              <template v-for="o in s.data.value.overrides" :key="o.workspace_id">
+              <tr>
                 <td class="nowrap">{{ o.workspace_name }}</td>
                 <td>
                   <form class="row" @submit.prevent="saveName(o)">
@@ -127,7 +175,45 @@ function removeLogo(o: Schemas["DeliveryOverrideOut"]) {
                     <button v-if="o.has_logo" class="link danger small" :disabled="busy" @click="removeLogo(o)">去掉</button>
                   </div>
                 </td>
+                <td>
+                  <div class="small">{{ CYCLE[o.report_cycle] }}</div>
+                  <div class="muted small">{{ channels(o) }}</div>
+                  <button class="link small" :aria-expanded="editing === o.workspace_id" @click="openPush(o)">{{ editing === o.workspace_id ? "收起" : "设置" }}</button>
+                </td>
               </tr>
+              <tr v-if="editing === o.workspace_id" class="push-row">
+                <td colspan="4">
+                  <form class="push-form" @submit.prevent="savePush(o)">
+                    <label class="field">报告周期
+                      <select v-model="push.report_cycle"><option value="off">不自动起草</option><option value="weekly">每周（周一起草上周）</option><option value="monthly">每月（1 日起草上月）</option></select>
+                    </label>
+                    <label class="field">企业微信群机器人地址
+                      <input v-model="push.wecom" type="url" autocomplete="off" :disabled="push.clearWecom" :placeholder="o.wecom ? '已配置；留空不改' : 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…'" />
+                      <span v-if="o.wecom" class="check"><input v-model="push.clearWecom" type="checkbox" />清除</span>
+                    </label>
+                    <label class="field">飞书群机器人地址
+                      <input v-model="push.feishu" type="url" autocomplete="off" :disabled="push.clearFeishu" :placeholder="o.feishu ? '已配置；留空不改' : 'https://open.feishu.cn/open-apis/bot/v2/hook/…'" />
+                      <span v-if="o.feishu" class="check"><input v-model="push.clearFeishu" type="checkbox" />清除</span>
+                    </label>
+                    <label class="field">飞书签名密钥（机器人开了签名校验时填）
+                      <input v-model="push.feishu_secret" type="password" autocomplete="new-password" :disabled="push.clearSecret" :placeholder="o.feishu_signed ? '已配置；留空不改' : '可不填'" />
+                      <span v-if="o.feishu_signed" class="check"><input v-model="push.clearSecret" type="checkbox" />清除</span>
+                    </label>
+                    <label class="field wide">收件邮箱（每行一个，最多 10 个）<textarea v-model="push.emails" rows="2" /></label>
+                    <div class="row wide">
+                      <button class="primary" :disabled="busy">保存</button>
+                      <button type="button" :disabled="busy || (!o.wecom && !o.feishu && !o.push_emails.length)" @click="testPush(o)">发测试消息</button>
+                      <span class="muted small">只推标题、本期结论与客户视图的登录链接；不带附件，不发免登录链接</span>
+                    </div>
+                    <ul v-if="tested" class="results wide">
+                      <li v-for="(r, k) in tested" :key="k">
+                        <b>{{ CHANNEL[k] ?? k }}</b>：{{ r.ok ? "成功" : "失败" }}<span v-if="r.errcode !== null && r.errcode !== undefined && !r.ok" class="muted">（错误码 {{ r.errcode }}<template v-if="r.errmsg">：{{ r.errmsg }}</template>）</span><span v-if="r.error" class="muted">（{{ r.error }}）</span>
+                      </li>
+                    </ul>
+                  </form>
+                </td>
+              </tr>
+              </template>
             </tbody>
           </table>
         </div>
@@ -149,4 +235,11 @@ function removeLogo(o: Schemas["DeliveryOverrideOut"]) {
 .upload { cursor: pointer; color: var(--accent); position: relative; overflow: hidden; }
 .upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 td form input { width: 100%; min-width: 120px; }
+.push-row td { background: var(--surface-2); }
+.push-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.push-form .wide { grid-column: 1 / -1; }
+.push-form textarea { min-height: 56px; }
+.check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.check input { width: auto; min-width: 0; }
+.results { margin: 0; padding-left: 18px; font-size: 13px; }
 </style>

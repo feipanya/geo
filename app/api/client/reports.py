@@ -13,10 +13,10 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.api.client.monitor import BrandQuery, ClientRate, _brand
-from app.api.deps import ClientAccess, ClientDep
+from app.api.deps import ActorDep, ClientAccess, ClientDep
 from app.core.errors import NotFound
 from app.db.models import Report
-from app.services import reports
+from app.services import exports, reports
 
 router = APIRouter(prefix="/api/client", tags=["client"])
 
@@ -192,8 +192,10 @@ def report_detail(access: ClientDep, brand_id: BrandQuery, report_id: int = Path
 
 
 @router.get("/reports/{report_id}/download", response_class=Response)
-def download_report(access: ClientDep, brand_id: BrandQuery, report_id: int = Path(ge=1)) -> Response:
-    """发布时存下的那一份 PPTX（客户拿到的与发布时审过的一致）。限流与审计在 G-05。"""
+def download_report(access: ClientDep, actor: ActorDep, brand_id: BrandQuery, report_id: int = Path(ge=1)) -> Response:
+    """发布时存下的那一份 PPTX（客户拿到的与发布时审过的一致）。算一次导出：每个业务日有上限，超限 429。"""
     _brand(access, brand_id)
     r = _published(access, brand_id, report_id)
+    exports.consume(actor, user_type=access.user.user_type, is_owner=False, kind="report_pptx",
+                    workspace_id=access.workspace_id, object_type="report", object_id=r.id)  # fmt: skip
     return Response(reports.stored_pptx(r), media_type=reports.PPTX_TYPE, headers=reports.download_headers(r))

@@ -5,13 +5,16 @@
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from enum import StrEnum
 from typing import Any
 
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
 from app.core.logging import get_logger
-from app.core.timeutil import biz_date, month_start, utcnow
-from app.db.models import AuditLog
+from app.core.timeutil import BIZ_TZ, biz_date, month_start, utcnow
+from app.db.models import AuditLog, Workspace
 from app.db.session import system_session
 
 log = get_logger(__name__)
@@ -40,6 +43,7 @@ class Action(StrEnum):
     REPORT_REVIEW = "report_review"  # 复盘报告（M5）：标记已审 / 发布 / 撤回发布
     REPORT_PUBLISH = "report_publish"
     REPORT_WITHDRAW = "report_withdraw"
+    REPORT_PUSH = "report_push"  # 推送给客户的渠道（M5 第 6 批）：只记各渠道成败，不记地址
 
 
 @dataclass(frozen=True)
@@ -62,23 +66,80 @@ def record(
     object_id: str | int | None = None,
     detail: dict[str, Any] | None = None,
 ) -> None:
-    now = utcnow()
     with system_session() as s, s.begin():
-        s.add(
-            AuditLog(
-                log_month=month_start(biz_date(now)),
-                occurred_at=now,
-                action=action.value,
-                user_id=actor.user_id,
-                user_email=actor.email,
-                workspace_id=workspace_id,
-                object_type=object_type,
-                object_id=None if object_id is None else str(object_id),
-                detail=detail,
-                ip=actor.ip,
-                user_agent=actor.user_agent,
-            )
+        add(s, action, actor, workspace_id=workspace_id, object_type=object_type, object_id=object_id, detail=detail)
+
+
+def add(
+    s: Session,
+    action: Action,
+    actor: Actor,
+    *,
+    workspace_id: int | None = None,
+    object_type: str | None = None,
+    object_id: str | int | None = None,
+    detail: dict[str, Any] | None = None,
+) -> None:
+    """在调用方的事务里写一条：要与别的写入同进同退时用（如导出计数，计数就是审计日志本身）。"""
+    now = utcnow()
+    s.add(
+        AuditLog(
+            log_month=month_start(biz_date(now)),
+            occurred_at=now,
+            action=action.value,
+            user_id=actor.user_id,
+            user_email=actor.email,
+            workspace_id=workspace_id,
+            object_type=object_type,
+            object_id=None if object_id is None else str(object_id),
+            detail=detail,
+            ip=actor.ip,
+            user_agent=actor.user_agent,
         )
+    )
+
+
+@dataclass(frozen=True)
+class Filters:
+    start: date  # 业务日（北京时间），含
+    end: date
+    action: str | None = None
+    email: str | None = None  # 包含即可，不分大小写
+    workspace_id: int | None = None
+
+
+def query(f: Filters):
+    """审计日志查询（「审计日志」页与导出共用）。按月分区：分区键也带上，只扫用到的月份。"""
+    start = datetime.combine(f.start, time.min, tzinfo=BIZ_TZ)
+    end = datetime.combine(f.end + timedelta(days=1), time.min, tzinfo=BIZ_TZ)
+    q = select(AuditLog).where(
+        AuditLog.log_month.between(month_start(f.start), month_start(f.end)),
+        AuditLog.occurred_at >= start, AuditLog.occurred_at < end,
+    )  # fmt: skip
+    if f.action:
+        q = q.where(AuditLog.action == f.action)
+    if f.email:
+        q = q.where(AuditLog.user_email.ilike(f"%{f.email.strip()}%"))
+    if f.workspace_id is not None:
+        q = q.where(AuditLog.workspace_id == f.workspace_id)
+    return q
+
+
+def search(f: Filters, offset: int, limit: int) -> tuple[int, list[AuditLog]]:
+    with system_session() as s:
+        q = query(f)
+        total = s.scalar(select(func.count()).select_from(q.subquery())) or 0
+        rows = list(s.scalars(q.order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc()).offset(offset).limit(limit)))
+    return total, rows
+
+
+def workspace_names(ids: set[int | None]) -> dict[int, str]:
+    """审计记录里出现的客户名（客户删除后仍能按 id 查到名字）。"""
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    with system_session() as s:
+        return dict(s.execute(select(Workspace.id, Workspace.name).where(Workspace.id.in_(ids))).all())
 
 
 _seen_client_access: set[tuple[int, int, date]] = set()

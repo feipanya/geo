@@ -96,3 +96,12 @@ def generate_report(job_id: int, workspace_id: int, report_id: int) -> None:
 
     _run(job_id, lambda: reports.generate(workspace_id, report_id),
          lambda r: {"report_id": r.report_id, "chars": r.chars})  # fmt: skip
+
+
+@celery.task(name="content.push_report")
+def push_report(workspace_id: int, report_id: int, user_id: int | None, email: str | None) -> dict:
+    """复盘报告推送给客户（G-06）：发布后自动推一次，或 owner 手动重推。结果写回报告，不建异步任务记录。"""
+    from app.services import report_push
+    from app.services.audit import Actor
+
+    return report_push.push(workspace_id, report_id, Actor(user_id=user_id, email=email))

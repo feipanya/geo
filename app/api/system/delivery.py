@@ -3,14 +3,14 @@
 路径参数叫 ws_id（/api/admin 下的 workspace_id 是「按客户作用域」的约定，越权测试按它枚举）。
 """
 
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, File, Path, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from app.api.deps import ActorDep, OwnerDep
 from app.core.errors import NotFound
-from app.services import delivery
+from app.services import delivery, report_push
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 WsId = Annotated[int, Path(ge=1)]
@@ -27,6 +27,11 @@ class DeliveryOverrideOut(BaseModel):
     workspace_name: str
     display_name: str | None
     has_logo: bool  # 这个客户自己的 logo（不含回落到全局的）
+    report_cycle: Literal["off", "weekly", "monthly"]  # 按周期自动起草复盘报告（G-06），只起草不发布
+    wecom: bool  # 推送渠道只说配没配，不回显地址与密钥（地址本身就是凭据）
+    feishu: bool
+    feishu_signed: bool
+    push_emails: list[str]
 
 
 class DeliveryPageOut(BaseModel):
@@ -42,7 +47,9 @@ def _page() -> DeliveryPageOut:
         neutral_name=delivery.NEUTRAL_NAME,
         overrides=[
             DeliveryOverrideOut(workspace_id=o.workspace_id, workspace_name=o.workspace_name,
-                                display_name=o.display_name, has_logo=bool(o.logo_key))
+                                display_name=o.display_name, has_logo=bool(o.logo_key), report_cycle=o.report_cycle,
+                                wecom=o.wecom, feishu=o.feishu, feishu_signed=o.feishu_signed,
+                                push_emails=o.push_emails)
             for o in delivery.overrides()
         ],
     )  # fmt: skip
@@ -111,3 +118,41 @@ def upload_workspace_logo(file: Logo, _owner: OwnerDep, actor: ActorDep, ws_id: 
 def remove_workspace_logo(_owner: OwnerDep, actor: ActorDep, ws_id: WsId) -> DeliveryPageOut:
     delivery.set_workspace(ws_id, actor, clear_logo=True)
     return _page()
+
+
+# ---- 报告周期与客户推送渠道（G-06） --------------------------------------------------------------
+
+
+class DeliveryPushIn(BaseModel):
+    """地址与密钥：不传 = 不改，空串 = 清掉。地址只收企业微信、飞书官方域名的 https 地址。"""
+
+    report_cycle: Literal["off", "weekly", "monthly"] | None = None
+    push_emails: list[str] | None = Field(default=None, max_length=10)
+    wecom_webhook: str | None = Field(default=None, max_length=500)
+    feishu_webhook: str | None = Field(default=None, max_length=500)
+    feishu_secret: str | None = Field(default=None, max_length=200)
+
+
+@router.put("/workspaces/{ws_id}/delivery/push")
+def set_workspace_push(body: DeliveryPushIn, _owner: OwnerDep, actor: ActorDep, ws_id: WsId) -> DeliveryPageOut:
+    delivery.set_push(
+        ws_id, actor, report_cycle=body.report_cycle, emails=body.push_emails, wecom=body.wecom_webhook,
+        feishu=body.feishu_webhook, feishu_secret=body.feishu_secret,
+    )  # fmt: skip
+    return _page()
+
+
+class PushChannelResultOut(BaseModel):
+    ok: bool | None = None
+    status: int | None = None
+    errcode: Any = None  # 企业微信 errcode / 飞书 code；HTTP 200 也可能失败，以它为准
+    errmsg: str | None = None
+    error: str | None = None
+    recipients: int | None = None
+
+
+@router.post("/workspaces/{ws_id}/delivery/push-test")
+def test_workspace_push(_owner: OwnerDep, actor: ActorDep, ws_id: WsId) -> dict[str, PushChannelResultOut]:
+    """往这个客户已配置的渠道各发一条测试消息（发到客户的群里：确认过再点），返回各渠道结果与错误码。"""
+    delivery.ensure_workspace(ws_id)
+    return {k: PushChannelResultOut(**v) for k, v in report_push.send_test(ws_id, actor).items()}

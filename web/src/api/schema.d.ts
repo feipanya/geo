@@ -301,6 +301,7 @@ export interface paths {
         /**
          * Export Article
          * @description docx 直接下载（文件名只用 ASCII，部分环境下中文文件名会被换成 download）；其余返回文本供复制。
+         *     只有 docx 算一次导出（G-05，每个业务日有上限）：复制用的文本本来就在页面上。
          */
         get: operations["export_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__export_get"];
         put?: never;
@@ -1543,6 +1544,7 @@ export interface paths {
         /**
          * Download Report
          * @description 已发布的给存档的那一份；其余按当前稿现生成。PDF 由预览页的浏览器打印另存（口径 1）。
+         *     算一次导出（G-05）：owner 不限，其余每个业务日有上限，超限 429 EXPORT_LIMIT。
          */
         get: operations["download_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__download_get"];
         put?: never;
@@ -1565,6 +1567,7 @@ export interface paths {
         /**
          * Publish Report
          * @description 须已审。发布即客户可见；同一周期之前发布的版本自动撤回。PPTX 在这一刻生成并存档。
+         *     客户配置了推送渠道时，提交之后派发推送（异步，发布本身不等外部请求）。
          */
         post: operations["publish_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__publish_post"];
         delete?: never;
@@ -1604,6 +1607,26 @@ export interface paths {
         put?: never;
         /** Review Report */
         post: operations["review_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Report
+         * @description 重新推送给客户（只给 owner，须已发布）：在后台推，结果写回报告的 push。没配渠道 409 NO_CHANNEL。
+         */
+        post: operations["send_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__send_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2168,7 +2191,7 @@ export interface paths {
         };
         /**
          * Download Report
-         * @description 发布时存下的那一份 PPTX（客户拿到的与发布时审过的一致）。限流与审计在 G-05。
+         * @description 发布时存下的那一份 PPTX（客户拿到的与发布时审过的一致）。算一次导出：每个业务日有上限，超限 429。
          */
         get: operations["download_report_api_client_reports__report_id__download_get"];
         put?: never;
@@ -2299,6 +2322,43 @@ export interface paths {
         head?: never;
         /** Update Alert Rule */
         patch: operations["update_alert_rule_api_system_alert_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/system/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit Logs */
+        get: operations["audit_logs_api_system_audit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/audit-logs/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Audit Logs
+         * @description CSV（UTF-8 带 BOM，Excel 直接打开不乱码），最多 1 万行。本身算一次导出、写审计。
+         */
+        get: operations["export_audit_logs_api_system_audit_logs_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/system/backups": {
@@ -2526,6 +2586,24 @@ export interface paths {
         get: operations["regions_api_system_dicts_regions_get"];
         /** Put Regions */
         put: operations["put_regions_api_system_dicts_regions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/export-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Export Limits */
+        get: operations["get_export_limits_api_system_export_limits_get"];
+        /** Put Export Limits */
+        put: operations["put_export_limits_api_system_export_limits_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3248,6 +3326,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/workspaces/{ws_id}/delivery/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Workspace Push */
+        put: operations["set_workspace_push_api_system_workspaces__ws_id__delivery_push_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/workspaces/{ws_id}/delivery/push-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Workspace Push
+         * @description 往这个客户已配置的渠道各发一条测试消息（发到客户的群里：确认过再点），返回各渠道结果与错误码。
+         */
+        post: operations["test_workspace_push_api_system_workspaces__ws_id__delivery_push_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/workspaces/{ws_id}/status": {
         parameters: {
             query?: never;
@@ -3952,6 +4067,46 @@ export interface components {
              * @description 真人会向 AI 提的问题
              */
             typical_questions: string[];
+        };
+        /** AuditItem */
+        AuditItem: {
+            /** Action */
+            action: string;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: number;
+            /** Ip */
+            ip: string | null;
+            /** Object Id */
+            object_id: string | null;
+            /** Object Type */
+            object_type: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** User Email */
+            user_email: string | null;
+            /** Workspace Id */
+            workspace_id: number | null;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
+        /** AuditPage */
+        AuditPage: {
+            /**
+             * Actions
+             * @description 可选的操作（筛选下拉框用）
+             */
+            actions: string[];
+            /** Items */
+            items: components["schemas"]["AuditItem"][];
+            /** Total */
+            total: number;
         };
         /** AvgRankOut */
         AvgRankOut: {
@@ -5479,8 +5634,21 @@ export interface components {
         DeliveryOverrideOut: {
             /** Display Name */
             display_name: string | null;
+            /** Feishu */
+            feishu: boolean;
+            /** Feishu Signed */
+            feishu_signed: boolean;
             /** Has Logo */
             has_logo: boolean;
+            /** Push Emails */
+            push_emails: string[];
+            /**
+             * Report Cycle
+             * @enum {string}
+             */
+            report_cycle: "off" | "weekly" | "monthly";
+            /** Wecom */
+            wecom: boolean;
             /** Workspace Id */
             workspace_id: number;
             /** Workspace Name */
@@ -5493,6 +5661,22 @@ export interface components {
             neutral_name: string;
             /** Overrides */
             overrides: components["schemas"]["DeliveryOverrideOut"][];
+        };
+        /**
+         * DeliveryPushIn
+         * @description 地址与密钥：不传 = 不改，空串 = 清掉。地址只收企业微信、飞书官方域名的 https 地址。
+         */
+        DeliveryPushIn: {
+            /** Feishu Secret */
+            feishu_secret?: string | null;
+            /** Feishu Webhook */
+            feishu_webhook?: string | null;
+            /** Push Emails */
+            push_emails?: string[] | null;
+            /** Report Cycle */
+            report_cycle?: ("off" | "weekly" | "monthly") | null;
+            /** Wecom Webhook */
+            wecom_webhook?: string | null;
         };
         /** DictPlatformIn */
         DictPlatformIn: {
@@ -5853,6 +6037,19 @@ export interface components {
              * @default 10
              */
             count: number;
+        };
+        /** ExportLimits */
+        ExportLimits: {
+            /**
+             * Client
+             * @description 客户账号每个业务日的导出次数
+             */
+            client: number;
+            /**
+             * Operator
+             * @description 运营、审核员每个业务日的导出次数；0 = 不许导出
+             */
+            operator: number;
         };
         /** ExportOut */
         ExportOut: {
@@ -7248,6 +7445,26 @@ export interface components {
             /** Version */
             version: string | null;
         };
+        /** PushChannelResultOut */
+        PushChannelResultOut: {
+            /** Errcode */
+            errcode?: unknown;
+            /** Errmsg */
+            errmsg?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Ok */
+            ok?: boolean | null;
+            /** Recipients */
+            recipients?: number | null;
+            /** Status */
+            status?: number | null;
+        };
+        /** PushQueuedOut */
+        PushQueuedOut: {
+            /** Queued */
+            queued: boolean;
+        };
         /** QuadrantCell */
         QuadrantCell: {
             /** Action */
@@ -7685,6 +7902,7 @@ export interface components {
             prompt_version: string | null;
             /** Published At */
             published_at: string | null;
+            push: components["schemas"]["ReportPushOut"];
             /** Reviewed At */
             reviewed_at: string | null;
             /** Reviewed By */
@@ -7776,6 +7994,26 @@ export interface components {
             content_md?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * ReportPushOut
+         * @description 推送给客户（G-06）：发布后自动推，owner 可重推。结果里没有地址。
+         */
+        ReportPushOut: {
+            /** Channels Configured */
+            channels_configured: boolean;
+            /**
+             * Pushed At
+             * @description 最近一次至少一个渠道推送成功的时间
+             */
+            pushed_at: string | null;
+            /**
+             * Result
+             * @description 最近一次推送各渠道的结果：{ok, status, errcode, errmsg, error}
+             */
+            result: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ReportStartedOut */
         ReportStartedOut: {
@@ -12322,6 +12560,39 @@ export interface operations {
             };
         };
     };
+    send_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+                report_id: number;
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushQueuedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     withdraw_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__withdraw_post: {
         parameters: {
             query?: never;
@@ -13660,6 +13931,80 @@ export interface operations {
             };
         };
     };
+    audit_logs_api_system_audit_logs_get: {
+        parameters: {
+            query?: {
+                /** @description 业务日（北京时间），默认结束日往前 29 天 */
+                start?: string | null;
+                /** @description 业务日（北京时间），默认今天 */
+                end?: string | null;
+                action?: string | null;
+                email?: string | null;
+                workspace_id?: number | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_audit_logs_api_system_audit_logs_export_get: {
+        parameters: {
+            query?: {
+                /** @description 业务日（北京时间），默认结束日往前 29 天 */
+                start?: string | null;
+                /** @description 业务日（北京时间），默认今天 */
+                end?: string | null;
+                action?: string | null;
+                email?: string | null;
+                workspace_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     backups_api_system_backups_get: {
         parameters: {
             query?: never;
@@ -14094,6 +14439,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Region"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_export_limits_api_system_export_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLimits"];
+                };
+            };
+        };
+    };
+    put_export_limits_api_system_export_limits_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportLimits"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLimits"];
                 };
             };
             /** @description Validation Error */
@@ -15405,6 +15803,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeliveryPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_workspace_push_api_system_workspaces__ws_id__delivery_push_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryPushIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_workspace_push_api_system_workspaces__ws_id__delivery_push_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["PushChannelResultOut"];
+                    };
                 };
             };
             /** @description Validation Error */

@@ -95,6 +95,11 @@ def decrypt_mfa_secret(enc: str) -> str | None:
         return None
 
 
+# 其他要加密存的凭据（客户的群机器人地址与签名密钥，M5）：与 MFA 密钥同一把钥匙、同一套机制
+encrypt_secret = encrypt_mfa_secret
+decrypt_secret = decrypt_mfa_secret
+
+
 def mfa_provisioning_uri(secret: str, email: str) -> str:
     return pyotp.TOTP(secret).provisioning_uri(name=email, issuer_name="GEO 系统")
 

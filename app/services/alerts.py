@@ -184,12 +184,12 @@ def push(
         results["fallback"] = {"note": f"规则渠道 {'、'.join(sorted(wanted))} 都未配置，改推已配置的渠道"}
     if "wecom" in targets:
         body = {"msgtype": "text", "text": {"content": text}}
-        results["wecom"] = _post(settings.alert_wecom_webhook, body, "errcode")
+        results["wecom"] = post_webhook(settings.alert_wecom_webhook, body, "errcode")
     if "feishu" in targets:
         body = {"msg_type": "text", "content": {"text": text}}
         if settings.alert_feishu_secret is not None:
-            body.update(_feishu_sign(settings.alert_feishu_secret.get_secret_value()))
-        results["feishu"] = _post(settings.alert_feishu_webhook, body, "code")
+            body.update(feishu_sign(settings.alert_feishu_secret.get_secret_value()))
+        results["feishu"] = post_webhook(settings.alert_feishu_webhook, body, "code")
     if "email" in targets:
         try:
             mailer.send(emails, f"【GEO {level.value.upper()}】{title}", message)
@@ -201,7 +201,7 @@ def push(
     return results
 
 
-def _post(url: SecretStr | None, body: dict[str, Any], code_key: str) -> dict[str, Any]:
+def post_webhook(url: SecretStr | None, body: dict[str, Any], code_key: str) -> dict[str, Any]:
     """成功 = HTTP 2xx 且返回体的错误码为 0。结果里不放地址（地址本身就是凭据）。"""
     if url is None:
         return {"ok": False, "error": "未配置"}
@@ -223,7 +223,7 @@ def _post(url: SecretStr | None, body: dict[str, Any], code_key: str) -> dict[st
     return out
 
 
-def _feishu_sign(secret: str) -> dict[str, str]:
+def feishu_sign(secret: str) -> dict[str, str]:
     """飞书自定义机器人的签名校验：以「时间戳 + 换行 + 密钥」为 key，对空串做 HmacSHA256，再 Base64。"""
     timestamp = str(int(time.time()))
     digest = hmac.new(f"{timestamp}\n{secret}".encode(), digestmod=hashlib.sha256).digest()

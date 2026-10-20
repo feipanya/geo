@@ -2089,6 +2089,145 @@
     "title": "Audience",
     "type": "object"
    },
+   "AuditItem": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "ip": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ip"
+     },
+     "object_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Object Id"
+     },
+     "object_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Object Type"
+     },
+     "occurred_at": {
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+     },
+     "user_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Email"
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Id"
+     },
+     "workspace_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workspace Name"
+     }
+    },
+    "required": [
+     "id",
+     "occurred_at",
+     "action",
+     "user_email",
+     "workspace_id",
+     "workspace_name",
+     "object_type",
+     "object_id",
+     "detail",
+     "ip"
+    ],
+    "title": "AuditItem",
+    "type": "object"
+   },
+   "AuditPage": {
+    "properties": {
+     "actions": {
+      "description": "可选的操作（筛选下拉框用）",
+      "items": {
+       "type": "string"
+      },
+      "title": "Actions",
+      "type": "array"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AuditItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "items",
+     "actions"
+    ],
+    "title": "AuditPage",
+    "type": "object"
+   },
    "AvgRankOut": {
     "properties": {
      "n": {
@@ -6824,8 +6963,36 @@
       ],
       "title": "Display Name"
      },
+     "feishu": {
+      "title": "Feishu",
+      "type": "boolean"
+     },
+     "feishu_signed": {
+      "title": "Feishu Signed",
+      "type": "boolean"
+     },
      "has_logo": {
       "title": "Has Logo",
+      "type": "boolean"
+     },
+     "push_emails": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Push Emails",
+      "type": "array"
+     },
+     "report_cycle": {
+      "enum": [
+       "off",
+       "weekly",
+       "monthly"
+      ],
+      "title": "Report Cycle",
+      "type": "string"
+     },
+     "wecom": {
+      "title": "Wecom",
       "type": "boolean"
      },
      "workspace_id": {
@@ -6841,7 +7008,12 @@
      "workspace_id",
      "workspace_name",
      "display_name",
-     "has_logo"
+     "has_logo",
+     "report_cycle",
+     "wecom",
+     "feishu",
+     "feishu_signed",
+     "push_emails"
     ],
     "title": "DeliveryOverrideOut",
     "type": "object"
@@ -6869,6 +7041,80 @@
      "overrides"
     ],
     "title": "DeliveryPageOut",
+    "type": "object"
+   },
+   "DeliveryPushIn": {
+    "description": "地址与密钥：不传 = 不改，空串 = 清掉。地址只收企业微信、飞书官方域名的 https 地址。",
+    "properties": {
+     "feishu_secret": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Feishu Secret"
+     },
+     "feishu_webhook": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Feishu Webhook"
+     },
+     "push_emails": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 10,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Push Emails"
+     },
+     "report_cycle": {
+      "anyOf": [
+       {
+        "enum": [
+         "off",
+         "weekly",
+         "monthly"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Report Cycle"
+     },
+     "wecom_webhook": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wecom Webhook"
+     }
+    },
+    "title": "DeliveryPushIn",
     "type": "object"
    },
    "DictPlatformIn": {
@@ -7964,6 +8210,30 @@
      }
     },
     "title": "ExpandIn",
+    "type": "object"
+   },
+   "ExportLimits": {
+    "properties": {
+     "client": {
+      "description": "客户账号每个业务日的导出次数",
+      "maximum": 10000.0,
+      "minimum": 0.0,
+      "title": "Client",
+      "type": "integer"
+     },
+     "operator": {
+      "description": "运营、审核员每个业务日的导出次数；0 = 不许导出",
+      "maximum": 10000.0,
+      "minimum": 0.0,
+      "title": "Operator",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "operator",
+     "client"
+    ],
+    "title": "ExportLimits",
     "type": "object"
    },
    "ExportOut": {
@@ -12058,6 +12328,83 @@
     "title": "ProviderOut",
     "type": "object"
    },
+   "PushChannelResultOut": {
+    "properties": {
+     "errcode": {
+      "title": "Errcode"
+     },
+     "errmsg": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Errmsg"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "ok": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ok"
+     },
+     "recipients": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recipients"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     }
+    },
+    "title": "PushChannelResultOut",
+    "type": "object"
+   },
+   "PushQueuedOut": {
+    "properties": {
+     "queued": {
+      "title": "Queued",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "queued"
+    ],
+    "title": "PushQueuedOut",
+    "type": "object"
+   },
    "QuadrantCell": {
     "properties": {
      "action": {
@@ -13444,6 +13791,9 @@
       ],
       "title": "Published At"
      },
+     "push": {
+      "$ref": "#/components/schemas/ReportPushOut"
+     },
      "reviewed_at": {
       "anyOf": [
        {
@@ -13551,7 +13901,8 @@
      "next_plan",
      "llm_inputs",
      "checks",
-     "versions"
+     "versions",
+     "push"
     ],
     "title": "ReportDetailOut",
     "type": "object"
@@ -13733,6 +14084,48 @@
      }
     },
     "title": "ReportPatchIn",
+    "type": "object"
+   },
+   "ReportPushOut": {
+    "description": "推送给客户（G-06）：发布后自动推，owner 可重推。结果里没有地址。",
+    "properties": {
+     "channels_configured": {
+      "title": "Channels Configured",
+      "type": "boolean"
+     },
+     "pushed_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "最近一次至少一个渠道推送成功的时间",
+      "title": "Pushed At"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "最近一次推送各渠道的结果：{ok, status, errcode, errmsg, error}",
+      "title": "Result"
+     }
+    },
+    "required": [
+     "channels_configured",
+     "pushed_at",
+     "result"
+    ],
+    "title": "ReportPushOut",
     "type": "object"
    },
    "ReportStartedOut": {
@@ -18008,7 +18401,7 @@
   },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/articles/{article_id}/export": {
    "get": {
-    "description": "docx 直接下载（文件名只用 ASCII，部分环境下中文文件名会被换成 download）；其余返回文本供复制。",
+    "description": "docx 直接下载（文件名只用 ASCII，部分环境下中文文件名会被换成 download）；其余返回文本供复制。\n只有 docx 算一次导出（G-05，每个业务日有上限）：复制用的文本本来就在页面上。",
     "operationId": "export_article_api_admin_workspaces__workspace_id__brands__brand_id__articles__article_id__export_get",
     "parameters": [
      {
@@ -24391,7 +24784,7 @@
   },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/download": {
    "get": {
-    "description": "已发布的给存档的那一份；其余按当前稿现生成。PDF 由预览页的浏览器打印另存（口径 1）。",
+    "description": "已发布的给存档的那一份；其余按当前稿现生成。PDF 由预览页的浏览器打印另存（口径 1）。\n算一次导出（G-05）：owner 不限，其余每个业务日有上限，超限 429 EXPORT_LIMIT。",
     "operationId": "download_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__download_get",
     "parameters": [
      {
@@ -24464,7 +24857,7 @@
   },
   "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/publish": {
    "post": {
-    "description": "须已审。发布即客户可见；同一周期之前发布的版本自动撤回。PPTX 在这一刻生成并存档。",
+    "description": "须已审。发布即客户可见；同一周期之前发布的版本自动撤回。PPTX 在这一刻生成并存档。\n客户配置了推送渠道时，提交之后派发推送（异步，发布本身不等外部请求）。",
     "operationId": "publish_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__publish_post",
     "parameters": [
      {
@@ -24663,6 +25056,75 @@
      }
     ],
     "summary": "Review Report",
+    "tags": [
+     "reports"
+    ]
+   }
+  },
+  "/api/admin/workspaces/{workspace_id}/brands/{brand_id}/reports/{report_id}/send": {
+   "post": {
+    "description": "重新推送给客户（只给 owner，须已发布）：在后台推，结果写回报告的 push。没配渠道 409 NO_CHANNEL。",
+    "operationId": "send_report_api_admin_workspaces__workspace_id__brands__brand_id__reports__report_id__send_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "brand_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Brand Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Report Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "workspace_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Workspace Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PushQueuedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Send Report",
     "tags": [
      "reports"
     ]
@@ -26866,7 +27328,7 @@
   },
   "/api/client/reports/{report_id}/download": {
    "get": {
-    "description": "发布时存下的那一份 PPTX（客户拿到的与发布时审过的一致）。限流与审计在 G-05。",
+    "description": "发布时存下的那一份 PPTX（客户拿到的与发布时审过的一致）。算一次导出：每个业务日有上限，超限 429。",
     "operationId": "download_report_api_client_reports__report_id__download_get",
     "parameters": [
      {
@@ -27328,6 +27790,273 @@
      }
     ],
     "summary": "Update Alert Rule",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/audit-logs": {
+   "get": {
+    "operationId": "audit_logs_api_system_audit_logs_get",
+    "parameters": [
+     {
+      "description": "业务日（北京时间），默认结束日往前 29 天",
+      "in": "query",
+      "name": "start",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "业务日（北京时间），默认结束日往前 29 天",
+       "title": "Start"
+      }
+     },
+     {
+      "description": "业务日（北京时间），默认今天",
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "业务日（北京时间），默认今天",
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "action",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Action"
+      }
+     },
+     {
+      "in": "query",
+      "name": "email",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Email"
+      }
+     },
+     {
+      "in": "query",
+      "name": "workspace_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Workspace Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page_size",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Page Size",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Audit Logs",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/audit-logs/export": {
+   "get": {
+    "description": "CSV（UTF-8 带 BOM，Excel 直接打开不乱码），最多 1 万行。本身算一次导出、写审计。",
+    "operationId": "export_audit_logs_api_system_audit_logs_export_get",
+    "parameters": [
+     {
+      "description": "业务日（北京时间），默认结束日往前 29 天",
+      "in": "query",
+      "name": "start",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "业务日（北京时间），默认结束日往前 29 天",
+       "title": "Start"
+      }
+     },
+     {
+      "description": "业务日（北京时间），默认今天",
+      "in": "query",
+      "name": "end",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "业务日（北京时间），默认今天",
+       "title": "End"
+      }
+     },
+     {
+      "in": "query",
+      "name": "action",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Action"
+      }
+     },
+     {
+      "in": "query",
+      "name": "email",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Email"
+      }
+     },
+     {
+      "in": "query",
+      "name": "workspace_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Workspace Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Export Audit Logs",
     "tags": [
      "system"
     ]
@@ -28021,6 +28750,76 @@
      }
     ],
     "summary": "Put Regions",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/export-limits": {
+   "get": {
+    "operationId": "get_export_limits_api_system_export_limits_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportLimits"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Export Limits",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "operationId": "put_export_limits_api_system_export_limits_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExportLimits"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportLimits"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Put Export Limits",
     "tags": [
      "system"
     ]
@@ -30112,6 +30911,117 @@
      }
     ],
     "summary": "Upload Workspace Logo",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}/delivery/push": {
+   "put": {
+    "operationId": "set_workspace_push_api_system_workspaces__ws_id__delivery_push_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeliveryPushIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryPageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Set Workspace Push",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}/delivery/push-test": {
+   "post": {
+    "description": "往这个客户已配置的渠道各发一条测试消息（发到客户的群里：确认过再点），返回各渠道结果与错误码。",
+    "operationId": "test_workspace_push_api_system_workspaces__ws_id__delivery_push_test_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "$ref": "#/components/schemas/PushChannelResultOut"
+         },
+         "title": "Response Test Workspace Push Api System Workspaces  Ws Id  Delivery Push Test Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Test Workspace Push",
     "tags": [
      "system"
     ]

@@ -80,8 +80,42 @@ async function review() {
   await act(() => unwrap(api.POST(`${P}/review`, { params: { path: rp.value } })), "已标记已审，等 owner 发布");
 }
 async function publish() {
-  if (!confirm("发布后客户立即可见。同一周期之前发布的版本会自动撤回。确定发布？")) return;
+  const push = s.data.value?.push.channels_configured;
+  if (!confirm(`发布后客户立即可见${push ? "，并推送到客户的群和邮箱" : ""}。同一周期之前发布的版本会自动撤回。确定发布？`)) return;
+  const before = pushAt();
   await act(() => unwrap(api.POST(`${P}/publish`, { params: { path: rp.value } })), "已发布，客户视图里可以看到了");
+  if (!error.value && push) void awaitPush(before);
+}
+// 推送在后台跑（发布不等外部请求）：隔几秒取一次，推送结果回来就更新
+type PushEntry = { ok?: boolean | null; errcode?: unknown; errmsg?: string | null; error?: string | null };
+const pushAt = () => (s.data.value?.push.result?.at as string | undefined) ?? null;
+const pushResults = computed(() => Object.entries(s.data.value?.push.result ?? {}).filter(([k]) => k !== "at") as [string, PushEntry][]);
+const CHANNEL: Record<string, string> = { wecom: "企业微信", feishu: "飞书", email: "邮件", skipped: "推送" };
+async function awaitPush(before: string | null) {
+  for (let i = 0; i < 10 && pushAt() === before; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      const d = await unwrap(api.GET(P, { params: { path: rp.value } }));
+      if ((d.push.result?.at ?? null) !== before) s.data.value = d;
+    } catch {
+      return;
+    }
+  }
+}
+async function resend() {
+  if (!confirm("再推送一次到客户的群和邮箱？")) return;
+  busy.value = true;
+  error.value = "";
+  const before = pushAt();
+  try {
+    await unwrap(api.POST(`${P}/send`, { params: { path: rp.value } }));
+    info.value = "已在后台推送，结果稍后显示在下方";
+    void awaitPush(before);
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : "推送失败";
+  } finally {
+    busy.value = false;
+  }
 }
 async function withdraw() {
   if (!confirm("撤回后客户看不到这份报告。确定撤回？")) return;
@@ -190,6 +224,22 @@ const INPUT_LABEL: Record<string, string> = {
               </details>
               <p class="muted small">{{ s.data.value.model ?? "—" }} · prompt {{ s.data.value.prompt_version ?? "—" }}</p>
             </div>
+            <div v-if="s.data.value.status === 'published' || s.data.value.push.result" class="card stack">
+              <h2>推送给客户</h2>
+              <p v-if="!s.data.value.push.channels_configured" class="muted small">客户没有配置推送渠道，发布后不推送（owner 在「交付与白标」页设置）</p>
+              <template v-else>
+                <p class="small">{{ s.data.value.push.pushed_at ? `最近一次推送成功：${dateTime(s.data.value.push.pushed_at)}` : "还没有推送成功过" }}</p>
+                <ul v-if="pushResults.length" class="flags">
+                  <li v-for="[k, r] in pushResults" :key="k">
+                    <b>{{ CHANNEL[k] ?? k }}</b>：{{ r.ok ? "成功" : "失败" }}<span v-if="r.errcode !== null && r.errcode !== undefined && !r.ok" class="muted">（错误码 {{ r.errcode }}<template v-if="r.errmsg">：{{ r.errmsg }}</template>）</span><span v-if="r.error" class="muted">（{{ r.error }}）</span>
+                  </li>
+                </ul>
+                <div v-if="owner && s.data.value.status === 'published'" class="row">
+                  <button :disabled="busy" @click="resend">重新推送</button>
+                  <span class="muted small">只推标题、本期结论与登录链接</span>
+                </div>
+              </template>
+            </div>
           </section>
           <section class="preview">
             <div class="card">
@@ -205,7 +255,8 @@ const INPUT_LABEL: Record<string, string> = {
 <style scoped>
 .small { font-size: 12px; }
 .layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 12px; align-items: start; }
-.editor { position: sticky; top: 64px; display: flex; flex-direction: column; gap: 12px; }
+/* 左栏固定在视口里、自己滚动：它比一屏高，单靠 sticky 的话下面的校验与推送要等预览滚到底才露出来 */
+.editor { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.6; }
 .checks h3 { margin-bottom: 4px; }
 .flags { margin: 0; padding-left: 18px; font-size: 13px; }
@@ -215,7 +266,7 @@ details summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
 .input-block + .input-block { margin-top: 6px; }
 @media (max-width: 1100px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .editor { position: static; }
+  .editor { position: static; max-height: none; overflow: visible; }
 }
 @media print {
   .layout { display: block; }

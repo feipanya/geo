@@ -51,7 +51,8 @@ def test_neutral_until_set_then_global_then_override(client, make_workspace, mak
     page = _upload(client, f"/api/system/workspaces/{ws}/delivery/logo", owner, WEBP, "c.webp").json()
     row = next(o for o in page["overrides"] if o["workspace_id"] == ws)
     assert row == {"workspace_id": ws, "workspace_name": row["workspace_name"], "display_name": "乐朋塔 × 星河",
-                   "has_logo": True}  # fmt: skip
+                   "has_logo": True, "report_cycle": "off", "wecom": False, "feishu": False, "feishu_signed": False,
+                   "push_emails": []}  # fmt: skip
     r = client.get("/api/client/logo", headers=cl)
     assert r.content == WEBP and r.headers["content-type"] == "image/webp"  # 客户自己的 logo 优先
     assert client.get(f"/api/system/delivery/logo?ws_id={ws}", headers=owner).content == WEBP

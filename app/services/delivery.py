@@ -4,11 +4,14 @@
 - 客户视图、报告、图表导出都用 resolve() 的结果；都没设置时用中性名称，不出现系统名、数据供应商与模型名
 - logo 只收 jpg / png / webp、≤ 1 MB，按文件头判断类型（不收 SVG：能带脚本）。对外不给存储地址：页面经鉴权接口读字节
   （开发环境的本地存储没有可访问的地址，M4 配图同一个坑），报告生成时在服务端直接读
-- 全部改动写审计日志
+- 客户推送渠道（G-06）：企业微信 / 飞书群机器人与收件邮箱。地址本身就是凭据（拿到就能往客户群里发消息）：
+  加密后存（与 MFA 密钥同一套机制），接口只返回「已配置」；只收两家官方域名的 https 地址，服务端不往任意地址发请求
+- 全部改动写审计日志（不记地址与密钥）
 """
 
 import hashlib
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 
 from sqlalchemy import select
 
@@ -18,12 +21,19 @@ from app.core.storage import get_storage
 from app.core.timeutil import utcnow
 from app.db.models import DeliverySetting, Workspace
 from app.db.session import system_session
-from app.services import settings_store
+from app.services import security, settings_store
 from app.services.audit import Action, Actor, record
 
 BRAND_KEY = "delivery_brand"  # {"name": ..., "logo_key": ...}
 NEUTRAL_NAME = "AI 搜索可见度"
 MAX_LOGO_BYTES = 1 << 20
+CYCLES = ("off", "weekly", "monthly")
+WEBHOOK_HOSTS = {
+    "wecom": ("https://qyapi.weixin.qq.com/",),
+    "feishu": ("https://open.feishu.cn/", "https://open.larksuite.com/"),
+}
+MAX_PUSH_EMAILS = 10
+_EMAIL = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
 
 
 @dataclass(frozen=True)
@@ -39,6 +49,24 @@ class Override:
     workspace_name: str
     display_name: str | None
     logo_key: str | None
+    report_cycle: str = "off"
+    wecom: bool = False  # 只说配没配，不给地址
+    feishu: bool = False
+    feishu_signed: bool = False
+    push_emails: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class PushTargets:
+    """解密后的推送目标：只在服务端推送时用，不出接口、不进日志。"""
+
+    wecom: str | None
+    feishu: str | None
+    feishu_secret: str | None
+    emails: list[str]
+
+    def any(self) -> bool:
+        return bool(self.wecom or self.feishu or self.emails)
 
 
 def brand() -> dict[str, str | None]:
@@ -75,12 +103,22 @@ def logo_key(workspace_id: int | None) -> str | None:
 def overrides() -> list[Override]:
     with system_session() as s:
         rows = s.execute(
-            select(Workspace.id, Workspace.name, DeliverySetting.display_name, DeliverySetting.logo_oss_key)
+            select(Workspace.id, Workspace.name, DeliverySetting)
             .outerjoin(DeliverySetting, DeliverySetting.workspace_id == Workspace.id)
             .where(Workspace.deleted_at.is_(None), Workspace.status != "archived")
             .order_by(Workspace.id)
         ).all()
-    return [Override(*r) for r in rows]
+    out = []
+    for ws_id, name, row in rows:
+        if row is None:
+            out.append(Override(ws_id, name, None, None))
+            continue
+        out.append(Override(
+            ws_id, name, row.display_name, row.logo_oss_key, report_cycle=row.report_cycle,
+            wecom=bool(row.wecom_webhook_enc), feishu=bool(row.feishu_webhook_enc),
+            feishu_signed=bool(row.feishu_secret_enc), push_emails=list(row.push_emails or []),
+        ))  # fmt: skip
+    return out
 
 
 def _store_logo(prefix: str, data: bytes) -> str:
@@ -132,3 +170,89 @@ def set_workspace(
         detail = {"display_name": row.display_name, "logo": bool(row.logo_oss_key)}
     record(Action.CONFIG_CHANGE, actor, workspace_id=workspace_id, object_type="delivery_setting",
            object_id=workspace_id, detail=detail)  # fmt: skip
+
+
+# ---- 客户推送渠道（G-06） ----------------------------------------------------------------------
+
+
+def check_webhook(kind: str, url: str) -> str:
+    url = url.strip()
+    if not url.startswith(WEBHOOK_HOSTS[kind]) or any(c.isspace() for c in url):
+        label, hosts = "企业微信" if kind == "wecom" else "飞书", "、".join(WEBHOOK_HOSTS[kind])
+        raise Unprocessable(f"{label}机器人地址应以 {hosts} 开头", code="BAD_WEBHOOK")
+    return url
+
+
+def check_emails(emails: list[str]) -> list[str]:
+    cleaned = list(dict.fromkeys(e.strip() for e in emails if e.strip()))
+    if len(cleaned) > MAX_PUSH_EMAILS:
+        raise Unprocessable(f"收件邮箱最多 {MAX_PUSH_EMAILS} 个", code="TOO_MANY_EMAILS")
+    if bad := [e for e in cleaned if not _EMAIL.match(e)]:
+        raise Unprocessable(f"邮箱格式不对：{'、'.join(bad)}", code="BAD_EMAIL")
+    return cleaned
+
+
+def _secret(value: str | None, current: str | None) -> str | None:
+    """None = 不改；空串 = 清掉；其余加密后存。"""
+    if value is None:
+        return current
+    return security.encrypt_secret(value) if value else None
+
+
+def set_push(
+    workspace_id: int, actor: Actor, *, report_cycle: str | None = None, emails: list[str] | None = None,
+    wecom: str | None = None, feishu: str | None = None, feishu_secret: str | None = None,
+) -> None:  # fmt: skip
+    """推送渠道与报告周期。地址与密钥：None = 不改，空串 = 清掉。审计只记「配没配」。"""
+    if report_cycle is not None and report_cycle not in CYCLES:
+        raise Unprocessable("报告周期只能是 off / weekly / monthly", code="BAD_CYCLE")
+    wecom = check_webhook("wecom", wecom) if wecom else wecom
+    feishu = check_webhook("feishu", feishu) if feishu else feishu
+    emails = check_emails(emails) if emails is not None else None
+    with system_session() as s, s.begin():
+        ws = s.get(Workspace, workspace_id)
+        if ws is None or ws.deleted_at is not None:
+            raise NotFound("客户不存在")
+        row = s.get(DeliverySetting, workspace_id)
+        if row is None:
+            row = DeliverySetting(workspace_id=workspace_id, report_cycle="off")
+            s.add(row)
+        if report_cycle is not None:
+            row.report_cycle = report_cycle
+        if emails is not None:
+            row.push_emails = emails or None
+        row.wecom_webhook_enc = _secret(wecom, row.wecom_webhook_enc)
+        row.feishu_webhook_enc = _secret(feishu, row.feishu_webhook_enc)
+        row.feishu_secret_enc = _secret(feishu_secret, row.feishu_secret_enc)
+        row.updated_by, row.updated_at = actor.user_id, utcnow()
+        detail = {"report_cycle": row.report_cycle, "wecom": bool(row.wecom_webhook_enc),
+                  "feishu": bool(row.feishu_webhook_enc), "feishu_signed": bool(row.feishu_secret_enc),
+                  "emails": len(row.push_emails or [])}  # fmt: skip
+    record(Action.CONFIG_CHANGE, actor, workspace_id=workspace_id, object_type="delivery_push",
+           object_id=workspace_id, detail=detail)  # fmt: skip
+
+
+def ensure_workspace(workspace_id: int) -> None:
+    with system_session() as s:
+        ws = s.get(Workspace, workspace_id)
+        if ws is None or ws.deleted_at is not None:
+            raise NotFound("客户不存在")
+
+
+def push_targets(workspace_id: int) -> PushTargets:
+    with system_session() as s:
+        row = s.get(DeliverySetting, workspace_id)
+        if row is None:
+            return PushTargets(None, None, None, [])
+        dec = lambda enc: security.decrypt_secret(enc) if enc else None  # noqa: E731
+        return PushTargets(dec(row.wecom_webhook_enc), dec(row.feishu_webhook_enc), dec(row.feishu_secret_enc),
+                           list(row.push_emails or []))  # fmt: skip
+
+
+def report_cycles() -> dict[int, str]:
+    """开了定时起草的客户：{workspace_id: weekly / monthly}。"""
+    with system_session() as s:
+        return dict(s.execute(
+            select(DeliverySetting.workspace_id, DeliverySetting.report_cycle)
+            .where(DeliverySetting.report_cycle != "off")
+        ).all())  # fmt: skip

@@ -25,11 +25,11 @@ from sqlalchemy.orm import Session
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.core.storage import get_storage
 from app.core.timeutil import BIZ_TZ, biz_date, utcnow
-from app.db.models import Article, ArticleUrl, Brand, PlatformDict, Question, Report
+from app.db.models import Article, ArticleUrl, Brand, PlatformDict, Question, RawAnswer, Report, Workspace
 from app.db.session import workspace_session
 from app.llm import gateway
 from app.llm.base import LLMError
-from app.services import analysis, competition, effect, jobs, metrics, operation
+from app.services import analysis, competition, delivery, effect, jobs, metrics, operation
 from app.services.audit import Action, Actor, record
 from app.services.metrics import Counts, Filters
 
@@ -545,6 +545,15 @@ def publish(s: Session, report: Report, actor: Actor) -> list[int]:
     return [r.id for r in replaced]
 
 
+def publish_by_id(workspace_id: int, report_id: int, actor: Actor) -> list[int]:
+    """自己开会话并提交：发布后要派发推送任务，任务读到的必须是已提交的「已发布」。"""
+    with workspace_session(workspace_id) as s, s.begin():
+        report = s.get(Report, report_id)
+        if report is None:
+            raise NotFound()
+        return publish(s, report, actor)
+
+
 def withdraw(s: Session, report: Report, actor: Actor) -> None:
     if report.status != "published":
         raise Conflict("只有已发布的报告能撤回", code="NOT_PUBLISHED")
@@ -559,6 +568,65 @@ def _audit(action: Action, actor: Actor, report: Report, **extra: Any) -> None:
 
 
 PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+
+
+# ---- 按周期定时起草（G-06） ----------------------------------------------------------------------
+
+SCHEDULED_STATUSES = ("trial", "active")  # 暂停、终止、归档的客户不起草（不花模型费）
+
+
+def due_period(cycle: str, today: date) -> tuple[date, date]:
+    """最近一个已经结束的完整周期：每周 = 上周一至周日，每月 = 上个月。"""
+    if cycle == "weekly":
+        monday = today - timedelta(days=today.weekday())
+        return monday - timedelta(days=7), monday - timedelta(days=1)
+    first = today.replace(day=1)
+    last = first - timedelta(days=1)
+    return last.replace(day=1), last
+
+
+@dataclass(frozen=True)
+class Scheduled:
+    workspace_id: int
+    workspace_name: str
+    cycle: str
+    started: list[tuple[str, Started]]  # (品牌名, 起草)
+
+
+def schedule_due(today: date | None = None) -> list[Scheduled]:
+    """`schedule-reports`（每天一次）：开了报告周期的试用 / 正式客户，最近一个完整周期还没有报告（失败的不算）、
+    期内有回答的品牌，以 origin = scheduled 起草。已经有了就跳过：漏跑一天第二天补上，重复跑不会多起草。
+    只起草，不发布、不推送（口径 2）。派发 Celery 由调用方做。"""
+    today = today or biz_date()
+    out = []
+    for ws_id, cycle in sorted(delivery.report_cycles().items()):
+        start_day, end_day = due_period(cycle, today)
+        with workspace_session(ws_id) as s:
+            ws = s.get(Workspace, ws_id)
+            if ws is None or ws.deleted_at is not None or ws.status not in SCHEDULED_STATUSES:
+                continue
+            brands = s.execute(select(Brand.id, Brand.name).where(Brand.deleted_at.is_(None), Brand.is_active)
+                               .order_by(Brand.id)).all()  # fmt: skip
+            todo = []
+            for brand_id, brand_name in brands:
+                exists = s.scalar(select(func.count()).select_from(Report).where(
+                    Report.brand_id == brand_id, Report.period_start == start_day, Report.period_end == end_day,
+                    Report.status != "failed"))  # fmt: skip
+                in_period = RawAnswer.run_date.between(start_day, end_day)
+                has_data = s.scalar(select(RawAnswer.id).where(RawAnswer.brand_id == brand_id, in_period).limit(1))
+                if not exists and has_data:
+                    todo.append((brand_id, brand_name))
+            name = ws.name
+        started = []
+        for brand_id, brand_name in todo:
+            try:
+                started.append((brand_name, start(ws_id, brand_id, start_day, end_day, platforms=None, title=None,
+                                                  user_id=None, origin="scheduled")))  # fmt: skip
+            except Conflict:
+                continue  # 同一周期正在起草（手动起草撞上了）
+        if started:
+            out.append(Scheduled(ws_id, name, cycle, started))
+    return out
 
 
 def filename(report: Report) -> str:
@@ -579,7 +647,7 @@ def as_of_text(report: Report) -> str | None:
 
 def render_pptx(report: Report) -> bytes:
     """按快照与当前终稿现生成（草稿下载、发布时存档都走这里）。交付品牌与 logo 取当前设置。"""
-    from app.services import delivery, report_pptx
+    from app.services import report_pptx  # 只在生成时才加载 python-pptx 与 Pillow
 
     if not report.data_snapshot:
         raise Conflict("报告还没有起草完成", code="NOT_READY")

@@ -132,7 +132,8 @@ def test_draft_then_review_publish_and_client_sees_only_published(client, rep):
     assert client.get("/api/client/reports", headers=rep["cl"], params=q).json()["items"] == []
     assert client.get(f"/api/client/reports/{rid}/download", headers=rep["cl"], params=q).status_code == 404
     with system_session() as s:
-        q = select(AuditLog.action).where(AuditLog.object_type == "report", AuditLog.object_id == str(rid))
+        q = select(AuditLog.action).where(AuditLog.object_type == "report", AuditLog.object_id == str(rid),
+                                          AuditLog.action.like("report_%"))  # fmt: skip
         actions = list(s.scalars(q.order_by(AuditLog.id)))
     assert actions == ["report_review", "report_review", "report_publish", "report_withdraw"]
 

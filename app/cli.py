@@ -220,6 +220,26 @@ def cmd_retry_alerts(_: argparse.Namespace) -> None:
     print(f"重推送达 {alerts.retry_failed()} 条")
 
 
+def cmd_schedule_reports(_: argparse.Namespace) -> None:
+    """每天一次（M5，G-06）：开了报告周期的客户，最近一个完整周期还没有报告的品牌自动起草；只起草不发布。
+    起草了几份就给我们自己的告警渠道发一条提醒（按客户一条）。"""
+    from app.services import alerts, reports
+    from app.tasks.content import generate_report
+
+    cycle_label = {"weekly": "每周", "monthly": "每月"}
+    done = reports.schedule_due()
+    for item in done:
+        for _, started in item.started:
+            generate_report.delay(started.job_id, item.workspace_id, started.report_id)
+        brands = "、".join(name for name, _ in item.started)
+        alerts.raise_alert(
+            "report_drafted", alerts.Level.LOW, f"复盘报告待审阅：{item.workspace_name}",
+            f"已按{cycle_label[item.cycle]}周期自动起草 {len(item.started)} 份（{brands}），"
+            "几分钟后在「复盘报告」页审阅、发布。定时任务只起草，不会发给客户", workspace_id=item.workspace_id,
+        )  # fmt: skip
+    print(f"起草 {sum(len(x.started) for x in done)} 份（{len(done)} 个客户）")
+
+
 def cmd_sync_prompts(_: argparse.Namespace) -> None:
     from app.services import audit, llm_admin
 
@@ -299,6 +319,10 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "reembed": (cmd_reembed, "知识库补嵌：没有当前 embedding 模型向量的切块补上（配好或换了模型后跑）"),
     "alert-test": (cmd_alert_test, "告警链路实测：每个渠道发一条测试消息，打印结果与错误码（配好渠道后跑）"),
     "retry-alerts": (cmd_retry_alerts, "告警推送失败重推（每 10 分钟）：high / critical 级全部渠道失败的，最多 3 次"),
+    "schedule-reports": (
+        cmd_schedule_reports,
+        "按客户的报告周期自动起草复盘报告（每天一次）：只起草，审阅发布由人来",
+    ),
 }
 
 

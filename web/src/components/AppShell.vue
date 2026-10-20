@@ -25,6 +25,7 @@ const SYSTEM_NAV = [
   { to: "/system/prompts", label: "Prompt 与模型" },
   { to: "/system/maintenance", label: "备份与分区" },
   { to: "/system/dicts", label: "字典维护" },
+  { to: "/system/audit", label: "审计日志" },
 ];
 let timer: ReturnType<typeof setInterval> | undefined;
 

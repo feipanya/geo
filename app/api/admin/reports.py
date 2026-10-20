@@ -15,10 +15,10 @@ from sqlalchemy import select
 
 from app.api.admin.common import brand_or_404
 from app.api.client.reports import ClientReportView, report_view
-from app.api.deps import WorkspaceAccess, require
-from app.core.errors import Forbidden, NotFound
+from app.api.deps import ActorDep, WorkspaceAccess, require
+from app.core.errors import Conflict, Forbidden, NotFound
 from app.db.models import AppUser, AsyncJob, Brand, Report
-from app.services import delivery, reports
+from app.services import delivery, exports, reports
 from app.services.audit import Actor
 from app.services.permissions import Perm, allowed
 
@@ -186,6 +186,14 @@ class ReportVersion(BaseModel):
     status: Status
 
 
+class ReportPushOut(BaseModel):
+    """推送给客户（G-06）：发布后自动推，owner 可重推。结果里没有地址。"""
+
+    channels_configured: bool
+    pushed_at: datetime | None = Field(description="最近一次至少一个渠道推送成功的时间")
+    result: dict[str, Any] | None = Field(description="最近一次推送各渠道的结果：{ok, status, errcode, errmsg, error}")
+
+
 class ReportDetailOut(ReportItem):
     brand_name: str
     delivery_name: str = Field(description="交付品牌（白标）：预览与 PPTX 页脚用它，与客户看到的一致")
@@ -201,6 +209,7 @@ class ReportDetailOut(ReportItem):
     llm_inputs: dict[str, str | None] | None = Field(description="本次起草的模型输入；数字校验以它为准")
     checks: ReportChecksOut | None
     versions: list[ReportVersion] = Field(description="同一周期的全部版本")
+    push: ReportPushOut
 
 
 def _detail(access: WorkspaceAccess, r: Report) -> ReportDetailOut:
@@ -223,6 +232,8 @@ def _detail(access: WorkspaceAccess, r: Report) -> ReportDetailOut:
         task_id=task_id, view=report_view(snap), next_plan=snap.get("next_plan"), llm_inputs=snap.get("llm_inputs"),
         checks=ReportChecksOut(numbers=checks.numbers, traces=checks.traces) if checks else None,
         versions=[ReportVersion(id=v.id, version=v.version, status=reports.effective_status(v)[0]) for v in siblings],
+        push=ReportPushOut(channels_configured=delivery.push_targets(r.workspace_id).any(), pushed_at=r.pushed_at,
+                           result=r.push_result),
     )  # fmt: skip
 
 
@@ -257,12 +268,38 @@ def review_report(access: CanReview, brand_id: BrandId, report_id: ReportId) -> 
 
 
 @router.post("/{report_id}/publish")
-def publish_report(access: OwnerOnly, brand_id: BrandId, report_id: ReportId) -> ReportDetailOut:
-    """须已审。发布即客户可见；同一周期之前发布的版本自动撤回。PPTX 在这一刻生成并存档。"""
+def publish_report(access: OwnerOnly, actor: ActorDep, brand_id: BrandId, report_id: ReportId) -> ReportDetailOut:
+    """须已审。发布即客户可见；同一周期之前发布的版本自动撤回。PPTX 在这一刻生成并存档。
+    客户配置了推送渠道时，提交之后派发推送（异步，发布本身不等外部请求）。"""
     r = _report_or_404(access, brand_id, report_id)
-    reports.publish(access.session, r, _actor(access))
-    access.session.flush()
+    reports.publish_by_id(access.workspace_id, r.id, actor)
+    _dispatch_push(access.workspace_id, r.id, actor)
+    access.session.refresh(r)
     return _detail(access, r)
+
+
+def _dispatch_push(workspace_id: int, report_id: int, actor: Actor) -> bool:
+    from app.tasks.content import push_report
+
+    if not delivery.push_targets(workspace_id).any():
+        return False
+    push_report.delay(workspace_id, report_id, actor.user_id, actor.email)
+    return True
+
+
+class PushQueuedOut(BaseModel):
+    queued: bool
+
+
+@router.post("/{report_id}/send", status_code=202)
+def send_report(access: OwnerOnly, actor: ActorDep, brand_id: BrandId, report_id: ReportId) -> PushQueuedOut:
+    """重新推送给客户（只给 owner，须已发布）：在后台推，结果写回报告的 push。没配渠道 409 NO_CHANNEL。"""
+    r = _report_or_404(access, brand_id, report_id)
+    if r.status != "published":
+        raise Conflict("只有已发布的报告能推送", code="NOT_PUBLISHED")
+    if not _dispatch_push(access.workspace_id, r.id, actor):
+        raise Conflict("客户还没有配置推送渠道（在「交付与白标」页设置）", code="NO_CHANNEL")
+    return PushQueuedOut(queued=True)
 
 
 @router.post("/{report_id}/withdraw")
@@ -276,9 +313,14 @@ def withdraw_report(access: OwnerOnly, brand_id: BrandId, report_id: ReportId) -
 
 @router.get("/{report_id}/download", response_class=Response)
 def download_report(
-    access: CanRead, brand_id: BrandId, report_id: ReportId, format: Literal["pptx"] = "pptx"
+    access: CanRead, actor: ActorDep, brand_id: BrandId, report_id: ReportId, format: Literal["pptx"] = "pptx"
 ) -> Response:
-    """已发布的给存档的那一份；其余按当前稿现生成。PDF 由预览页的浏览器打印另存（口径 1）。"""
+    """已发布的给存档的那一份；其余按当前稿现生成。PDF 由预览页的浏览器打印另存（口径 1）。
+    算一次导出（G-05）：owner 不限，其余每个业务日有上限，超限 429 EXPORT_LIMIT。"""
     r = _report_or_404(access, brand_id, report_id)
+    if not r.data_snapshot:
+        raise Conflict("报告还没有起草完成", code="NOT_READY")
+    exports.consume(actor, user_type=access.user.user_type, is_owner=access.user.is_owner, kind="report_pptx",
+                    workspace_id=access.workspace_id, object_type="report", object_id=r.id)  # fmt: skip
     data = reports.stored_pptx(r) if r.status == "published" else reports.render_pptx(r)
     return Response(data, media_type=reports.PPTX_TYPE, headers=reports.download_headers(r))

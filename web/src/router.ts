@@ -15,6 +15,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/", name: "overview", component: () => import("./views/OverviewView.vue"), meta: { title: "跨客户总览" } },
   { path: "/system/workspaces", name: "workspaces", component: () => import("./views/WorkspacesView.vue"), meta: { title: "客户与套餐", owner: true } },
   { path: "/system/users", name: "sys-users", component: () => import("./views/SystemUsersView.vue"), meta: { title: "用户与权限", owner: true } },
+  { path: "/system/audit", name: "sys-audit", component: () => import("./views/SystemAuditView.vue"), meta: { title: "审计日志", owner: true } },
   { path: "/system/delivery", name: "sys-delivery", component: () => import("./views/SystemDeliveryView.vue"), meta: { title: "交付与白标", owner: true } },
   { path: "/system/tasks", name: "sys-tasks", component: () => import("./views/SystemTasksView.vue"), meta: { title: "任务与队列", owner: true } },
   { path: "/system/alerts", name: "sys-alerts", component: () => import("./views/SystemAlertsView.vue"), meta: { title: "告警规则", owner: true } },
