@@ -7,6 +7,8 @@
   防止「校验时解析到公网、连接时又解析到内网」的 DNS 重绑定
 - 不自动跟随跳转：每一跳都重新走上面的校验，最多 3 跳
 - 只收网页与纯文本，正文最多 2 MB，超时 10 秒
+
+信源短链展开（B-18，M6）走同一套校验：resolve_redirects 只跟跳转、不读正文。
 """
 
 import ipaddress
@@ -21,6 +23,8 @@ import httpx
 MAX_BYTES = 2 * 1024 * 1024
 TIMEOUT = 10.0
 MAX_REDIRECTS = 3
+SHORT_LINK_TIMEOUT = 3.0
+SHORT_LINK_HOPS = 5
 TEXT_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
 USER_AGENT = "Mozilla/5.0 (compatible; GEO-KB/1.0)"
 _META_CHARSET = re.compile(rb"""<meta[^>]+charset=["']?([\w-]+)""", re.I)
@@ -129,3 +133,34 @@ def fetch(url: str, *, resolver: Resolver | None = None, transport: httpx.BaseTr
             except httpx.HTTPError as exc:
                 raise FetchError(f"网址访问失败：{type(exc).__name__}") from exc
         raise FetchError(f"跳转超过 {MAX_REDIRECTS} 次")
+
+
+def resolve_redirects(
+    url: str, *, resolver: Resolver | None = None, transport: httpx.BaseTransport | None = None,
+    max_hops: int = SHORT_LINK_HOPS, timeout: float = SHORT_LINK_TIMEOUT,
+) -> str:  # fmt: skip
+    """短链展开（B-18）：一跳一跳地跟，每跳都按 fetch 的同一套规则校验（公网地址、默认端口、不带账号密码、
+    连已校验的 IP、不走代理）。只发 HEAD，服务端不支持时退回 GET 且不读正文；返回最终地址。不合规抛 FetchError。"""
+    resolve = resolver or _system_resolver
+    with httpx.Client(timeout=timeout, follow_redirects=False, transport=transport, trust_env=False) as client:
+        current = url
+        for _ in range(max_hops + 1):
+            pinned, host_header, sni = _target(current, resolve)
+            kwargs = {
+                "headers": {"Host": host_header, "User-Agent": USER_AGENT},
+                "extensions": {"sni_hostname": sni} if current.lower().startswith("https") else {},
+            }
+            try:
+                resp = client.head(pinned, **kwargs)
+                if resp.status_code in (405, 501):  # 不支持 HEAD
+                    with client.stream("GET", pinned, **kwargs) as resp:
+                        pass  # 只看状态码与跳转地址，不读正文
+            except httpx.TimeoutException as exc:
+                raise FetchError("短链访问超时") from exc
+            except httpx.HTTPError as exc:
+                raise FetchError(f"短链访问失败：{type(exc).__name__}") from exc
+            location = resp.headers.get("location") if resp.is_redirect else None
+            if not location:
+                return current
+            current = urljoin(current, location)
+        raise FetchError(f"跳转超过 {max_hops} 次")

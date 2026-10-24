@@ -194,19 +194,19 @@ def _set_status(task_id: int, status: str, code: str | None = None, message: str
             task.error_code, task.error_message = code, message
 
 
-def short_link_resolver():
-    """短链展开：跟随重定向取最终地址，3 秒超时，进程内缓存。失败返回 None（保留原链接）。"""
-    import httpx
+def short_link_resolver(*, resolver=None, transport=None):
+    """短链展开（B-18）：safe_fetch.resolve_redirects——每一跳都校验是公网地址（M6 加固：原来直接跟随跳转，
+    短链跳到内网或云厂商元数据地址时服务器会照着去请求），3 秒超时，进程内缓存。失败或不合规返回 None（保留原链接）。"""
+    from app.core import safe_fetch
 
     cache: dict[str, str | None] = {}
 
     def resolve(url: str) -> str | None:
         if url not in cache:
             try:
-                resp = httpx.head(url, follow_redirects=True, timeout=3)
-                final = str(resp.url)
+                final = safe_fetch.resolve_redirects(url, resolver=resolver, transport=transport)
                 cache[url] = final if final != url else None
-            except httpx.HTTPError:
+            except safe_fetch.FetchError:
                 cache[url] = None
         return cache[url]
 

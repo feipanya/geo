@@ -157,6 +157,60 @@ def test_fetch_connects_to_checked_ip_with_original_host():
     assert seen == [("93.184.216.34", "public.example", "public.example")]  # 连的是校验过的 IP，证书按原域名校验
 
 
+# ---- 信源短链展开（B-18，M6 加固） ----------------------------------------------------------
+
+
+def _hops(request):
+    """t.cn 的短链：/ok 跳到公网原文，/inner 跳到内网，/meta 跳到元数据地址，/port 跳到非默认端口，/loop 无限跳。"""
+    path, method = request.url.path, request.method
+    if request.headers["host"] == "t.cn":
+        target = {"/ok": "https://zhuanlan.zhihu.com/p/1", "/inner": "http://internal.example/x",
+                  "/meta": "http://169.254.169.254/latest/meta-data", "/port": "http://public.example:8080/x",
+                  "/cred": "http://user:pw@public.example/x", "/loop": "https://t.cn/loop",
+                  "/rel": "/ok"}[path]  # fmt: skip
+        return httpx.Response(301, headers={"location": target})
+    if request.headers["host"] == "b23.tv" and method == "HEAD":
+        return httpx.Response(405)  # 不支持 HEAD：退回 GET
+    if request.headers["host"] == "b23.tv":
+        return httpx.Response(302, headers={"location": "https://www.bilibili.com/video/BV1"})
+    return httpx.Response(200)
+
+
+def test_resolve_redirects_follows_public_hops_only():
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.host, request.headers["host"]))
+        return _hops(request)
+
+    transport = httpx.MockTransport(handler)
+    assert safe_fetch.resolve_redirects("https://t.cn/ok", resolver=_resolver, transport=transport) == (
+        "https://zhuanlan.zhihu.com/p/1")  # fmt: skip
+    assert seen[0] == ("HEAD", "93.184.216.34", "t.cn")  # 连的是校验过的 IP，只发 HEAD
+    assert safe_fetch.resolve_redirects("https://t.cn/rel", resolver=_resolver, transport=transport) == (
+        "https://zhuanlan.zhihu.com/p/1")  # 相对地址的跳转  # fmt: skip
+    seen.clear()
+    got = safe_fetch.resolve_redirects("https://b23.tv/x", resolver=_resolver, transport=transport)
+    assert got == "https://www.bilibili.com/video/BV1" and [m for m, *_ in seen[:2]] == ["HEAD", "GET"]
+
+
+@pytest.mark.parametrize(("path", "reason"), [
+    ("/inner", "内网"), ("/meta", "内网"), ("/port", "默认端口"), ("/cred", "账号密码"), ("/loop", "跳转超过"),
+])  # fmt: skip
+def test_resolve_redirects_stops_at_bad_hops(path, reason):
+    with pytest.raises(safe_fetch.FetchError, match=reason):
+        safe_fetch.resolve_redirects(f"https://t.cn{path}", resolver=_resolver, transport=httpx.MockTransport(_hops))
+
+
+def test_short_link_resolver_keeps_original_when_a_hop_is_internal():
+    from app.services.monitoring import polling
+
+    resolve = polling.short_link_resolver(resolver=_resolver, transport=httpx.MockTransport(_hops))
+    assert resolve("https://t.cn/ok") == "https://zhuanlan.zhihu.com/p/1"
+    assert resolve("https://t.cn/inner") is None  # 不合规：放弃展开，入库时保留原链接
+    assert resolve("https://t.cn/meta") is None
+
+
 # ---- embedding -----------------------------------------------------------------
 
 
