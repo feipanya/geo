@@ -13,7 +13,9 @@ const expiringOnly = ref(false);
 const RUNNING = ["trial", "active"];
 const isExpiring = (w: Schemas["WorkspaceListItem"]) =>
   RUNNING.includes(w.status) && w.days_to_service_end !== null && w.days_to_service_end <= 30;
-const rows = computed(() => (s.data.value ?? []).filter((w) => !expiringOnly.value || isExpiring(w)));
+// H-04：已终止的客户，数据保留期 30 天内到期或已过（不自动删除，每天提醒到删除为止）
+const isRetainDue = (w: Schemas["WorkspaceListItem"]) => w.retain_days_left !== null && w.retain_days_left <= 30;
+const rows = computed(() => (s.data.value ?? []).filter((w) => !expiringOnly.value || isExpiring(w) || isRetainDue(w)));
 function leftColor(days: number): string {
   return days < 0 ? "var(--critical)" : days <= 7 ? "var(--serious)" : "var(--warning)";
 }
@@ -62,7 +64,7 @@ async function transition(w: Schemas["WorkspaceListItem"], status: string) {
     <div class="page-head spread">
       <div><h1>客户与套餐</h1><p class="sub">试用 → 正式 → 暂停 → 已终止 → 已归档。暂停与终止的客户不再入队检测。</p></div>
       <div class="row">
-        <label class="row muted"><input v-model="expiringOnly" type="checkbox" />只看 30 天内到期</label>
+        <label class="row muted" title="服务期或数据保留期 30 天内到期、已过期的"><input v-model="expiringOnly" type="checkbox" />只看 30 天内到期</label>
         <label class="row muted"><input v-model="showArchived" type="checkbox" />显示已归档</label>
         <button class="primary" @click="creating = !creating">{{ creating ? "收起" : "新建客户" }}</button>
       </div>
@@ -84,14 +86,20 @@ async function transition(w: Schemas["WorkspaceListItem"], status: string) {
       <p class="muted">建好后：在客户页创建首个品牌并维护知识库；客户账号通过邀请链接开通。</p>
       <div class="row"><button class="primary">保存</button><span v-if="error" class="notice err">{{ error }}</span></div>
     </form>
-    <AsyncState :s="s" :empty="!rows.length" :empty-text="expiringOnly ? '没有 30 天内到期的客户' : '还没有客户，点右上角新建'">
+    <AsyncState :s="s" :empty="!rows.length" :empty-text="expiringOnly ? '没有服务期或数据保留期 30 天内到期的客户' : '还没有客户，点右上角新建'">
       <div class="card table-wrap">
         <table class="data">
           <thead><tr><th>客户</th><th>状态</th><th>服务期</th><th class="hide-sm">套餐</th><th class="r">本月检测 / 配额</th><th class="r hide-sm">本月消耗</th><th class="r hide-sm">品牌 / 账号</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="w in rows" :key="w.id">
               <td><RouterLink :to="{ name: 'workspace', params: { ws: w.id } }">{{ w.name }}</RouterLink><div class="muted">{{ w.industry ?? "" }}</div></td>
-              <td><span class="tag">{{ STATUS[w.status] }}</span></td>
+              <td>
+                <span class="tag">{{ STATUS[w.status] }}</span>
+                <div v-if="w.retain_until" class="muted retain">
+                  <span v-if="isRetainDue(w)" class="dot" :style="{ background: leftColor(w.retain_days_left!) }" />
+                  数据保留至 {{ w.retain_until }}{{ w.retain_days_left! < 0 ? `（已过 ${-w.retain_days_left!} 天）` : w.retain_days_left === 0 ? "（今天到期）" : "" }}
+                </div>
+              </td>
               <td>
                 {{ w.service_start ?? "—" }} ~ {{ w.service_end ?? "—" }}
                 <div v-if="isExpiring(w)" class="muted left"><span class="dot" :style="{ background: leftColor(w.days_to_service_end!) }" /> {{ w.days_to_service_end! < 0 ? `已过期 ${-w.days_to_service_end!} 天，仍在监测` : w.days_to_service_end === 0 ? "今天到期" : `还剩 ${w.days_to_service_end} 天` }}</div>
@@ -100,7 +108,7 @@ async function transition(w: Schemas["WorkspaceListItem"], status: string) {
               <td class="r">{{ w.month_calls }} / {{ w.monthly_quota ?? "不限" }}</td>
               <td class="r hide-sm">{{ money(w.month_cost) }}</td>
               <td class="r hide-sm">{{ w.brand_count }} / {{ w.account_count }}</td>
-              <td><div class="row"><button v-for="t in w.allowed_transitions" :key="t" @click="transition(w, t)">改为{{ STATUS[t] }}</button><RouterLink class="btn" :to="{ name: 'sys-ws-data', params: { ws: w.id } }">数据导出</RouterLink></div></td>
+              <td class="actions"><div class="row"><button v-for="t in w.allowed_transitions" :key="t" @click="transition(w, t)">改为{{ STATUS[t] }}</button><RouterLink class="btn" :to="{ name: 'sys-ws-data', params: { ws: w.id } }">客户数据</RouterLink></div></td>
             </tr>
           </tbody>
         </table>
@@ -111,4 +119,7 @@ async function transition(w: Schemas["WorkspaceListItem"], status: string) {
 
 <style scoped>
 .left { white-space: nowrap; }
+.retain { min-width: 9em; font-size: 12px; }
+.actions .row { flex-wrap: wrap; }
+.actions button, .actions .btn { white-space: nowrap; }
 </style>

@@ -14440,6 +14440,35 @@
     "title": "ResolveOut",
     "type": "object"
    },
+   "RetentionExportOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "downloaded": {
+      "title": "Downloaded",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "created_at",
+     "downloaded"
+    ],
+    "title": "RetentionExportOut",
+    "type": "object"
+   },
    "RetryBatchIn": {
     "properties": {
      "task_ids": {
@@ -16820,6 +16849,18 @@
       "title": "Created At",
       "type": "string"
      },
+     "data_deleted_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Deleted At"
+     },
      "data_retain_days": {
       "title": "Data Retain Days",
       "type": "integer"
@@ -16899,6 +16940,29 @@
       "title": "Quota Action",
       "type": "string"
      },
+     "retain_days_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retain Days Left"
+     },
+     "retain_until": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retain Until"
+     },
      "service_end": {
       "anyOf": [
        {
@@ -16941,6 +17005,18 @@
      "status": {
       "title": "Status",
       "type": "string"
+     },
+     "terminated_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terminated At"
      }
     },
     "required": [
@@ -16962,6 +17038,10 @@
      "data_retain_days",
      "note",
      "created_at",
+     "terminated_at",
+     "retain_until",
+     "retain_days_left",
+     "data_deleted_at",
      "brand_count",
      "account_count",
      "month_calls",
@@ -17005,6 +17085,18 @@
       "format": "date-time",
       "title": "Created At",
       "type": "string"
+     },
+     "data_deleted_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Deleted At"
      },
      "data_retain_days": {
       "title": "Data Retain Days",
@@ -17077,6 +17169,29 @@
       "title": "Quota Action",
       "type": "string"
      },
+     "retain_days_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retain Days Left"
+     },
+     "retain_until": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retain Until"
+     },
      "service_end": {
       "anyOf": [
        {
@@ -17119,6 +17234,18 @@
      "status": {
       "title": "Status",
       "type": "string"
+     },
+     "terminated_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terminated At"
      }
     },
     "required": [
@@ -17139,7 +17266,11 @@
      "quota_action",
      "data_retain_days",
      "note",
-     "created_at"
+     "created_at",
+     "terminated_at",
+     "retain_until",
+     "retain_days_left",
+     "data_deleted_at"
     ],
     "title": "WorkspaceOut",
     "type": "object"
@@ -17359,6 +17490,242 @@
      }
     },
     "title": "WorkspacePatch",
+    "type": "object"
+   },
+   "WorkspaceRetentionOut": {
+    "properties": {
+     "allowed_transitions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Transitions",
+      "type": "array"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "data_deleted_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Deleted At"
+     },
+     "data_retain_days": {
+      "title": "Data Retain Days",
+      "type": "integer"
+     },
+     "days_to_service_end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days To Service End"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "industry": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Industry"
+     },
+     "latest_export": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RetentionExportOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "monthly_quota": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Quota"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "plan_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Name"
+     },
+     "quota_action": {
+      "title": "Quota Action",
+      "type": "string"
+     },
+     "retain_days_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retain Days Left"
+     },
+     "retain_until": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retain Until"
+     },
+     "service_end": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service End"
+     },
+     "service_fee": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Fee"
+     },
+     "service_start": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Start"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "terminated_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terminated At"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "slug",
+     "status",
+     "allowed_transitions",
+     "industry",
+     "contact_name",
+     "contact_email",
+     "plan_name",
+     "monthly_quota",
+     "service_fee",
+     "service_start",
+     "service_end",
+     "days_to_service_end",
+     "quota_action",
+     "data_retain_days",
+     "note",
+     "created_at",
+     "terminated_at",
+     "retain_until",
+     "retain_days_left",
+     "data_deleted_at",
+     "latest_export"
+    ],
+    "title": "WorkspaceRetentionOut",
     "type": "object"
    },
    "WorkspaceRoleOut": {
@@ -30854,6 +31221,37 @@
      }
     ],
     "summary": "Expiring Workspaces",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/retention": {
+   "get": {
+    "description": "已终止、数据还没删的客户：保留期截止日与剩余天数（负数 = 已过），截止日早的在前（M6，H-04）。\n到期不自动删除，每天提醒（evaluate-alerts）。固定路径写在 /workspaces/{ws_id} 之前。",
+    "operationId": "retention_workspaces_api_system_workspaces_retention_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkspaceRetentionOut"
+         },
+         "title": "Response Retention Workspaces Api System Workspaces Retention Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Retention Workspaces",
     "tags": [
      "system"
     ]

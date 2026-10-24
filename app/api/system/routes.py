@@ -200,6 +200,10 @@ class WorkspaceOut(BaseModel):
     data_retain_days: int
     note: str | None
     created_at: datetime
+    terminated_at: datetime | None  # 数据保留期从这一刻算起（M6，H-04）
+    retain_until: date | None  # 保留期截止日：已终止、数据还没删的客户才有
+    retain_days_left: int | None  # 负数 = 已过截止日
+    data_deleted_at: datetime | None  # 客户数据删除完成的时间（M6，H-20）
 
 
 class WorkspaceListItem(WorkspaceOut):
@@ -215,6 +219,7 @@ class WorkspaceStatusIn(BaseModel):
 
 
 def _ws_out(ws: Workspace) -> dict:
+    until = workspaces.retain_until(ws)
     return dict(
         id=ws.id, name=ws.name, slug=ws.slug, status=ws.status,
         allowed_transitions=sorted(workspaces.TRANSITIONS[ws.status]), industry=ws.industry,
@@ -224,6 +229,8 @@ def _ws_out(ws: Workspace) -> dict:
         service_start=ws.service_start, service_end=ws.service_end,
         days_to_service_end=None if ws.service_end is None else (ws.service_end - biz_date()).days,
         quota_action=ws.quota_action, data_retain_days=ws.data_retain_days, note=ws.note, created_at=ws.created_at,
+        terminated_at=ws.terminated_at, retain_until=until,
+        retain_days_left=None if until is None else (until - biz_date()).days, data_deleted_at=ws.data_deleted_at,
     )  # fmt: skip
 
 
@@ -253,6 +260,30 @@ def expiring_workspaces(_owner: OwnerDep, days: int = Query(default=30, ge=0, le
 
     固定路径必须写在 /workspaces/{ws_id} 之前，否则会被当成 ws_id 校验失败。"""
     return [WorkspaceOut(**_ws_out(ws)) for ws in workspaces.expiring(days)]
+
+
+class RetentionExportOut(BaseModel):
+    id: int
+    status: str
+    created_at: datetime
+    downloaded: bool
+
+
+class WorkspaceRetentionOut(WorkspaceOut):
+    latest_export: RetentionExportOut | None  # 最近一次导出：删除前要求下载过一份（第 3 批）
+
+
+@router.get("/workspaces/retention")
+def retention_workspaces(_owner: OwnerDep) -> list[WorkspaceRetentionOut]:
+    """已终止、数据还没删的客户：保留期截止日与剩余天数（负数 = 已过），截止日早的在前（M6，H-04）。
+    到期不自动删除，每天提醒（evaluate-alerts）。固定路径写在 /workspaces/{ws_id} 之前。"""
+    out = []
+    for r in workspaces.retention():
+        e = r.latest_export
+        export = RetentionExportOut(id=e.id, status=e.status, created_at=e.created_at,
+                                    downloaded=e.download_count > 0) if e else None  # fmt: skip
+        out.append(WorkspaceRetentionOut(**_ws_out(r.ws), latest_export=export))
+    return out
 
 
 @router.get("/workspaces/{ws_id}")

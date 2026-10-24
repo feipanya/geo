@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// 客户数据（M6，仅 owner）：H-20 客户数据导出。保留期与删除在后续批次加到这一页
-import { computed, ref } from "vue";
+// 客户数据（M6，仅 owner）：H-04 数据保留期、H-20 客户数据导出。删除在后续批次加到这一页
+import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ApiError, api, unwrap, type Schemas } from "../api/client";
 import AsyncState from "../components/AsyncState.vue";
@@ -22,6 +22,19 @@ const SUMMARY: [keyof Schemas["DataExportSummary"], string, string][] = [
 ];
 
 const ws = useAsync(() => unwrap(api.GET("/api/system/workspaces/{ws_id}", { params: { path: path.value } })), [wsId]);
+const retainDays = ref<number | null>(null);
+const retainMsg = ref("");
+watch(() => ws.data.value?.data_retain_days, (v) => (retainDays.value = v ?? null), { immediate: true });
+async function saveRetain() {
+  retainMsg.value = "";
+  try {
+    await unwrap(api.PATCH("/api/system/workspaces/{ws_id}", { params: { path: path.value }, body: { data_retain_days: retainDays.value } }));
+    await ws.reload();
+    retainMsg.value = "已保存";
+  } catch (e) {
+    retainMsg.value = e instanceof ApiError ? e.message : "保存失败";
+  }
+}
 const list = useAsync(() => unwrap(api.GET("/api/system/workspaces/{ws_id}/data-exports", { params: { path: path.value } })), [wsId]);
 const withShots = ref(false);
 const busy = ref(false);
@@ -83,6 +96,26 @@ async function download(e: Schemas["DataExportOut"]) {
       </div>
     </div>
 
+    <section v-if="ws.data.value" class="card stack retain">
+      <h2>数据保留期</h2>
+      <template v-if="ws.data.value.data_deleted_at">
+        <p>客户数据已于 {{ dateTime(ws.data.value.data_deleted_at) }} 删除。客户记录本身（名称、套餐、服务期、服务费）留作合同记录。</p>
+      </template>
+      <template v-else>
+        <p v-if="ws.data.value.retain_until">
+          {{ dateTime(ws.data.value.terminated_at) }} 终止，数据保留至 <b>{{ ws.data.value.retain_until }}</b>
+          <span :class="{ due: ws.data.value.retain_days_left! <= 0 }">（{{ ws.data.value.retain_days_left! < 0 ? `已过 ${-ws.data.value.retain_days_left!} 天` : ws.data.value.retain_days_left === 0 ? "今天到期" : `还剩 ${ws.data.value.retain_days_left} 天` }}）</span>
+        </p>
+        <p v-else>客户终止后数据再保留一段时间，从终止那一刻算起。</p>
+        <p class="muted">到期前 14 / 7 / 1 天与到期后每天都会提醒（告警类型「数据保留期到期」）；<b>不会自动删除</b>，到期后先导出交给客户，再由你删除。</p>
+        <form class="row" @submit.prevent="saveRetain">
+          <label class="row">终止后保留<input v-model.number="retainDays" class="days" type="number" min="0" max="3650" required />天</label>
+          <button :disabled="retainDays === ws.data.value.data_retain_days">保存</button>
+          <span v-if="retainMsg" class="muted">{{ retainMsg }}</span>
+        </form>
+      </template>
+    </section>
+
     <section class="card stack">
       <div class="spread">
         <h2>数据导出</h2>
@@ -130,4 +163,8 @@ async function download(e: Schemas["DataExportOut"]) {
 .small { font-size: 12px; }
 .nowrap { white-space: nowrap; }
 .tag.bad { color: var(--critical); }
+.retain { margin-bottom: 12px; }
+.retain p { margin: 0; }
+.days { width: 80px; margin: 0 6px; }
+.due { color: var(--critical); }
 </style>

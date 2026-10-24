@@ -2,8 +2,8 @@
 
 状态机：试用 → 正式 → 暂停 → 已终止 → 已归档
 - 暂停：停止检测、保留数据（欠费或阶段性停止）
-- 已终止：停止一切，进入数据保留期（data_retain_days）
-- 已归档：数据导出后移出活跃库。MVP 只改状态，导出与移除流程后置
+- 已终止：停止一切，进入数据保留期（data_retain_days，从终止那一刻算起；M6 起到期前后持续提醒，不自动删除）
+- 已归档：客户数据已删除（M6 第 3 批起只能由删除任务完成）；M6 之前手动改成已归档的客户，数据还在库里
 调度只跑 trial / active 的客户（services/monitoring/scheduling.py），状态一改，下一次入队即生效；
 已经提交的任务照常拉回结果，钱已经花了，数据不能丢。
 """
@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.core.timeutil import biz_date, month_start, utcnow
-from app.db.models import Brand, DailyCostSummary, UserWorkspaceRole, Workspace
+from app.db.models import Brand, DailyCostSummary, UserWorkspaceRole, Workspace, WorkspaceExport
 from app.db.session import system_session
 from app.services import audit
 from app.services.audit import Actor
@@ -110,6 +110,50 @@ def expiring(days: int, today: date | None = None) -> list[Workspace]:
         )
         s.expunge_all()
         return rows
+
+
+RETAINING = ("terminated", "archived")  # 已终止，或 M6 之前手动归档、数据其实还在的
+
+
+def retain_until(ws: Workspace) -> date | None:
+    """数据保留期截止日（H-04）：终止时间的北京日期 + 保留天数。数据已删除或还没终止的为 None。"""
+    if ws.status not in RETAINING or ws.terminated_at is None or ws.data_deleted_at is not None:
+        return None
+    return biz_date(ws.terminated_at) + timedelta(days=ws.data_retain_days)
+
+
+@dataclass(frozen=True)
+class Retention:
+    ws: Workspace
+    retain_until: date
+    days_left: int  # 负数 = 已过截止日
+    latest_export: WorkspaceExport | None
+
+
+def retention(today: date | None = None) -> list[Retention]:
+    """数据保留期内（或已过、还没删）的客户与各自最近一次导出，截止日早的在前（H-04）。"""
+    today = today or biz_date()
+    with system_session() as s:
+        rows = list(s.scalars(
+            select(Workspace).where(Workspace.status.in_(RETAINING), Workspace.deleted_at.is_(None),
+                                    Workspace.data_deleted_at.is_(None), Workspace.terminated_at.is_not(None))
+        ))  # fmt: skip
+        latest = {
+            e.workspace_id: e
+            for e in s.scalars(
+                select(WorkspaceExport)
+                .where(WorkspaceExport.workspace_id.in_([w.id for w in rows]))
+                .order_by(WorkspaceExport.workspace_id, WorkspaceExport.id.desc())
+                .distinct(WorkspaceExport.workspace_id)
+            )
+        }
+        s.expunge_all()
+    out = []
+    for ws in rows:
+        until = retain_until(ws)
+        if until is not None:
+            out.append(Retention(ws, until, (until - today).days, latest.get(ws.id)))
+    return sorted(out, key=lambda r: (r.retain_until, r.ws.id))
 
 
 def get_workspace(workspace_id: int) -> Workspace:

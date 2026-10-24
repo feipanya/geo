@@ -2,7 +2,7 @@
 
 - 规则 = 全局一条 + 按客户覆盖（每个客户每种类型最多一条）；阈值按规则类型校验，写错的阈值不让存
 - 全局规则只能停用不能删除：删了以后代码里的阈值退回默认值，没人知道
-- 指标类告警（提及率骤降、负面新增、竞品反超、服务期到期）由 `evaluate-alerts` 每天跑一次；
+- 指标类告警（提及率骤降、负面新增、竞品反超、服务期到期、数据保留期到期）由 `evaluate-alerts` 每天跑一次；
   提及率骤降按 7 日滚动 + 显著性判定，不按固定百分比（《技术方案》§9.3）
 """
 
@@ -17,7 +17,7 @@ from app.core.errors import Conflict, NotFound, Unprocessable
 from app.core.timeutil import biz_date, utcnow
 from app.db.models import AlertLog, AlertRule, Brand, Workspace
 from app.db.session import system_session, workspace_session
-from app.services import alerts, audit, competition, metrics, overview
+from app.services import alerts, audit, competition, metrics, overview, workspaces
 from app.services.audit import Actor
 from app.services.metrics import Filters
 
@@ -256,12 +256,14 @@ def evaluate(today: date | None = None) -> EvalReport:
     today = today or biz_date()
     report = EvalReport()
     with system_session() as s:
-        workspaces = list(
+        running = list(
             s.scalars(select(Workspace).where(Workspace.status.in_(overview.OVERVIEW_STATUSES),
                                               Workspace.deleted_at.is_(None)).order_by(Workspace.id))
         )  # fmt: skip
         s.expunge_all()
-    for ws in workspaces:
+    for r in workspaces.retention(today):
+        _data_retention(report, r.ws, r.days_left, r.retain_until)
+    for ws in running:
         _service_expiring(report, ws, today)
         with workspace_session(ws.id) as s, s.begin():
             brands = s.execute(
@@ -293,6 +295,21 @@ def _service_expiring(report: EvalReport, ws: Workspace, today: date) -> None:
         title = f"{ws.name} 服务期还剩 {left} 天" if left else f"{ws.name} 服务期今天到期"
         _raise(report, "service_expiring", alerts.Level.MEDIUM, title,
                f"服务期至 {ws.service_end}。续约或调整状态见「客户与套餐」", workspace_id=ws.id)  # fmt: skip
+
+
+def _data_retention(report: EvalReport, ws: Workspace, left: int, until: date) -> None:
+    """数据保留期（H-04，《开发执行方案》§6 M6 口径 4）：截止前 14 / 7 / 1 天各一次（low）；截止当天起每天一次
+    （medium，标题按天变，静默期挡不住下一天），直到删除。不自动删除——删除不可逆，由 owner 手动做。"""
+    how = (f"保留期至 {until}。到「客户与套餐」→ 该客户「数据导出」先导出交给客户，再删除客户数据。"
+           "系统不会自动删除")  # fmt: skip
+    if left < 0:
+        _raise(report, "data_retention", alerts.Level.MEDIUM, f"{ws.name} 数据保留期已过 {-left} 天", how,
+               workspace_id=ws.id)  # fmt: skip
+    elif left == 0:
+        _raise(report, "data_retention", alerts.Level.MEDIUM, f"{ws.name} 数据保留期今天到期", how, workspace_id=ws.id)
+    elif left in alerts.threshold("data_retention", ws.id).get("days", [14, 7, 1]):
+        _raise(report, "data_retention", alerts.Level.LOW, f"{ws.name} 数据保留期还剩 {left} 天", how,
+               workspace_id=ws.id)  # fmt: skip
 
 
 def _brand_checks(report: EvalReport, s, ws: Workspace, brand_id: int, brand_name: str, latest: date) -> None:

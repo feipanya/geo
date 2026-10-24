@@ -183,7 +183,7 @@ def cmd_generate_attributions(args: argparse.Namespace) -> None:
 
 
 def cmd_evaluate_alerts(_: argparse.Namespace) -> None:
-    """每天一次（H-10）：提及率骤降（显著性判定）、负面新增与负面率、竞品反超、服务期到期。"""
+    """每天一次（H-10）：提及率骤降（显著性判定）、负面新增与负面率、竞品反超、服务期到期、数据保留期到期（M6）。"""
     from app.services import alert_admin
 
     r = alert_admin.evaluate()
@@ -317,7 +317,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     "create-partitions": (cmd_create_partitions, "创建未来几个月的分区（每月 25 日计划任务）"),
     "backfill-candidates": (cmd_backfill_candidates, "按历史回答重算推荐追问候选池（幂等）"),
     "generate-attributions": (cmd_generate_attributions, "归因预生成的每日兜底：补算缺失判定 + 核心层问题归因（幂等）"),
-    "evaluate-alerts": (cmd_evaluate_alerts, "指标类告警每日评估：提及率骤降、负面新增、竞品反超、服务期到期"),
+    "evaluate-alerts": (cmd_evaluate_alerts, "指标类告警每日评估：提及率骤降、负面、竞品反超、服务期与数据保留期到期"),
     "sync-prompts": (cmd_sync_prompts, "把 app/prompts/ 的 prompt 基线导入数据库（已存在的版本跳过）"),
     "llm-smoke": (cmd_llm_smoke, "大模型冒烟：每个路由的主模型各调用一次（部署后跑，会产生极少量费用）"),
     "export-prompts": (cmd_export_prompts, "把在线编辑出的 prompt 版本导回 app/prompts（只写新文件，不覆盖）"),

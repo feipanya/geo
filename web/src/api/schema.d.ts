@@ -3273,6 +3273,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/workspaces/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retention Workspaces
+         * @description 已终止、数据还没删的客户：保留期截止日与剩余天数（负数 = 已过），截止日早的在前（M6，H-04）。
+         *     到期不自动删除，每天提醒（evaluate-alerts）。固定路径写在 /workspaces/{ws_id} 之前。
+         */
+        get: operations["retention_workspaces_api_system_workspaces_retention_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/workspaces/{ws_id}": {
         parameters: {
             query?: never;
@@ -8181,6 +8202,20 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** RetentionExportOut */
+        RetentionExportOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Downloaded */
+            downloaded: boolean;
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+        };
         /** RetryBatchIn */
         RetryBatchIn: {
             /** Task Ids */
@@ -8927,6 +8962,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Data Deleted At */
+            data_deleted_at: string | null;
             /** Data Retain Days */
             data_retain_days: number;
             /** Days To Service End */
@@ -8949,6 +8986,10 @@ export interface components {
             plan_name: string | null;
             /** Quota Action */
             quota_action: string;
+            /** Retain Days Left */
+            retain_days_left: number | null;
+            /** Retain Until */
+            retain_until: string | null;
             /** Service End */
             service_end: string | null;
             /** Service Fee */
@@ -8959,6 +9000,8 @@ export interface components {
             slug: string;
             /** Status */
             status: string;
+            /** Terminated At */
+            terminated_at: string | null;
         };
         /** WorkspaceOut */
         WorkspaceOut: {
@@ -8973,6 +9016,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Data Deleted At */
+            data_deleted_at: string | null;
             /** Data Retain Days */
             data_retain_days: number;
             /** Days To Service End */
@@ -8991,6 +9036,10 @@ export interface components {
             plan_name: string | null;
             /** Quota Action */
             quota_action: string;
+            /** Retain Days Left */
+            retain_days_left: number | null;
+            /** Retain Until */
+            retain_until: string | null;
             /** Service End */
             service_end: string | null;
             /** Service Fee */
@@ -9001,6 +9050,8 @@ export interface components {
             slug: string;
             /** Status */
             status: string;
+            /** Terminated At */
+            terminated_at: string | null;
         };
         /** WorkspaceOverviewOut */
         WorkspaceOverviewOut: {
@@ -9051,6 +9102,57 @@ export interface components {
             service_fee?: number | string | null;
             /** Service Start */
             service_start?: string | null;
+        };
+        /** WorkspaceRetentionOut */
+        WorkspaceRetentionOut: {
+            /** Allowed Transitions */
+            allowed_transitions: string[];
+            /** Contact Email */
+            contact_email: string | null;
+            /** Contact Name */
+            contact_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Data Deleted At */
+            data_deleted_at: string | null;
+            /** Data Retain Days */
+            data_retain_days: number;
+            /** Days To Service End */
+            days_to_service_end: number | null;
+            /** Id */
+            id: number;
+            /** Industry */
+            industry: string | null;
+            latest_export: components["schemas"]["RetentionExportOut"] | null;
+            /** Monthly Quota */
+            monthly_quota: number | null;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /** Plan Name */
+            plan_name: string | null;
+            /** Quota Action */
+            quota_action: string;
+            /** Retain Days Left */
+            retain_days_left: number | null;
+            /** Retain Until */
+            retain_until: string | null;
+            /** Service End */
+            service_end: string | null;
+            /** Service Fee */
+            service_fee: string | null;
+            /** Service Start */
+            service_start: string | null;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Terminated At */
+            terminated_at: string | null;
         };
         /** WorkspaceRoleOut */
         WorkspaceRoleOut: {
@@ -15773,6 +15875,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retention_workspaces_api_system_workspaces_retention_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceRetentionOut"][];
                 };
             };
         };
