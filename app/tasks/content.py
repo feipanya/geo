@@ -28,12 +28,13 @@ def _run(job_id: int, fn, done) -> None:
     预期内的失败（模型没配或调用失败、输出不合格、对象已不存在）只记到任务上给用户看；
     意外异常照样抛出，进 Worker 日志与 Sentry。"""
     from app.services.articles.generation import GenerationError
+    from app.services.data_export import ExportError
     from app.services.reports import ReportError
 
     jobs.mark_running(job_id)
     try:
         result = fn()
-    except (LLMError, GenerationError, ReportError, LookupError) as exc:
+    except (LLMError, GenerationError, ReportError, ExportError, LookupError) as exc:
         jobs.fail(job_id, str(exc))
         return
     except Exception as exc:
@@ -105,3 +106,14 @@ def push_report(workspace_id: int, report_id: int, user_id: int | None, email: s
     from app.services.audit import Actor
 
     return report_push.push(workspace_id, report_id, Actor(user_id=user_id, email=email))
+
+
+@celery.task(name="content.export_workspace")
+def export_workspace(job_id: int, export_id: int) -> None:
+    """客户数据导出（H-20，M6）：打包成 ZIP 存进对象存储，7 天内可下载。失败时导出记录记 failed 与原因。"""
+    from decimal import Decimal
+
+    from app.services import data_export
+
+    _run(job_id, lambda: data_export.run(export_id, beat=lambda p: jobs.beat(job_id, Decimal(str(round(p, 3))))),
+         lambda r: r)  # fmt: skip

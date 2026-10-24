@@ -3291,6 +3291,47 @@ export interface paths {
         patch: operations["update_workspace_api_system_workspaces__ws_id__patch"];
         trace?: never;
     };
+    "/api/system/workspaces/{ws_id}/data-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Data Exports */
+        get: operations["list_data_exports_api_system_workspaces__ws_id__data_exports_get"];
+        put?: never;
+        /**
+         * Start Data Export
+         * @description 后台打包：成功后 7 天内可下载。数据已删除 409 `DATA_DELETED`；已有一份在打包 409 `EXPORT_RUNNING`。
+         */
+        post: operations["start_data_export_api_system_workspaces__ws_id__data_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/workspaces/{ws_id}/data-exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Data Export
+         * @description 经鉴权流式返回 ZIP（不签发对象存储直链）；每次下载计数、写审计。过期 409 `EXPORT_EXPIRED`。
+         */
+        get: operations["download_data_export_api_system_workspaces__ws_id__data_exports__export_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/workspaces/{ws_id}/delivery": {
         parameters: {
             query?: never;
@@ -5583,6 +5624,93 @@ export interface components {
             top1_rate: components["schemas"]["RateCompare"];
             top3_rate: components["schemas"]["RateCompare"];
             window: components["schemas"]["WindowOut"];
+        };
+        /** DataExportIn */
+        DataExportIn: {
+            /**
+             * Include Screenshots
+             * @default false
+             */
+            include_screenshots: boolean;
+        };
+        /** DataExportOut */
+        DataExportOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Download Count */
+            download_count: number;
+            /** Error */
+            error: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Id */
+            id: number;
+            /** Include Screenshots */
+            include_screenshots: boolean;
+            /** Last Downloaded At */
+            last_downloaded_at: string | null;
+            /** Sha256 */
+            sha256: string | null;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "expired";
+            summary: components["schemas"]["DataExportSummary"] | null;
+            /** Task Id */
+            task_id: string | null;
+        };
+        /** DataExportSummary */
+        DataExportSummary: {
+            /**
+             * Answers
+             * @default 0
+             */
+            answers: number;
+            /**
+             * Articles
+             * @default 0
+             */
+            articles: number;
+            /**
+             * Brands
+             * @default 0
+             */
+            brands: number;
+            /**
+             * Knowledge
+             * @default 0
+             */
+            knowledge: number;
+            /**
+             * Questions
+             * @default 0
+             */
+            questions: number;
+            /**
+             * Reports
+             * @default 0
+             */
+            reports: number;
+            /**
+             * Screenshots
+             * @default 0
+             */
+            screenshots: number;
+            /**
+             * Sources
+             * @default 0
+             */
+            sources: number;
         };
         /** DaySummaryOut */
         DaySummaryOut: {
@@ -15703,6 +15831,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_data_exports_api_system_workspaces__ws_id__data_exports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_data_export_api_system_workspaces__ws_id__data_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataExportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_data_export_api_system_workspaces__ws_id__data_exports__export_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+                export_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

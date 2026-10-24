@@ -32,6 +32,7 @@ from app.api.client import monitor as client_monitor
 from app.api.client import reports as client_reports
 from app.api.deps import require_internal
 from app.api.system import audit as system_audit
+from app.api.system import data as system_data
 from app.api.system import delivery as system_delivery
 from app.api.system import llm as system_llm
 from app.api.system import maintenance as system_maintenance
@@ -59,7 +60,7 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     for module in (
         auth_routes, system_routes, system_ops, system_platform, system_llm, system_maintenance, system_delivery,
-        system_audit,
+        system_audit, system_data,
         client_monitor, client_reports, hook,
     ):  # fmt: skip
         app.include_router(module.router)

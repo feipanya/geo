@@ -6832,6 +6832,214 @@
     "title": "DashboardOut",
     "type": "object"
    },
+   "DataExportIn": {
+    "properties": {
+     "include_screenshots": {
+      "default": false,
+      "title": "Include Screenshots",
+      "type": "boolean"
+     }
+    },
+    "title": "DataExportIn",
+    "type": "object"
+   },
+   "DataExportOut": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "download_count": {
+      "title": "Download Count",
+      "type": "integer"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "include_screenshots": {
+      "title": "Include Screenshots",
+      "type": "boolean"
+     },
+     "last_downloaded_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Downloaded At"
+     },
+     "sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     },
+     "status": {
+      "enum": [
+       "queued",
+       "running",
+       "succeeded",
+       "failed",
+       "expired"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DataExportSummary"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Id"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "include_screenshots",
+     "size_bytes",
+     "sha256",
+     "summary",
+     "error",
+     "expires_at",
+     "download_count",
+     "last_downloaded_at",
+     "created_by",
+     "created_at",
+     "finished_at",
+     "task_id"
+    ],
+    "title": "DataExportOut",
+    "type": "object"
+   },
+   "DataExportSummary": {
+    "properties": {
+     "answers": {
+      "default": 0,
+      "title": "Answers",
+      "type": "integer"
+     },
+     "articles": {
+      "default": 0,
+      "title": "Articles",
+      "type": "integer"
+     },
+     "brands": {
+      "default": 0,
+      "title": "Brands",
+      "type": "integer"
+     },
+     "knowledge": {
+      "default": 0,
+      "title": "Knowledge",
+      "type": "integer"
+     },
+     "questions": {
+      "default": 0,
+      "title": "Questions",
+      "type": "integer"
+     },
+     "reports": {
+      "default": 0,
+      "title": "Reports",
+      "type": "integer"
+     },
+     "screenshots": {
+      "default": 0,
+      "title": "Screenshots",
+      "type": "integer"
+     },
+     "sources": {
+      "default": 0,
+      "title": "Sources",
+      "type": "integer"
+     }
+    },
+    "title": "DataExportSummary",
+    "type": "object"
+   },
    "DaySummaryOut": {
     "properties": {
      "breakdown": {
@@ -30750,6 +30958,167 @@
      }
     ],
     "summary": "Update Workspace",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}/data-exports": {
+   "get": {
+    "operationId": "list_data_exports_api_system_workspaces__ws_id__data_exports_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DataExportOut"
+         },
+         "title": "Response List Data Exports Api System Workspaces  Ws Id  Data Exports Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Data Exports",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "description": "后台打包：成功后 7 天内可下载。数据已删除 409 `DATA_DELETED`；已有一份在打包 409 `EXPORT_RUNNING`。",
+    "operationId": "start_data_export_api_system_workspaces__ws_id__data_exports_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DataExportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DataExportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Start Data Export",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}/data-exports/{export_id}/download": {
+   "get": {
+    "description": "经鉴权流式返回 ZIP（不签发对象存储直链）；每次下载计数、写审计。过期 409 `EXPORT_EXPIRED`。",
+    "operationId": "download_data_export_api_system_workspaces__ws_id__data_exports__export_id__download_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Export Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Download Data Export",
     "tags": [
      "system"
     ]

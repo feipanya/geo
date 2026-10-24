@@ -100,7 +100,7 @@ async function transition(w: Schemas["WorkspaceListItem"], status: string) {
               <td class="r">{{ w.month_calls }} / {{ w.monthly_quota ?? "不限" }}</td>
               <td class="r hide-sm">{{ money(w.month_cost) }}</td>
               <td class="r hide-sm">{{ w.brand_count }} / {{ w.account_count }}</td>
-              <td><div class="row"><button v-for="t in w.allowed_transitions" :key="t" @click="transition(w, t)">改为{{ STATUS[t] }}</button></div></td>
+              <td><div class="row"><button v-for="t in w.allowed_transitions" :key="t" @click="transition(w, t)">改为{{ STATUS[t] }}</button><RouterLink class="btn" :to="{ name: 'sys-ws-data', params: { ws: w.id } }">数据导出</RouterLink></div></td>
             </tr>
           </tbody>
         </table>

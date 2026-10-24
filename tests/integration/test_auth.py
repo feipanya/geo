@@ -81,7 +81,10 @@ def test_refresh_rotates_token(client, make_workspace, make_user, login):
     assert r.status_code == 200
     second = client.cookies.get("geo_refresh")
     assert second and second != first
-    client.cookies.set("geo_refresh", first, path="/api/auth")  # 旧 refresh token 已失效
+    # 旧 refresh token 已失效。先清空再放回旧的：只追加一个同名 cookie 时罐子里新旧两个都会发出去，
+    # 服务端读到哪个取决于测试客户端排列 Cookie 头的顺序（starlette 1.10 起与之前相反）
+    client.cookies.clear()
+    client.cookies.set("geo_refresh", first, path="/api/auth")
     assert client.post("/api/auth/refresh").status_code == 401
 
 

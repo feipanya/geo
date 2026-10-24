@@ -240,6 +240,13 @@ def cmd_schedule_reports(_: argparse.Namespace) -> None:
     print(f"起草 {sum(len(x.started) for x in done)} 份（{len(done)} 个客户）")
 
 
+def cmd_purge_exports(_: argparse.Namespace) -> None:
+    """每天一次（M6，H-20）：过期 7 天的客户数据导出包删文件，记录留着。"""
+    from app.services import data_export
+
+    print(f"删除过期的导出包 {data_export.purge_expired()} 个")
+
+
 def cmd_sync_prompts(_: argparse.Namespace) -> None:
     from app.services import audit, llm_admin
 
@@ -323,6 +330,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
         cmd_schedule_reports,
         "按客户的报告周期自动起草复盘报告（每天一次）：只起草，审阅发布由人来",
     ),
+    "purge-exports": (cmd_purge_exports, "删除过期的客户数据导出包（每天一次）：只删文件，导出记录留着"),
 }
 
 
