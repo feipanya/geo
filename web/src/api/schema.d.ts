@@ -2828,7 +2828,7 @@ export interface paths {
         /**
          * Create Partitions
          * @description 补建未来分区（幂等，用迁移角色调用 create_monthly_partitions()，顺带收回子分区上 geo_app 的权限）。
-         *     归档旧分区不做成按钮，按《运维手册》手工操作。
+         *     旧分区的归档由 archive-partitions 计划任务做（导出、校验、登记），删除按《运维手册》§5.3 手工执行，不做成按钮。
          */
         post: operations["create_partitions_api_system_partitions_create_post"];
         delete?: never;
@@ -7263,6 +7263,11 @@ export interface components {
         };
         /** PartitionOut */
         PartitionOut: {
+            /**
+             * Archived Rows
+             * @description 已归档并校验（M6，archive-partitions）时的行数；没归档为 null
+             */
+            archived_rows: number | null;
             /**
              * Leaked
              * @description geo_app 对这个子分区有权限（应为 false）

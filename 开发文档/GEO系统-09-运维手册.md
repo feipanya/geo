@@ -600,17 +600,42 @@ shred -u /tmp/backup-key.txt geo_YYYY-MM-DD.dump.age
 
 **在管理端记录本次演练结果**（系统管理 →「备份与分区」→ 登记一次演练：结果、用的哪份备份、行数核对与权限自检是否通过、过程与问题）。超过 35 天没有成功演练，页面标黄。
 
-### 5.3 归档旧分区
+### 5.3 归档旧分区（M6）
 
-```sql
--- 导出后再 DETACH + DROP，四张子表一起处理
-ALTER TABLE raw_answer            DETACH PARTITION raw_answer_202509;
-ALTER TABLE answer_reference      DETACH PARTITION answer_reference_202509;
-ALTER TABLE answer_brand_ranking  DETACH PARTITION answer_brand_ranking_202509;
-ALTER TABLE answer_keyword_eval   DETACH PARTITION answer_keyword_eval_202509;
+**先导出，后删除，顺序不能反。** 导出、校验、登记由每月的计划任务 `archive-partitions` 做；删除仍由你用迁移角色手工执行。
+
+1. 计划任务每月跑一次（也可以手动跑，先 `--dry-run` 看要归档哪些月份、多少行）：
+
+   ```bash
+   cd /www/wwwroot/geo && ./venv/bin/python -m app.cli archive-partitions --dry-run
+   cd /www/wwwroot/geo && ./venv/bin/python -m app.cli archive-partitions
+   ```
+
+   它把 12 个月以前的分区（`raw_answer`、`answer_reference`、`answer_brand_ranking`、`answer_keyword_eval`、`answer_video`、`cost_record`、`llm_call_log`）按客户导出成 `archive/ws-{客户}/{表}/{YYYYMM}.jsonl.gz`（没有客户的行放 `archive/global/…`），从对象存储读回校验字节与行数、再数一遍库里的行数，三者对上才在「备份与分区」页登记；输出的最后是这个月的删除 SQL，同时给告警渠道发一条「旧分区已归档」。审计日志的分区不归档、不删
+2. 到「系统管理 → 备份与分区 → 分区 → 明细」确认要删的分区都标着「已归档 N 行」。旁边的「行数（估计）」来自统计信息，没分析过的分区显示 0，以「已归档 N 行」为准（命令登记前已经按库里的实际行数核对过）
+3. 用迁移角色执行命令打印出的 SQL（七张表在一个事务里 `DETACH PARTITION` + `DROP TABLE`）。geo_app 没有这个权限，也不应该有：
+
+   ```bash
+   docker exec -i geo-pg psql -U postgres -d geo   # 粘贴 archive-partitions 打印的 BEGIN; … COMMIT;
+   ```
+
+4. 重跑一次 `archive-partitions --dry-run`，刚删的月份不再出现
+
+**从归档恢复一个月**（客户要查一年前的明细、或误删）：
+
+```bash
+# ① 迁移角色重建分区
+docker exec -i geo-pg psql -U postgres -d geo -c "SELECT create_monthly_partitions('2025-09-01');"
+# ② 从对象存储下载这个月这张表的全部归档文件（各客户的 archive/ws-*/raw_answer/202509.jsonl.gz 与 archive/global/…）
+# ③ 导入：每行一个 JSON，用 CSV 模式加两个不会出现的控制字符做引号与分隔符，JSON 原样进来
+docker exec -i geo-pg psql -U postgres -d geo <<'SQL'
+CREATE TEMP TABLE restore_rows (doc jsonb);
+\copy restore_rows (doc) FROM PROGRAM 'zcat /tmp/restore/*.jsonl.gz' WITH (FORMAT csv, QUOTE e'\x01', DELIMITER e'\x02')
+INSERT INTO raw_answer OVERRIDING SYSTEM VALUE SELECT (jsonb_populate_record(NULL::raw_answer, doc)).* FROM restore_rows;
+SQL
 ```
 
-导出上传 OSS 确认无误后再 `DROP TABLE`。**先导出，后删除，顺序不能反。**
+`id` 是 `GENERATED ALWAYS`，必须带 `OVERRIDING SYSTEM VALUE` 才能放回原来的 id。最后那句 `INSERT` 与代码里的 `RESTORE_INSERT` 是同一句，测试每次都按它从归档恢复一遍并逐行比对。**已删除数据的客户，归档文件随删除一起删掉了，不要也恢复不了**。
 
 ### 5.4 迁移到新服务器
 

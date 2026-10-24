@@ -91,7 +91,7 @@ API 返回两个列表，`citationList ⊂ referenceList`。**不建两张表**�
 
 `raw_answer` 按 `run_date` 月度分区，**`answer_reference` / `answer_brand_ranking` / `answer_keyword_eval` / `answer_video` 也带 `run_date` 并按同键分区**。
 
-理由：跨分区 JOIN 才能分区裁剪；归档时四张表一起 `DETACH`，原子且秒级。代价是子表冗余一个 `run_date` 字段，值得。
+理由：跨分区 JOIN 才能分区裁剪；归档时同一个月的表一起 `DETACH`，原子且秒级。代价是子表冗余一个 `run_date` 字段，值得。
 
 ### 3.3 `raw_response` JSONB 全量保留
 
@@ -1609,11 +1609,12 @@ SELECT create_monthly_partitions((CURRENT_DATE + INTERVAL '3 month')::DATE);
 >
 > ⚠️ **任何时候都只用 `create_monthly_partitions()` 建分区**，不要手写 `CREATE TABLE ... PARTITION OF`——手写会漏掉权限收回，等于给 geo_app 开了绕过 RLS 的口子。
 
-**归档**（12 个月以上）：
+**归档**（12 个月以上，M6）：`python -m app.cli archive-partitions` 每月一次，把七张事实表的旧分区按客户导出成 JSON 行文件（`to_jsonb`，恢复用 `jsonb_populate_record`）存进对象存储、读回校验后登记在 `backup_record`（`kind = partition_archive`），再打印删除 SQL 由人用迁移角色执行。按客户拆文件，删除客户数据时它的归档一起删掉。审计日志不归档。步骤与恢复见《运维手册》§5.3：
 
 ```sql
 ALTER TABLE raw_answer DETACH PARTITION raw_answer_202509;
--- 导出为 JSON/Parquet 上传 OSS 后 DROP
+DROP TABLE raw_answer_202509;
+-- 其余六张表同样处理，七张表在一个事务里（archive-partitions 打印完整的 SQL）
 ```
 
 ---

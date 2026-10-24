@@ -129,7 +129,7 @@ function createPartitions() {
           <button :disabled="busy" @click="createPartitions">补建未来分区</button>
         </div>
       </div>
-      <p class="muted small">只用 create_monthly_partitions() 建分区（会收回子分区上 geo_app 的权限）；归档 12 个月以上的旧分区按《运维手册》手工做</p>
+      <p class="muted small">只用 create_monthly_partitions() 建分区（会收回子分区上 geo_app 的权限）；12 个月以前的分区由每月的 archive-partitions 按客户导出到对象存储并校验，标「已归档」的再按《运维手册》§5.3 手工删除</p>
       <AsyncState :s="parts" :rows="4">
         <table class="data">
           <thead><tr><th>父表</th><th>状态</th><th>已建到</th><th class="r">子分区</th><th class="r">合计大小</th><th /></tr></thead>
@@ -146,11 +146,12 @@ function createPartitions() {
               <tr v-if="expanded === p.table" class="sub-row">
                 <td colspan="6">
                   <table class="data inner">
-                    <thead><tr><th>子分区</th><th class="r">行数（估计）</th><th class="r">大小</th><th>geo_app 权限</th></tr></thead>
+                    <thead><tr><th>子分区</th><th class="r">行数（估计）</th><th class="r">大小</th><th>geo_app 权限</th><th>归档</th></tr></thead>
                     <tbody>
                       <tr v-for="x in p.partitions" :key="x.name">
                         <td><code>{{ x.name }}</code></td><td class="r num">{{ x.rows.toLocaleString() }}</td><td class="r num small">{{ size(x.size_bytes) }}</td>
                         <td class="small"><span v-if="x.leaked"><span class="dot" style="background: var(--critical)" /> 有权限（应收回）</span><span v-else class="muted">无（正确）</span></td>
+                        <td class="small"><span v-if="x.archived_rows !== null" class="tag">已归档 {{ x.archived_rows.toLocaleString() }} 行</span><span v-else class="muted">—</span></td>
                       </tr>
                     </tbody>
                   </table>

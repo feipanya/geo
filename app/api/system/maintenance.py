@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import ActorDep, OwnerDep
 from app.core.errors import Unprocessable
 from app.core.timeutil import utcnow
-from app.services import maintenance
+from app.services import maintenance, partition_archive
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 Level = Literal["ok", "warn", "error"]
@@ -24,6 +24,7 @@ class PartitionOut(BaseModel):
     rows: int = Field(description="行数估计（统计信息）")
     size_bytes: int
     leaked: bool = Field(description="geo_app 对这个子分区有权限（应为 false）")
+    archived_rows: int | None = Field(description="已归档并校验（M6，archive-partitions）时的行数；没归档为 null")
 
 
 class PartitionParentOut(BaseModel):
@@ -36,6 +37,7 @@ class PartitionParentOut(BaseModel):
 
 
 def _partitions() -> list[PartitionParentOut]:
+    archived = partition_archive.archived_months()
     return [
         PartitionParentOut(
             table=p.table,
@@ -43,7 +45,7 @@ def _partitions() -> list[PartitionParentOut]:
             months_ahead=p.months_ahead,
             level=p.level,
             detail=p.detail,
-            partitions=[PartitionOut(**vars(x)) for x in p.partitions],
+            partitions=[PartitionOut(**vars(x), archived_rows=archived.get(x.name)) for x in p.partitions],
         )  # fmt: skip
         for p in maintenance.partitions()
     ]
@@ -62,7 +64,7 @@ class CreatePartitionsIn(BaseModel):
 @router.post("/partitions/create")
 def create_partitions(body: CreatePartitionsIn, _owner: OwnerDep, actor: ActorDep) -> list[PartitionParentOut]:
     """补建未来分区（幂等，用迁移角色调用 create_monthly_partitions()，顺带收回子分区上 geo_app 的权限）。
-    归档旧分区不做成按钮，按《运维手册》手工操作。"""
+    旧分区的归档由 archive-partitions 计划任务做（导出、校验、登记），删除按《运维手册》§5.3 手工执行，不做成按钮。"""
     maintenance.create_partitions(body.months, actor)
     return _partitions()
 

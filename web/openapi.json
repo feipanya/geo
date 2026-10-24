@@ -11542,6 +11542,18 @@
    },
    "PartitionOut": {
     "properties": {
+     "archived_rows": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "已归档并校验（M6，archive-partitions）时的行数；没归档为 null",
+      "title": "Archived Rows"
+     },
      "leaked": {
       "description": "geo_app 对这个子分区有权限（应为 false）",
       "title": "Leaked",
@@ -11578,7 +11590,8 @@
      "month",
      "rows",
      "size_bytes",
-     "leaked"
+     "leaked",
+     "archived_rows"
     ],
     "title": "PartitionOut",
     "type": "object"
@@ -30156,7 +30169,7 @@
   },
   "/api/system/partitions/create": {
    "post": {
-    "description": "补建未来分区（幂等，用迁移角色调用 create_monthly_partitions()，顺带收回子分区上 geo_app 的权限）。\n归档旧分区不做成按钮，按《运维手册》手工操作。",
+    "description": "补建未来分区（幂等，用迁移角色调用 create_monthly_partitions()，顺带收回子分区上 geo_app 的权限）。\n旧分区的归档由 archive-partitions 计划任务做（导出、校验、登记），删除按《运维手册》§5.3 手工执行，不做成按钮。",
     "operationId": "create_partitions_api_system_partitions_create_post",
     "requestBody": {
      "content": {

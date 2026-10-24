@@ -247,6 +247,21 @@ def cmd_purge_exports(_: argparse.Namespace) -> None:
     print(f"删除过期的导出包 {data_export.purge_expired()} 个")
 
 
+def cmd_archive_partitions(args: argparse.Namespace) -> None:
+    """每月一次（M6，H-04）：12 个月以前的分区按客户导出到对象存储、读回校验、登记；删除仍由人执行（打印 SQL）。"""
+    from app.services import partition_archive as pa
+
+    results = pa.archive(args.keep_months, dry_run=args.dry_run)
+    if not results:
+        print(f"没有早于 {args.keep_months} 个月的分区")
+        return
+    print(("将归档：\n" if args.dry_run else "已归档并校验：\n") + pa.describe(results))
+    if not args.dry_run:
+        print("\n确认无误后用迁移角色执行（geo_app 没有这个权限；《运维手册》§5.3）：")
+        for m in results:
+            print(f"-- {m.month:%Y-%m}\n{pa.drop_sql(m.month)}")
+
+
 def cmd_sync_prompts(_: argparse.Namespace) -> None:
     from app.services import audit, llm_admin
 
@@ -331,6 +346,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
         "按客户的报告周期自动起草复盘报告（每天一次）：只起草，审阅发布由人来",
     ),
     "purge-exports": (cmd_purge_exports, "删除过期的客户数据导出包（每天一次）：只删文件，导出记录留着"),
+    "archive-partitions": (cmd_archive_partitions, "旧分区归档（每月一次）：按客户导出、校验、登记，打印删除 SQL"),
 }
 
 
@@ -371,6 +387,9 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--workspace", type=int, help="只处理这个客户，默认全部")
         if name == "reembed":
             p.add_argument("--limit", type=int, help="最多处理多少份文档，默认全部")
+        if name == "archive-partitions":
+            p.add_argument("--keep-months", type=int, default=12, help="保留最近几个月的分区不归档，默认 12")
+            p.add_argument("--dry-run", action="store_true", help="只列出要归档的分区与行数")
         if name == "alert-test":
             p.add_argument("--channel", choices=["wecom", "feishu", "email"], help="只测这个渠道，默认全部已配置的")
         if name == "measure-price":
