@@ -175,6 +175,8 @@ def change_status(workspace_id: int, target: str, actor: Actor, reason: str | No
                 detail={"from": current, "allowed": sorted(TRANSITIONS[current])},
             )
         ws.status, ws.updated_at = target, utcnow()
+        if target == "terminated":
+            ws.terminated_at = ws.updated_at  # 数据保留期从这一刻算起（H-04）；已终止只能走向已归档，之后不再变
     audit.record(
         audit.Action.CONFIG_CHANGE, actor, workspace_id=workspace_id, object_type="workspace",
         object_id=workspace_id, detail={"status": [current, target], "reason": reason},

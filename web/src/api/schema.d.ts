@@ -3598,7 +3598,7 @@ export interface components {
              * Rule Type
              * @enum {string}
              */
-            rule_type: "balance_low" | "quota_reached" | "mention_drop" | "competitor_overtake" | "negative_spike" | "task_failure" | "pending_timeout" | "disk" | "backup_failed" | "service_expiring";
+            rule_type: "balance_low" | "quota_reached" | "mention_drop" | "competitor_overtake" | "negative_spike" | "task_failure" | "pending_timeout" | "disk" | "backup_failed" | "service_expiring" | "data_retention";
             /**
              * Silence Minutes
              * @default 60

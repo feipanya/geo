@@ -241,7 +241,7 @@ def test_alert(body: AlertTestIn, _owner: OwnerDep, actor: ActorDep) -> dict[str
 
 RuleType = Literal[
     "balance_low", "quota_reached", "mention_drop", "competitor_overtake", "negative_spike", "task_failure",
-    "pending_timeout", "disk", "backup_failed", "service_expiring",
+    "pending_timeout", "disk", "backup_failed", "service_expiring", "data_retention",
 ]  # fmt: skip
 
 

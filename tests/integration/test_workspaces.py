@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.timeutil import biz_date
-from app.db.models import AuditLog, Brand, DailyCostSummary, UserWorkspaceRole
+from app.db.models import AuditLog, Brand, DailyCostSummary, UserWorkspaceRole, Workspace
 from app.db.session import system_session
 from app.services.monitoring import scheduling
 from tests.conftest import uniq
@@ -72,7 +72,12 @@ def test_status_machine(client, owner):
     assert client.post(url, headers=owner, json={"status": "active"}).json()["status"] == "active"
     bad = client.post(url, headers=owner, json={"status": "archived"})
     assert bad.status_code == 409 and bad.json()["detail"]["allowed"] == ["suspended", "terminated"]
+    with system_session() as s:
+        assert s.get(Workspace, ws).terminated_at is None
     assert client.post(url, headers=owner, json={"status": "terminated", "reason": "合同到期"}).status_code == 200
+    with system_session() as s:  # 数据保留期从终止这一刻算起（M6，H-04）
+        w = s.get(Workspace, ws)
+        assert w.terminated_at is not None and w.terminated_at == w.updated_at
     assert client.post(url, headers=owner, json={"status": "archived"}).json()["allowed_transitions"] == []
     assert all(w["id"] != ws for w in client.get("/api/system/workspaces", headers=owner).json())
     listed = client.get("/api/system/workspaces?include_archived=true", headers=owner).json()

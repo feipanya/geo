@@ -60,6 +60,7 @@ from app.db.models.tenant import (
     UserSession,
     UserWorkspaceRole,
     Workspace,
+    WorkspaceExport,
 )
 
 __all__ = [
@@ -71,5 +72,5 @@ __all__ = [
     "LlmCallLog", "LlmRouteConfig", "MfaRecoveryCode", "MonitorConfig", "OwnedDomain", "PlatformDict", "PriceTable",
     "PromptTemplate", "ProviderSubtask", "ProviderTask", "PublishAccount", "PublishPlan", "Question",
     "QuestionCandidate", "RawAnswer", "ReconciliationLog", "Report", "SystemSetting", "UserSession",
-    "UserWorkspaceRole", "Workspace",
+    "UserWorkspaceRole", "Workspace", "WorkspaceExport",
 ]  # fmt: skip

@@ -1399,6 +1399,82 @@ CREATE POLICY ws_isolation ON delivery_setting
 - **客户推送渠道按客户存、加密存**：客户的群机器人地址各不相同，不能放 `.env`；地址本身就是凭据，应用层加密（与 MFA 密钥同一套机制），接口只返回「已配置」、不回显。我们自己的告警渠道仍在 `.env`
 - **告警重推只记次数**：哪个渠道失败已在 `channel_result` 里，重推只需要知道推过几次（最多 3 次）。只要有一个渠道成功就算送达，不再重推
 
+### ⑬ M6 增量（迁移 016）
+
+M6（数据生命周期与合规，H-04、H-20）新增一张租户表（导出记录），其余是给客户表补列、给三个类型约束补取值。新表在本迁移里显式开启并强制 RLS（理由同 ⑪）：
+
+```sql
+-- 数据保留期（H-04）：进入「已终止」的时间，保留期截止日 = 这一刻的北京日期 + data_retain_days。
+-- 数据删除（H-20）完成的时间：客户行本身留作合同记录（名称、套餐、服务期、服务费），状态为 archived
+ALTER TABLE workspace
+  ADD COLUMN terminated_at   TIMESTAMPTZ,
+  ADD COLUMN data_deleted_at TIMESTAMPTZ;
+
+-- 客户数据导出（H-20）：owner 发起，后台打成 ZIP 存进对象存储，7 天内可下载；过期删文件、留记录
+CREATE TABLE workspace_export (
+  id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  workspace_id        BIGINT NOT NULL REFERENCES workspace(id) ON DELETE CASCADE,
+  status              TEXT NOT NULL DEFAULT 'queued'
+                      CHECK (status IN ('queued','running','succeeded','failed','expired')),
+  include_screenshots BOOLEAN NOT NULL DEFAULT FALSE,
+  oss_key             TEXT,
+  size_bytes          BIGINT,
+  sha256              TEXT,
+  summary             JSONB,                       -- 各文件的行数与截图数，说明文件里同样列出
+  error               TEXT,
+  job_id              BIGINT,                      -- 关联 async_job.id
+  expires_at          TIMESTAMPTZ,                 -- 成功后 7 天；过期删文件、状态改 expired
+  download_count      INTEGER NOT NULL DEFAULT 0,
+  last_downloaded_at  TIMESTAMPTZ,
+  created_by          BIGINT REFERENCES app_user(id),
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at         TIMESTAMPTZ
+);
+CREATE INDEX ix_workspace_export ON workspace_export (workspace_id, created_at DESC);
+
+ALTER TABLE workspace_export ENABLE ROW LEVEL SECURITY;
+ALTER TABLE workspace_export FORCE ROW LEVEL SECURITY;
+CREATE POLICY ws_isolation ON workspace_export
+  USING (
+    current_setting('app.is_owner', true) = 'on'
+    OR workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::BIGINT
+  )
+  WITH CHECK (
+    current_setting('app.is_owner', true) = 'on'
+    OR workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::BIGINT
+  );
+
+-- 客户数据删除（H-20）走异步任务。删除任务是系统级任务（workspace_id 为 NULL，客户 id 在 params 里）——
+-- 挂在客户名下的话，它删该客户的任务记录时会把自己也删掉
+ALTER TABLE async_job DROP CONSTRAINT async_job_job_type_check;
+ALTER TABLE async_job ADD CONSTRAINT async_job_job_type_check CHECK (job_type IN
+  ('article_generate','report_generate','keyword_expand','direction_analyze',
+   'price_measure','export','monitor_run_now','task_retry','attribution_generate',
+   'kb_ingest','article_check','question_classify','workspace_purge'));
+
+-- 保留期提醒（H-04）：截止前 N 天各一次，截止当天起每天一次
+ALTER TABLE alert_rule DROP CONSTRAINT alert_rule_rule_type_check;
+ALTER TABLE alert_rule ADD CONSTRAINT alert_rule_rule_type_check CHECK (rule_type IN
+  ('balance_low','quota_reached','mention_drop','competitor_overtake',
+   'negative_spike','task_failure','pending_timeout','disk',
+   'backup_failed','service_expiring','data_retention'));
+
+-- 旧分区归档（H-04）：导出、校验通过后登记一条，与备份、恢复演练同一张记录表
+ALTER TABLE backup_record DROP CONSTRAINT backup_record_kind_check;
+ALTER TABLE backup_record ADD CONSTRAINT backup_record_kind_check
+  CHECK (kind IN ('backup','restore_drill','partition_archive'));
+```
+
+迁移 016 同时写入数据（不在上面的代码块里，与 012、013、015 同样处理）：迁移前就已是「已终止 / 已归档」的客户，用 `updated_at` 回填 `terminated_at`（近似值，只影响提醒日期）；默认全局告警规则 `data_retention`（`{"days": [14, 7, 1]}`、企业微信、静默 1 天），已有同类型全局规则时不写。
+
+**几处取舍**：
+
+- **终止时间单独记**：截止日要从「哪天终止的」算起，`updated_at` 改任何字段都会刷新，不能用；状态改为「已终止」时由状态接口写入，之后不再变（已终止只能走向已归档）
+- **客户行不删**：删除的是客户的业务数据，客户行留作合同记录——成本中心的历史月份、审计日志里的 `workspace_id` 都还指向它；联系人与备注清空，`data_deleted_at` 标明数据已删。「已归档」= 数据已删除，只能由删除任务在零残留扫描通过后写入（《开发执行方案》§6 M6）
+- **导出记录单独一张表**：导出包的生命周期（7 天后删文件、下载次数）比异步任务长，异步任务只管「正在打包」；删除客户时记录随该客户的数据一起删
+- **删除任务挂在系统名下**：删除会清掉该客户的全部异步任务记录，任务本身要留下作为执行记录（参数、各表删除行数、扫描结果），所以 `workspace_id` 为空；只有 owner 能看
+- **分区归档复用备份记录表**：分区归档和备份一样是「导出了一个文件、校验过、要能查到」，加一个类型比另建一张表简单，「备份与分区」页同一处查看
+
 ---
 
 ## 5. 行级安全（RLS）
@@ -1605,6 +1681,7 @@ ORDER BY submitted_at LIMIT 200;
 | 013 | m4_content_loop | §4 ⑩：知识库与切块补列、方向分析依据、问题分类、候选池接入语义扩展、文章生成与检测列、修改快照、排期补列与唯一约束、prompt 版本绑定模型、异步任务类型、`backup_record`；M4 默认路由与联网搜索 / embedding 单价 |
 | 014 | m4_review | §4 ⑪：审核记录表（每次通过 / 打回一条，打回率与修改量按它统计）及其 RLS |
 | 015 | m5_delivery | §4 ⑫：账号分列约束、邀请可撤销、告警推送次数、报告数据快照与版本唯一、客户交付设置表及其 RLS；`report` 默认路由与导出限额 |
+| 016 | m6_data_lifecycle | §4 ⑬：客户的终止时间与数据删除时间、导出记录表及其 RLS、删除任务类型、`data_retention` 告警类型、分区归档的登记类型；回填终止时间、默认保留期提醒规则 |
 
 > **分区表必须在 005 一次建对**（`PARTITION BY` 不能后加），这是整套迁移里唯一不可逆的决定。
 >

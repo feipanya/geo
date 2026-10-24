@@ -590,7 +590,8 @@
        "pending_timeout",
        "disk",
        "backup_failed",
-       "service_expiring"
+       "service_expiring",
+       "data_retention"
       ],
       "title": "Rule Type",
       "type": "string"

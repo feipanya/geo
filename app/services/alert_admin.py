@@ -72,16 +72,21 @@ class ServiceExpiring(_Strict):
     days: list[int] = Field(min_length=1, max_length=5)
 
 
+class DataRetention(_Strict):
+    days: list[int] = Field(min_length=1, max_length=5)  # 保留期截止前几天提醒；截止当天起每天提醒（M6）
+
+
 THRESHOLDS: dict[str, type[BaseModel]] = {
     "balance_low": BalanceLow, "quota_reached": QuotaReached, "mention_drop": MentionDrop,
     "competitor_overtake": CompetitorOvertake, "negative_spike": NegativeSpike, "task_failure": TaskFailure,
     "pending_timeout": PendingTimeout, "disk": Disk, "backup_failed": Empty, "service_expiring": ServiceExpiring,
+    "data_retention": DataRetention,
 }  # fmt: skip
 LABELS = {
     "balance_low": "API 余额不足", "quota_reached": "客户配额触顶", "mention_drop": "提及率骤降",
     "competitor_overtake": "竞品反超", "negative_spike": "负面提及新增", "task_failure": "任务失败",
     "pending_timeout": "pending 任务超时", "disk": "磁盘水位", "backup_failed": "备份失败",
-    "service_expiring": "服务期即将到期",
+    "service_expiring": "服务期即将到期", "data_retention": "数据保留期到期",
 }  # fmt: skip
 
 
