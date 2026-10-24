@@ -78,7 +78,12 @@ def test_status_machine(client, owner):
     with system_session() as s:  # 数据保留期从终止这一刻算起（M6，H-04）
         w = s.get(Workspace, ws)
         assert w.terminated_at is not None and w.terminated_at == w.updated_at
-    assert client.post(url, headers=owner, json={"status": "archived"}).json()["allowed_transitions"] == []
+    # 已终止 → 已归档只能由删除客户数据的任务完成（M6，test_data_purge.py），状态接口不再允许
+    assert client.get(f"/api/system/workspaces/{ws}", headers=owner).json()["allowed_transitions"] == []
+    bad = client.post(url, headers=owner, json={"status": "archived"})
+    assert bad.status_code == 409 and bad.json()["detail"]["allowed"] == []
+    with system_session() as s, s.begin():
+        s.get(Workspace, ws).status = "archived"
     assert all(w["id"] != ws for w in client.get("/api/system/workspaces", headers=owner).json())
     listed = client.get("/api/system/workspaces?include_archived=true", headers=owner).json()
     assert any(w["id"] == ws and w["status"] == "archived" for w in listed)

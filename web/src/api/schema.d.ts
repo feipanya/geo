@@ -3312,6 +3312,32 @@ export interface paths {
         patch: operations["update_workspace_api_system_workspaces__ws_id__patch"];
         trace?: never;
     };
+    "/api/system/workspaces/{ws_id}/data-deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data Deletion
+         * @description 删除前的预览：能不能删与原因、各表要删的行数、保留什么、备份说明、最近一次删除任务。
+         */
+        get: operations["data_deletion_api_system_workspaces__ws_id__data_deletion_get"];
+        put?: never;
+        /**
+         * Start Data Deletion
+         * @description 不可逆。只有已终止的客户能删（409 `NOT_TERMINATED`）；客户名不一致 422 `CONFIRM_MISMATCH`；没下载过导出包
+         *     且没勾选不导出 409 `EXPORT_REQUIRED`；还有后台任务 409 `JOB_RUNNING`；已在删 409 `DELETION_RUNNING`；
+         *     已删 409 `DATA_DELETED`。后台删除，结束前做零残留扫描，通过才改为已归档。
+         */
+        post: operations["start_data_deletion_api_system_workspaces__ws_id__data_deletion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/workspaces/{ws_id}/data-exports": {
         parameters: {
             query?: never;
@@ -5646,6 +5672,41 @@ export interface components {
             top3_rate: components["schemas"]["RateCompare"];
             window: components["schemas"]["WindowOut"];
         };
+        /** DataDeletionIn */
+        DataDeletionIn: {
+            /** Confirm Name */
+            confirm_name: string;
+            /**
+             * Skip Export
+             * @default false
+             */
+            skip_export: boolean;
+        };
+        /** DataDeletionOut */
+        DataDeletionOut: {
+            /** Backup Note */
+            backup_note: string;
+            /** Blockers */
+            blockers: components["schemas"]["DeletionBlocker"][];
+            /** Can Delete */
+            can_delete: boolean;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Data Deleted At */
+            data_deleted_at: string | null;
+            /** Kept */
+            kept: string[];
+            last_job: components["schemas"]["DeletionJob"] | null;
+            latest_downloaded_export: components["schemas"]["DeletionExport"] | null;
+            /** Retain Until */
+            retain_until: string | null;
+            /** Status */
+            status: string;
+            /** Workspace Name */
+            workspace_name: string;
+        };
         /** DataExportIn */
         DataExportIn: {
             /**
@@ -5763,6 +5824,45 @@ export interface components {
             kept: components["schemas"]["QuestionOut"];
             /** Removed */
             removed: number;
+        };
+        /** DeletionBlocker */
+        DeletionBlocker: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** DeletionExport */
+        DeletionExport: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Last Downloaded At */
+            last_downloaded_at: string | null;
+        };
+        /** DeletionJob */
+        DeletionJob: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** Status */
+            status: string;
+            /** Task Id */
+            task_id: string;
         };
         /** DeliveryBrandIn */
         DeliveryBrandIn: {
@@ -15952,6 +16052,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    data_deletion_api_system_workspaces__ws_id__data_deletion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataDeletionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_data_deletion_api_system_workspaces__ws_id__data_deletion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataDeletionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataDeletionOut"];
                 };
             };
             /** @description Validation Error */

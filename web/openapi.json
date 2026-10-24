@@ -6832,6 +6832,126 @@
     "title": "DashboardOut",
     "type": "object"
    },
+   "DataDeletionIn": {
+    "properties": {
+     "confirm_name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Confirm Name",
+      "type": "string"
+     },
+     "skip_export": {
+      "default": false,
+      "title": "Skip Export",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "confirm_name"
+    ],
+    "title": "DataDeletionIn",
+    "type": "object"
+   },
+   "DataDeletionOut": {
+    "properties": {
+     "backup_note": {
+      "title": "Backup Note",
+      "type": "string"
+     },
+     "blockers": {
+      "items": {
+       "$ref": "#/components/schemas/DeletionBlocker"
+      },
+      "title": "Blockers",
+      "type": "array"
+     },
+     "can_delete": {
+      "title": "Can Delete",
+      "type": "boolean"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "data_deleted_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Deleted At"
+     },
+     "kept": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kept",
+      "type": "array"
+     },
+     "last_job": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeletionJob"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "latest_downloaded_export": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeletionExport"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "retain_until": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retain Until"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "workspace_name": {
+      "title": "Workspace Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "workspace_name",
+     "status",
+     "data_deleted_at",
+     "retain_until",
+     "can_delete",
+     "blockers",
+     "counts",
+     "latest_downloaded_export",
+     "kept",
+     "backup_note",
+     "last_job"
+    ],
+    "title": "DataDeletionOut",
+    "type": "object"
+   },
    "DataExportIn": {
     "properties": {
      "include_screenshots": {
@@ -7117,6 +7237,118 @@
      "removed"
     ],
     "title": "DedupeOut",
+    "type": "object"
+   },
+   "DeletionBlocker": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "DeletionBlocker",
+    "type": "object"
+   },
+   "DeletionExport": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "last_downloaded_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Downloaded At"
+     }
+    },
+    "required": [
+     "id",
+     "created_at",
+     "last_downloaded_at"
+    ],
+    "title": "DeletionExport",
+    "type": "object"
+   },
+   "DeletionJob": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "task_id": {
+      "title": "Task Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id",
+     "status",
+     "error",
+     "result",
+     "created_at",
+     "finished_at"
+    ],
+    "title": "DeletionJob",
     "type": "object"
    },
    "DeliveryBrandIn": {
@@ -31356,6 +31588,112 @@
      }
     ],
     "summary": "Update Workspace",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/system/workspaces/{ws_id}/data-deletion": {
+   "get": {
+    "description": "删除前的预览：能不能删与原因、各表要删的行数、保留什么、备份说明、最近一次删除任务。",
+    "operationId": "data_deletion_api_system_workspaces__ws_id__data_deletion_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DataDeletionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Data Deletion",
+    "tags": [
+     "system"
+    ]
+   },
+   "post": {
+    "description": "不可逆。只有已终止的客户能删（409 `NOT_TERMINATED`）；客户名不一致 422 `CONFIRM_MISMATCH`；没下载过导出包\n且没勾选不导出 409 `EXPORT_REQUIRED`；还有后台任务 409 `JOB_RUNNING`；已在删 409 `DELETION_RUNNING`；\n已删 409 `DATA_DELETED`。后台删除，结束前做零残留扫描，通过才改为已归档。",
+    "operationId": "start_data_deletion_api_system_workspaces__ws_id__data_deletion_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ws_id",
+      "required": true,
+      "schema": {
+       "minimum": 1,
+       "title": "Ws Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DataDeletionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DataDeletionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Start Data Deletion",
     "tags": [
      "system"
     ]

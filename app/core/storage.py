@@ -95,11 +95,16 @@ class LocalStorage:
 
     def delete(self, keys: list[str]) -> int:
         n = 0
+        root = self.root.resolve()
         for key in keys:
             path = self._path(key)
             if path.is_file():
                 path.unlink()
                 n += 1
+                parent = path.parent  # 空了的上级目录一起清掉（目录名里有客户与文章的 id）
+                while parent != root and not any(parent.iterdir()):
+                    parent.rmdir()
+                    parent = parent.parent
         return n
 
 

@@ -29,7 +29,7 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     "trial": frozenset({"active", "suspended", "terminated"}),
     "active": frozenset({"suspended", "terminated"}),
     "suspended": frozenset({"active", "terminated"}),
-    "terminated": frozenset({"archived"}),
+    "terminated": frozenset(),  # 已归档 = 数据已删除：只能由删除任务在零残留扫描通过后写入（M6，services/data_purge）
     "archived": frozenset(),
 }
 EDITABLE = (
@@ -189,6 +189,8 @@ def update_workspace(workspace_id: int, changes: dict[str, Any], actor: Actor) -
         ws = s.get(Workspace, workspace_id, with_for_update=True)
         if ws is None or ws.deleted_at is not None:
             raise NotFound()
+        if ws.data_deleted_at is not None:
+            raise Conflict("这个客户的数据已删除，客户记录留作合同记录、不能再改", code="DATA_DELETED")
         diff = {}
         for key, value in changes.items():
             if key in EDITABLE and getattr(ws, key) != value:

@@ -29,6 +29,9 @@ def test_local_list_delete_stream(tmp_path):
 
     assert st.delete(["screenshots/1/202610/1.png", "screenshots/1/202610/missing.png"]) == 1
     assert list(st.list_keys("screenshots/1/")) == ["screenshots/1/202610/2.png"]
+    assert st.delete(["screenshots/1/202610/2.png"]) == 1
+    assert not (tmp_path / "screenshots" / "1").exists()  # 空目录一起清掉
+    assert (tmp_path / "screenshots" / "10" / "202610" / "3.png").exists()
     with pytest.raises(ValueError):
         list(st.list_keys("../"))
 

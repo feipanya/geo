@@ -96,7 +96,7 @@ def workspace_access(
     session = workspace_session(workspace_id)
     with session, session.begin():
         ws = session.get(Workspace, workspace_id)
-        if ws is None or ws.deleted_at is not None:
+        if ws is None or ws.deleted_at is not None or ws.data_deleted_at is not None:  # 数据已删除（M6）：不能再往里写
             raise NotFound()
         yield WorkspaceAccess(user=user, workspace_id=workspace_id, roles=roles, session=session)
 
