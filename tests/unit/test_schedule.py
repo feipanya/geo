@@ -87,3 +87,12 @@ def test_heartbeat_grace_table_matches_schedule():
     section = text.split("| 任务 | 周期 | 宽限 |", 1)[1].split("\n\n", 1)[0]
     rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in section.splitlines()[2:]]
     assert rows == [[job.title, job.when, job.grace] for job in SCHEDULE]
+
+
+def test_crontab_comments_out_provider_jobs_until_adapter_ready():
+    """检测数据源适配器没实现（B-02 接入前）：依赖它的 7 个任务整行注释掉，其余照常。"""
+    text = crontab(Path("/www/wwwroot/geo"), "/x/python", provider_ready=False)
+    active = [line for line in text.splitlines() if line and not line.startswith("#")]
+    assert len(active) == len([j for j in SCHEDULE if not j.provider]) == 11
+    assert not any("enqueue" in line or "check-balance" in line for line in active)
+    assert sum(1 for line in text.splitlines() if line.startswith("# ") and "flock" in line) == 7

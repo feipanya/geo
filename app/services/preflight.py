@@ -34,6 +34,7 @@ from app.core.timeutil import utcnow
 from app.db.models import AppUser, PromptTemplate, UserWorkspaceRole
 from app.db.session import system_session
 from app.llm import prompts
+from app.providers import is_ready
 from app.services import delivery, maintenance
 from app.services.permissions import Role
 from app.services.reports import TRACE_WORDS  # 发件人显示名会出现在客户收件箱里，与复盘报告同一份词表
@@ -140,10 +141,9 @@ def _provider(s: Settings) -> Item:
     g, t = "配置", "检测数据源"
     if s.effective_provider == "mock":
         return Item(g, t, "fail", "GEO_PROVIDER=mock：生产用 Mock 检测会把假数据写进业务表")
-    from app.providers.molizhishu import MolizhishuProvider
-
-    if getattr(MolizhishuProvider, "version", "") == "unimplemented":
-        return Item(g, t, "warn", "模力指数适配器尚未实现（B-02）：先不要配入队与轮询计划任务，接入后这条自动消失")
+    if not is_ready(s.effective_provider):
+        waiting = "、".join(job.title for job in SCHEDULE if job.provider)
+        return Item(g, t, "warn", f"模力指数适配器尚未实现（B-02）：{waiting}会失败，先不加；接入后这条自动消失")
     return Item(g, t, "ok", s.effective_provider)
 
 
@@ -198,8 +198,10 @@ def _backup(ctx: Context) -> Item:
 
 
 def heartbeat_items(ctx: Context) -> list[Item]:
-    g, t = "计划任务心跳", f"{len(SCHEDULE)} 个计划任务的心跳地址"
-    urls = {job.heartbeat_env: ctx.env_value(job.heartbeat_env) for job in SCHEDULE}
+    ready = is_ready(ctx.settings.effective_provider)
+    jobs = [job for job in SCHEDULE if ready or not job.provider]  # 适配器没实现时，依赖它的任务还不加，心跳也后配
+    g, t = "计划任务心跳", f"{len(jobs)} 个计划任务的心跳地址"
+    urls = {job.heartbeat_env: ctx.env_value(job.heartbeat_env) for job in jobs}
     missing = [k for k, v in urls.items() if not v]
     bad = [k for k, v in urls.items() if v and not v.startswith(("https://", "http://"))]
     if not ctx.production:
@@ -209,7 +211,8 @@ def heartbeat_items(ctx: Context) -> list[Item]:
             [f"不是 http(s) 地址：{'、'.join(bad)}"] if bad else []
         )
         return [Item(g, t, "fail", "；".join(parts) + "——没配心跳的任务停了没人知道（《部署与运维方案》§13.1）")]
-    return [Item(g, t, "ok", "全部已配置")]
+    later = "" if ready else f"；依赖检测数据源的 {len(SCHEDULE) - len(jobs)} 个 B-02 接入后再配"
+    return [Item(g, t, "ok", "全部已配置" + later)]
 
 
 # ---- 数据库 -------------------------------------------------------------------------------------

@@ -266,8 +266,9 @@ def cmd_crontab(_: argparse.Namespace) -> None:
     """按计划任务清单（app/core/schedule.py）打印 crontab 行：外层 flock、绝对路径，宝塔照抄（M7）。"""
     from app.config import PROJECT_ROOT
     from app.core.schedule import crontab
+    from app.providers import is_ready
 
-    print(crontab(PROJECT_ROOT, sys.executable), end="")
+    print(crontab(PROJECT_ROOT, sys.executable, provider_ready=is_ready()), end="")
 
 
 def cmd_preflight(_: argparse.Namespace) -> None:

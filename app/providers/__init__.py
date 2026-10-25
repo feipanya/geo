@@ -21,3 +21,13 @@ def get_provider(name: str | None = None) -> GeoProvider:
 
         return MolizhishuProvider()
     raise ValueError(f"未知的检测数据源：{name}")
+
+
+def is_ready(name: str | None = None) -> bool:
+    """检测数据源的适配器是否已实现：模力指数适配器在 B-02 接入前是占位，依赖它的计划任务会失败（M7）。"""
+    name = name or get_settings().effective_provider
+    if name == "molizhishu":
+        from app.providers.molizhishu import MolizhishuProvider
+
+        return MolizhishuProvider.version != "unimplemented"
+    return True

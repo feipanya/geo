@@ -146,6 +146,17 @@ def test_backup_config_and_sentry(env_file):
     assert item(items, "Sentry").status == "warn"
 
 
+def test_provider_jobs_wait_for_adapter(env_file, monkeypatch):
+    """模力指数适配器没实现时，依赖它的 7 个计划任务先不加，心跳也不要求；实现后就要求全部 18 个。"""
+    env = {job.heartbeat_env: None for job in SCHEDULE if job.provider}
+    (found,) = preflight.heartbeat_items(ctx_for(prod_settings(), env_file, env=env))
+    assert found.status == "ok" and found.title == "11 个计划任务的心跳地址" and "B-02" in found.detail
+    assert "核心层入队" in item(preflight.config_items(ctx_for(prod_settings(), env_file)), "检测数据源").detail
+    monkeypatch.setattr(preflight, "is_ready", lambda name: True)
+    (found,) = preflight.heartbeat_items(ctx_for(prod_settings(), env_file, env=env))
+    assert found.status == "fail" and "HEARTBEAT_URL_ENQUEUE_CORE" in found.detail
+
+
 def test_heartbeats_must_all_be_configured(env_file):
     ctx = ctx_for(prod_settings(), env_file)
     assert preflight.heartbeat_items(ctx)[0].status == "ok"

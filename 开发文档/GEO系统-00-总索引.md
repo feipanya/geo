@@ -119,36 +119,16 @@
 
 **进行中**
 - [ ] **M7 上线就绪**（2026-10-25 开工）：依赖锁定、计划任务清单与上线前自检、部署脚本、首次部署手册、数据量压测（《开发执行方案》§6 M7）
-- [ ] M3 / M4 / M5 / M6 上线前的服务器操作（见「下一步」）；B-02 仍阻塞
 
 **进行中（需要在服务器上操作）**
-- [ ] 起 PostgreSQL 容器并完成五项验证（部署方案 §4.4，compose 文件见 `deploy/docker-compose.yml`）
-- [ ] Redis 安全配置、备份 bucket 与 ossutil、心跳服务、宝塔计划任务
-- [ ] 用离线私钥完成第一次恢复演练
-- [ ] Nginx 托管前端 `web/dist`（缓存与安全头见《部署与运维方案》§10.1）
+- [ ] **服务器首次部署**：按《运维手册》§7 从零做到上线——M0 – M6 的服务器操作（PostgreSQL 容器与五项验证、Redis 安全配置、`.env`、迁移与 prompt、前端与 Nginx、API 与 Worker、计划任务与外部心跳、备份 bucket 与 ossutil、第一次恢复演练、告警链路与大模型实测）都收进去了，迁移与装依赖只做一次；最后跑一遍 `bash deploy/deploy.sh`。B-02 接入前，依赖检测数据源的 7 个计划任务先不加（`crontab` 输出里已注释掉）
 
 **阻塞（需要你处理）**
 - [ ] **接入模力指数接口（B-02）**：开发环境访问 `doc.molizhishu.com`、`doc.mlgeo.cn`、`business-api.molizhishu.com` 被网络策略拦截。在云端开发环境的网络设置里把这三个域名加入允许列表，或提供接口文档与几份真实响应样本（《开发执行方案》§8）
 
 **下一步**
 - [ ] B-02 接入后：录制真实响应、核对字段映射、单价实测，然后用一个真实客户跑满两周，过《功能需求清单》§J 的 M1 门槛与「正式承接客户前追加」项（提及判定抽检准确率 > 90% 用人工校正页）→ **MVP 线，接第一个付费客户**
-- [ ] M3 完成后：在服务器 `.env` 配 `ANTHROPIC_API_KEY`（或国内模型的 `LLM_OPENAI_COMPAT`），`python -m app.cli sync-prompts` 导入 prompt，`python -m app.cli llm-smoke` 冒烟；宝塔计划任务加每天 07:30 的 `generate-attributions`（归因兜底）与 09:30 的 `evaluate-alerts`（指标类告警，《部署与运维方案》§8）
-- [ ] M6 上线（在 M5 之后，按顺序）：
-  1. 备份后 `alembic upgrade head`（迁移 016）；重启 API 与 Worker（新的异步任务：客户数据导出与删除）
-  2. 宝塔计划任务：每天 05:30 `purge-exports`、每月 2 日 03:30 `archive-partitions`（外层 flock，与备份错开），心跳地址 `HEARTBEAT_URL_PURGE_EXPORTS`、`HEARTBEAT_URL_ARCHIVE_PARTITIONS`；`evaluate-alerts` 已有，会开始提醒数据保留期
-  3. 对象存储：应用的 RAM 子账号补 `oss:ListObjects`、`oss:DeleteObject`；在「客户数据」页给一个测试客户导出一次并下载，再跑一次 `purge-exports`，确认分片上传、读取与删除都通（《部署与运维方案》§9）
-  4. 看一眼 Worker 所在机器的临时目录空间（含截图的导出包可能上 GB）
-  5. `python -m app.cli archive-partitions --dry-run`：上线时一般还没有 12 个月以前的分区，输出「没有」即可
-  6. M6 之前手动改成「已归档」的客户，数据其实还在库里：「客户与套餐」勾选「显示已归档」逐个看，需要删的到「客户数据」页先导出、再删除
-- [ ] M5 上线（按顺序）：
-  1. 备份后 `alembic upgrade head`（迁移 015）；`./venv/bin/pip install -r requirements.txt`（新依赖 python-pptx、XlsxWriter、Pillow）；`python -m app.cli sync-prompts` 导入复盘报告 prompt（`report/v1`）
-  2. 前端重新构建并发布 `web/dist`；Nginx 加 `location /c/`（客户视图入口，《部署与运维方案》§10.1）
-  3. `.env`（权限 600）：`PUBLIC_BASE_URL`（推送里的客户登录链接）；邮件 `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_TLS`——`SMTP_FROM` 的显示名会出现在客户收件箱里，写交付品牌；`ALERT_EMAIL_TO`；飞书机器人开了签名校验的配 `ALERT_FEISHU_SECRET`
-  4. `python -m app.cli alert-test` 每个渠道都是 `ok`，再按《运维手册》§3.15 的清单做告警链路实测（含停掉一个计划任务、确认外部心跳告警）——这是 M5 退出标准里留给生产的一项
-  5. 宝塔计划任务：每 10 分钟 `retry-alerts`、每天 06:30 `schedule-reports`，心跳地址 `HEARTBEAT_URL_RETRY_ALERTS`、`HEARTBEAT_URL_SCHEDULE_REPORTS`
-  6. 已经配过 webhook 的服务器：M5 之前的版本会把 webhook 完整地址写进日志——群里换一个新机器人地址，清理旧的 `app.log`、`worker.log` 与计划任务日志（《运维手册》§3.15）
-  7. 开第一个客户账号之前：「交付与白标」设全局交付品牌（名称与 logo）；按客户设报告周期与推送渠道并发测试消息（先跟客户打招呼）；「用户与权限」发客户邀请（链接是 `/c/invite?token=…`）
-- [ ] M4 上线：备份后 `alembic upgrade head`（迁移 013、014）；`sync-prompts` 导入五份新 prompt；在 Anthropic 控制台确认已开通联网搜索（方向分析用）；Nginx 的 `client_max_body_size` 调到 12m（知识库上传与配图）；宝塔计划任务加每 10 分钟的 `publish-reminders`；更新 `scripts/backup.sh` 后手动跑一次，到「备份与分区」页确认出现记录；做完第一次恢复演练在同一页登记；可选：配 `EMBEDDING_PROVIDER` 后跑 `reembed`（不配时知识库按关键词检索）
+- [ ] 服务器首次部署（《运维手册》§7）完成后，以后每个版本用 `bash deploy/deploy.sh` 部署（§4.1）；版本有额外的服务器操作（新的计划任务、新的配置项、外部服务）时写进那次的发布说明。原来 M3 – M6 各自的上线清单是给逐版升级用的，已全部收进 §7，不再单列
 
 ---
 
@@ -469,6 +449,14 @@
 - 《运维手册》§4.1 改为用部署脚本（顺序、失败怎么办）；§4.2 说明备份已在脚本里；§6 越权测试与迁移演练由脚本自动做
 - 《部署与运维方案》§12：越权测试由部署脚本在临时容器里跑、不读 `.env`
 - 代码：`deploy/deploy.sh`；`config.dotenv_path()`（`GEO_DOTENV=none` 不读 `.env`）；测试夹具不读 `.env`、`REDIS_URL` 指测试库；计划任务的锁文件名由清单给出
+
+**2026-10-25 M7 第 4 批（首次部署手册）回写**
+
+- 《运维手册》：新增 §7「首次部署（从零到上线）」，原 §7 待补充顺延为 §8；§0 与 §4.1 指向 §7
+- 《总索引》：「下一步」里 M3 – M6 各自的上线清单与「进行中（需要在服务器上操作）」的四条收拢为「按《运维手册》§7 首次部署」
+- 《部署与运维方案》§8：标出依赖检测数据源的 7 个计划任务（B-02 接入前会失败，实测）
+- 《开发执行方案》：§6 新增第 4 批口径；清单勾选
+- 代码：计划任务清单加「依赖检测数据源」标记；`crontab` 在适配器未实现时注释掉这 7 条；`preflight` 的心跳检查只要求另外 11 个、「检测数据源」提醒点名这 7 个；`providers.is_ready()`
 
 ---
 
