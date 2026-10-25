@@ -25,13 +25,18 @@ class CronJob:
     def heartbeat_env(self) -> str:
         return "HEARTBEAT_URL_" + self.name.upper().replace("-", "_")
 
+    @property
+    def lock_file(self) -> str:
+        """flock 的锁文件；部署脚本拿着全部锁，部署期间计划任务的那一次直接跳过。"""
+        return f"/tmp/geo_{self.name.replace('-', '_')}.lock"  # noqa: S108  单用户服务器，沿用 §8 的写法
+
     def shell(self, root: Path, python: str) -> str:
         """外层 flock 防重入，绝对路径，不依赖 PATH 与 source activate。"""
         if self.script:
             inner = f"cd {shlex.quote(str(root))} && bash {shlex.quote(str(root / self.command))}"
         else:
             inner = f"cd {shlex.quote(str(root))} && {shlex.quote(python)} -m app.cli {self.command}"
-        return f"/usr/bin/flock -n /tmp/geo_{self.name.replace('-', '_')}.lock -c {shlex.quote(inner)}"
+        return f"/usr/bin/flock -n {self.lock_file} -c {shlex.quote(inner)}"
 
 
 SCHEDULE: tuple[CronJob, ...] = (

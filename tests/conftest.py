@@ -47,6 +47,9 @@ def recreate_database(name: str) -> None:
 os.environ.update(
     {
         "ENV": "test",
+        # 不读项目根目录的 .env：部署前在服务器上跑越权测试时它是生产配置（告警 webhook、心跳地址、Redis）
+        "GEO_DOTENV": "none",
+        "REDIS_URL": os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:6379/15"),  # 不碰 0 号库的队列
         "GEO_APP_PASSWORD": APP_PASSWORD,
         "MIGRATION_DATABASE_URL": ADMIN_URL.set(database=TEST_DB).render_as_string(False),
         "DATABASE_URL": ADMIN_URL.set(database=TEST_DB, username="geo_app", password=APP_PASSWORD).render_as_string(

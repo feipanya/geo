@@ -4,6 +4,7 @@
 必需项缺失时启动即失败，并列出缺了哪些（A-14）。
 """
 
+import os
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -14,6 +15,15 @@ from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validat
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def dotenv_path() -> Path | None:
+    """`.env` 的位置（Settings 与心跳地址共用）。GEO_DOTENV=none 时不读：测试设它——部署前在服务器上跑越权测试时，
+    项目根目录的 .env 是生产配置（告警 webhook、心跳地址、Redis），测试不能读到（M7 第 3 批）。"""
+    value = os.environ.get("GEO_DOTENV")
+    if value == "none":
+        return None
+    return Path(value) if value else PROJECT_ROOT / ".env"
 
 
 class Env(StrEnum):
@@ -44,7 +54,7 @@ class CompatEndpoint(BaseModel):
 class Settings(BaseSettings):
     # env_ignore_empty：.env.example 里留空的项（如 GEO_PROVIDER=）按"未配置"取默认值，而不是空字符串
     model_config = SettingsConfigDict(
-        env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
+        env_file=dotenv_path(), env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
     )
 
     env: Env = Env.DEV

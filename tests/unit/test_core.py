@@ -46,7 +46,7 @@ def test_heartbeat_reads_dotenv_when_cron_has_no_env(monkeypatch, tmp_path):
     from app.core import heartbeat
 
     (tmp_path / ".env").write_text("HEARTBEAT_URL_ENQUEUE_CORE=https://hc.example/abc\n")
-    monkeypatch.setattr(heartbeat, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("GEO_DOTENV", str(tmp_path / ".env"))  # 测试默认不读 .env（none），这里指向临时文件
     monkeypatch.delenv("HEARTBEAT_URL_ENQUEUE_CORE", raising=False)
     heartbeat._dotenv.cache_clear()
     sent: list[str] = []
@@ -67,5 +67,9 @@ def test_heartbeat_reads_dotenv_when_cron_has_no_env(monkeypatch, tmp_path):
         assert heartbeat.heartbeat_url("poll") is None
         monkeypatch.setenv("HEARTBEAT_URL_ENQUEUE_CORE", "https://hc.example/env")
         assert heartbeat.heartbeat_url("enqueue-core") == "https://hc.example/env"  # 环境变量优先
+        monkeypatch.delenv("HEARTBEAT_URL_ENQUEUE_CORE")
+        monkeypatch.setenv("GEO_DOTENV", "none")
+        heartbeat._dotenv.cache_clear()
+        assert heartbeat.heartbeat_url("enqueue-core") is None  # 测试（含部署前的越权测试）不读 .env
     finally:
         heartbeat._dotenv.cache_clear()

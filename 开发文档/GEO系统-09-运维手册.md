@@ -512,26 +512,37 @@ cd /www/wwwroot/geo
 
 ### 4.1 部署新版本
 
+M7 起用部署脚本，不再手敲命令（首次部署见「首次部署」一章）：
+
 ```bash
 cd /www/wwwroot/geo
-git pull                                       # 或上传新代码
-./venv/bin/pip install -r requirements.txt
-./venv/bin/alembic upgrade head                 # ⚠️ 先备份，见下
-./venv/bin/python -m app.cli sync-prompts       # 导入新的 prompt 基线（已有版本跳过，幂等）
-cd web && npm ci && npm run build               # 前端
-supervisorctl restart geo-api geo-worker
+bash deploy/deploy.sh --dry-run    # 先看：将部署哪些提交、有没有新迁移、依赖变没变；不改任何东西
+bash deploy/deploy.sh              # 部署；全程输出同时追加到 logs/deploy.log
 ```
 
-**部署前必做三件事**：
+脚本按顺序做（原来的「部署前必做三件事」都在里面）：
 
-1. **`pg_dump` 备份**（迁移不可逆）
-2. **跑越权测试脚本** —— 失败即中止发布
-3. 确认无正在执行的检测任务（或在低峰期部署）
+1. **检查**：同一时间只能一个部署；工作区干净（服务器上不改代码）；**没有排队或运行中的后台任务**（导出、删除、报告等；有就停下，等它们跑完，或加 `--allow-running`——Worker 重启后它们会重跑）；拿到全部计划任务的锁（正在跑的等它跑完，最多 10 分钟）——**部署期间计划任务的那一次直接跳过**，不会出现「新代码、旧表结构」
+2. **备份**：删掉上一次部署留下的明文备份，`pg_dump` 一份新的到 `/www/backup/pre_deploy_<时间>_<提交>.dump`（权限 600；任何时候最多一份明文，每日加密备份不受影响）
+3. **拉代码、装依赖**：`git pull --ff-only`；`pip install -r requirements-dev.txt`（越权测试要 pytest；版本全部由 `constraints.txt` 锁定，§4.4）
+4. **越权测试**：用 `geo-pg` 的同一个镜像起一个临时容器（随机密码、只绑本机端口 55433、跑完删除），在里面建测试库、迁移到最新、跑权限自检与越权测试——**不碰生产库**，同时等于把新迁移先演练了一遍（坏掉的迁移通常在这一步就被拦住）
+5. **前端构建**到 `web/dist.new`，客户入口包扫描（不能出现系统名与管理端接口路径）
+6. **迁移**（整批一个事务）
+7. **上线**：导入 prompt 基线；用新前端替换 `web/dist`（旧版本的静态文件拷进新目录，开着页面的人懒加载不报错）；`supervisorctl restart geo-api geo-worker`；健康检查；等 Worker 应答；`preflight`
+
+**失败了怎么办**：
+
+- **第 1 – 6 步失败**（含迁移本身）：脚本自动把代码退回原提交、按原来的锁定重装依赖、删掉 `web/dist.new`，**不重启**——旧版本照常服务，什么都不用做。看输出里的报错修好再部署
+- **第 7 步失败**：迁移已执行，脚本不自动回退（旧代码不一定能跑新表结构），停下并打印回退步骤：`alembic downgrade` 到部署前的版本、`git reset --hard` 到原提交、重装依赖、重建前端、重启；或用 `pre_deploy_*.dump` 恢复（§4.2）。只是 `preflight` 有失败项时新版本已经上线，按它的说明处理
+
+> 脚本里的重启命令、健康检查地址、容器名、备份目录都能用环境变量改（见脚本开头），换了进程管理方式时不用改脚本。
 
 ### 4.2 数据库迁移
 
+部署脚本已经包含备份与迁移（§4.1）。下面是手动迁移或回退时用的命令：
+
 ```bash
-# 备份
+# 备份（部署脚本留下的 /www/backup/pre_deploy_*.dump 就是这一份）
 # 本地明文备份，只为迁移失败时能立即回滚（加密备份需要离线私钥）；迁移验证通过后删除
 docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/pre_migrate_$(date +%F_%H%M).dump
 # 预览 SQL
@@ -699,8 +710,8 @@ cd /www/geo-data && docker compose up -d
 每次重大发布前逐条确认：
 
 - [ ] 数据库已备份
-- [ ] **越权测试通过**
-- [ ] 迁移已在测试库演练
+- [ ] **越权测试通过**（部署脚本第 4 步自动跑，失败即停）
+- [ ] 迁移已在测试库演练（部署脚本第 4 步在临时容器里迁移到最新，即是演练；涉及大表的迁移另在恢复演练的库上试一遍耗时）
 - [ ] 下月分区已存在
 - [ ] **`python -m app.cli preflight` 没有 ✗**（配置、计划任务心跳、数据库、Redis 与 Worker、对象存储、服务器逐项自检，不打印密钥；M7）
 - [ ] 计划任务与 `python -m app.cli crontab` 的输出一致，外部心跳服务里每个任务都有检查（周期、宽限见输出的注释）

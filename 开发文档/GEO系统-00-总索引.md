@@ -463,6 +463,13 @@
 - 《运维手册》§6：上线前检查清单加 `preflight` 与 `crontab`、心跳检查
 - 代码：`app/core/schedule.py`；`python -m app.cli crontab`、`python -m app.cli preflight`；开发库时区改为 Asia/Shanghai（与生产一致）
 
+**2026-10-25 M7 第 3 批（部署脚本）回写**
+
+- 《开发执行方案》：§6 新增第 3 批口径（含读代码新发现的两处：测试读生产 `.env`、测试库与生产共用集群角色）；项目结构加 `deploy/deploy.sh`；清单勾选（含模拟环境实跑结果）；M7 踩坑加四条
+- 《运维手册》§4.1 改为用部署脚本（顺序、失败怎么办）；§4.2 说明备份已在脚本里；§6 越权测试与迁移演练由脚本自动做
+- 《部署与运维方案》§12：越权测试由部署脚本在临时容器里跑、不读 `.env`
+- 代码：`deploy/deploy.sh`；`config.dotenv_path()`（`GEO_DOTENV=none` 不读 `.env`）；测试夹具不读 `.env`、`REDIS_URL` 指测试库；计划任务的锁文件名由清单给出
+
 ---
 
 *最后更新 2026-10-25*

@@ -16,7 +16,7 @@ from typing import Literal
 import httpx
 from dotenv import dotenv_values
 
-from app.config import PROJECT_ROOT
+from app.config import dotenv_path
 from app.core.logging import get_logger, log_external_call
 
 log = get_logger(__name__)
@@ -25,8 +25,8 @@ State = Literal["start", "success", "fail"]
 
 @lru_cache
 def _dotenv() -> dict[str, str | None]:
-    path = PROJECT_ROOT / ".env"
-    return dotenv_values(path) if path.is_file() else {}
+    path = dotenv_path()
+    return dotenv_values(path) if path and path.is_file() else {}
 
 
 def env_value(key: str) -> str | None:
