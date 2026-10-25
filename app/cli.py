@@ -262,6 +262,25 @@ def cmd_archive_partitions(args: argparse.Namespace) -> None:
             print(f"-- {m.month:%Y-%m}\n{pa.drop_sql(m.month)}")
 
 
+def cmd_crontab(_: argparse.Namespace) -> None:
+    """按计划任务清单（app/core/schedule.py）打印 crontab 行：外层 flock、绝对路径，宝塔照抄（M7）。"""
+    from app.config import PROJECT_ROOT
+    from app.core.schedule import crontab
+
+    print(crontab(PROJECT_ROOT, sys.executable), end="")
+
+
+def cmd_preflight(_: argparse.Namespace) -> None:
+    """上线前自检（M7）：逐项通过 / 提醒 / 失败 / 跳过，不打印任何密钥；有失败返回非零。"""
+    from app.services import preflight
+
+    ctx = preflight.Context(settings=get_settings())
+    text, failed = preflight.report(ctx, preflight.run(ctx))
+    print(text)
+    if failed:
+        raise SystemExit(f"{failed} 项失败：按每项后面的说明修好后重跑")
+
+
 def cmd_sync_prompts(_: argparse.Namespace) -> None:
     from app.services import audit, llm_admin
 
@@ -347,6 +366,8 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     ),
     "purge-exports": (cmd_purge_exports, "删除过期的客户数据导出包（每天一次）：只删文件，导出记录留着"),
     "archive-partitions": (cmd_archive_partitions, "旧分区归档（每月一次）：按客户导出、校验、登记，打印删除 SQL"),
+    "crontab": (cmd_crontab, "打印全部计划任务的 crontab 行（外层 flock、绝对路径），宝塔照抄"),
+    "preflight": (cmd_preflight, "上线前自检：配置、心跳、数据库、Redis 与 Worker、对象存储、服务器（部署后也跑）"),
 }
 
 
@@ -398,6 +419,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def job_name(args: argparse.Namespace) -> str:
+    """上报心跳用的名称，与计划任务清单（app/core/schedule.py）的名称一致：入队按 tier 分开。"""
+    return f"{args.command}-{args.tier}" if args.command == "enqueue" else args.command
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -408,9 +434,8 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging("cli")
     init_sentry(settings.sentry_dsn, environment=settings.env, component="cli")
     func, _ = COMMANDS[args.command]
-    job = f"{args.command}-{args.tier}" if args.command == "enqueue" else args.command
     try:
-        with heartbeat(job):
+        with heartbeat(job_name(args)):
             func(args)
     except AppError as exc:
         print(f"失败：{exc.message}", file=sys.stderr)

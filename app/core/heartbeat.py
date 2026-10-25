@@ -29,9 +29,13 @@ def _dotenv() -> dict[str, str | None]:
     return dotenv_values(path) if path.is_file() else {}
 
 
-def heartbeat_url(job: str) -> str | None:
-    key = "HEARTBEAT_URL_" + job.upper().replace("-", "_")
+def env_value(key: str) -> str | None:
+    """Settings 没声明的键（心跳地址、备份脚本用的变量）：先进程环境变量，再项目根目录的 .env。"""
     return os.environ.get(key) or _dotenv().get(key) or None
+
+
+def heartbeat_url(job: str) -> str | None:
+    return env_value("HEARTBEAT_URL_" + job.upper().replace("-", "_"))
 
 
 def ping(job: str, state: State) -> None:

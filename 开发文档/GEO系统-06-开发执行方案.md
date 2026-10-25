@@ -20,7 +20,7 @@ geo/
 ├── app/
 │   ├── main.py                  # FastAPI 入口
 │   ├── config.py                # pydantic-settings；启动时校验必需密钥，缺失直接退出（A-14）
-│   ├── cli.py                   # python -m app.cli --help 列全部命令；计划任务见《部署与运维方案》§8
+│   ├── cli.py                   # python -m app.cli --help 列全部命令；crontab 打印计划任务、preflight 上线前自检（M7）
 │   ├── api/
 │   │   ├── deps.py              # get_current_user / get_scoped_session
 │   │   ├── auth/                # /api/auth/*
@@ -53,10 +53,12 @@ geo/
 │   │                            #   / users（M5：用户与权限）/ delivery（M5：交付品牌、白标与客户推送渠道）
 │   │                            #   / reports · report_pptx · report_push（M5：复盘报告的快照与起草、PPTX、推送）/ exports（M5：导出限流）
 │   │                            #   / data_export · data_purge（M6：客户数据导出与删除）/ partition_archive（M6：旧分区归档）
+│   │                            #   / preflight（M7：上线前自检，不打印任何密钥）
 │   ├── tasks/                   # Celery 任务：薄壳，只调 services
 │   └── core/                    # money / timeutil / urlnorm / logging / errors / ratelimit（令牌桶）
 │                                #   / storage（OSS 走 S3 兼容接口，开发用本地目录；M6 起有列举、删除、流式读写与按客户的前缀约定）/ heartbeat / locks（跨进程互斥）
 │                                #   / safe_fetch（抓取用户填的网址，防 SSRF）/ mailer（M5：发邮件，标准库 smtplib）/ images（按文件头判断图片类型）
+│                                #   / schedule（M7：计划任务清单的唯一来源，与《部署与运维方案》§8 / §13.1 由测试核对）
 ├── migrations/                  # Alembic，按《数据库设计》§8 编号
 │   ├── sql/                     # 每个迁移的 up / down SQL；DDL 块与《数据库设计》逐字一致
 │   └── versions/                # 001–016，只负责执行对应 SQL 文件
@@ -345,6 +347,15 @@ cli ──▶ services
 | 客户列表的状态列加了一行不换行的截止日 | 手机上表格整体变宽，操作列被挤成一字一行，每行高四五百像素 | 截止日那行允许换行；操作列的按钮各自不换行、按钮之间换行 |
 | 收尾重跑第 1 批的验收脚本 | 第 2 批把「客户与套餐」行里的入口从「数据导出」改名为「客户数据」，脚本还按旧名字找 | 脚本按现状更新（M5 收尾同样踩过：验收脚本也要随功能演进维护） |
 | 跑全量测试的同时又单独跑了几个测试、中途还装了依赖 | 测试会话开始时会重建 `geo_test` 库，两个 pytest 共用一个库互相把对方的数据删掉，全量结果一片红、不可信 | 全量在跑时不再起别的 pytest、不动依赖；要并行就换库名（目前不支持，等它跑完） |
+
+### M7 实际踩到
+
+| 坑 | 后果 | 做法 |
+|---|---|---|
+| 自检用应用角色读迁移版本 | `geo_app` 对 `alembic_version` 本来就没有权限（权限自检 ① 特意把它排除在外），一跑就报「连不上数据库」，后面的检查全被跳过 | 迁移版本改由迁移角色读，与权限自检用同一个连接 |
+| 自检模块在顶部导入 alembic | alembic 导入时按 INFO 级打印七行 `setup plugin ...`，混在自检输出的最前面 | 用到时才导入，导入前把 `alembic` 日志调到 WARNING |
+| 开发库建库时用的是集群默认时区 UTC | SQL 里 `timestamptz` 转日期按 UTC 算，与生产（compose 里 `timezone=Asia/Shanghai`）不一致，自检标黄 | 开发库 `ALTER DATABASE geo SET timezone TO 'Asia/Shanghai'`；测试库每次新建，CI 的数据库容器带 `TZ` |
+| 心跳宽限表只列了 9 个任务 | M3 – M6 新加的计划任务没补进去，首次部署照表在心跳服务里建检查会漏一半 | 宽限收进计划任务清单，表格由测试逐行核对，`crontab` 的注释里也带着 |
 
 ### 跨境与前端
 
@@ -1142,10 +1153,24 @@ result = llm.run(task_type="attribution", variables={...},
 - **升级流程**（《运维手册》§4.4）：改 `requirements.txt` 里的版本（新版本发布满两周、有 arm64 wheel），在 `constraints.txt` 里删掉要升级的包与只被它依赖的包的行，重装后 `--update` 重新生成；整体升级就清空 `constraints.txt`（保留文件头）在新建的虚拟环境里重装再生成。升级后跑全部测试与浏览器验收再提交。前端已经由 `package-lock.json` 锁定、部署用 `npm ci`，不另做
 - **测试**：用临时文件验证各项检查（缺 `-c` 行、版本不一致、漏锁、多锁、重复、写法不对）都报错；wheel 判定用构造的文件名验证（aarch64 manylinux 2.17 / 2.28 收、2.34 拒、x86_64 拒、只有源码包拒、`py3-none-any` 收、`abi3` 收）
 
+**第 2 批（计划任务清单与上线前自检）实现口径（2026-10-25）**：
+
+- **计划任务清单只有一份**：`app/core/schedule.py`（18 项：名称、频率说明、cron 表达式、命令）。心跳变量名由名称推出（`HEARTBEAT_URL_` + 大写），与 CLI 执行时上报心跳用的名称是同一个函数算的（`enqueue` 带 tier）。测试核对：《部署与运维方案》§8 的表逐行一致（任务名、频率、命令、心跳变量）、`.env.example` 的心跳变量不多不少、每条命令都能被 CLI 解析、`backup.sh` 用的是同一个心跳变量。月度分区创建原来只写了「每月 25 日」，补上时间 04:30（与 03:00 的重要层入队、04:00 的长尾层入队错开）
+- **`python -m app.cli crontab`**：按清单打印标准 crontab 行，每行前一行注释写任务名、频率与心跳变量；全部外层加 `flock -n`（锁文件 `/tmp/geo_<名称>.lock`），用绝对路径（项目目录与当前 Python 解释器），不依赖 PATH 与 `source activate`（§8 三个坑 ①②）。原来只有入队类与旧分区归档加 flock，其余也加：重叠执行的那一次直接跳过，没有坏处。宝塔里一个任务只能选一个周几或一个日期时，「周一、周四」「每月 1、15 日」按输出拆成两条，脚本内容相同
+- **`python -m app.cli preflight`**：上线前与每次部署后跑，逐项打 ✓ / ! / ✗ / －（通过 / 提醒 / 失败 / 开发环境不查），有失败返回 1。生产专属的项只在 `ENV=production` 时查。分六组：
+  - **配置**：`.env` 权限 600；连接串里没有 `.env.example` 的占位值（「换成…」）；`COOKIE_SECURE`；`PUBLIC_BASE_URL` 是 https；检测数据源不能是 mock（模力指数适配器未实现时只提醒：先别开入队与轮询计划任务）；配了 `PUBLIC_BASE_URL` 没配回调密钥时提醒「只靠轮询」；大模型密钥（Claude 或 OpenAI 兼容至少一个）；告警渠道至少一个能发（邮件要 SMTP 配齐）；`SMTP_FROM` 的显示名里没有系统名、数据供应商与模型名（M5：会出现在客户收件箱）；Sentry 没配时提醒；备份公钥（`age1` 开头）与备份 bucket
+  - **计划任务心跳**：清单里每一项都配了心跳地址，且是 http(s)
+  - **数据库**：应用角色能连、不是超级用户也没有 BYPASSRLS；迁移版本是 head；迁移角色能连，权限自检（`scripts/check_privileges.sql` 四条）全部通过；分区页同一套判断（本月 / 下月分区、子分区权限）；数据库时区 `Asia/Shanghai`；每份 prompt 基线都已导入、每个任务都有启用版本
+  - **Redis 与 Worker**：能连；生产连接串带密码；淘汰策略是 `noeviction`（`CONFIG` 被禁用时读不到就跳过）；至少一个 Worker 应答 ping
+  - **对象存储**：用探针文件（`preflight/` 前缀，跑完删除）依次试写、读、列举、签名链接（OSS 时真去下载一次）、删除、删后列举为空；哪一步失败就报哪一步
+  - **服务器与应用**：系统时区是北京时间（计划任务按它触发）；磁盘余量 ≥ 30%（低于 10% 失败）；临时目录剩余 ≥ 5 GB（含截图的导出包）；前端已构建（`web/dist` 下两个入口）；已有 owner 账号、已设全局交付品牌（没有只提醒）
+- **不打印任何密钥**：只说「已配置 / 未配置」与非敏感的名字（如 OpenAI 兼容的配置名、bucket 名）；每一行输出前再按全部密钥值（`SecretStr` 字段、连接串里的密码、心跳地址、OpenAI 兼容的 key）替换成 `***`，异常信息里带出来的也挡住
+- **测试**：开发环境整体跑一遍没有失败；生产配置下每一类坏配置（权限 644、占位值、`COOKIE_SECURE=false`、http 的 `PUBLIC_BASE_URL`、mock 数据源、没有大模型密钥、没有告警渠道、邮件 SMTP 不全、发件人带系统名、备份公钥不对、漏配心跳）各自被拦住；迁移版本不是 head、应用角色有 BYPASSRLS、Redis 连不上、存储某一步失败、Worker 不应答都报失败；全部密钥换成金丝雀值、并让连接失败的异常带出密码，输出里一个都不出现。反向验证：去掉输出前的密钥替换，金丝雀测试失败
+
 ### M7 清单
 
 - [x] 依赖锁定：`constraints.txt`（85 个包，以开发环境当前版本为准）由 `check_constraints.py --update` 按依赖关系生成；`requirements.txt` 开头的 `-c constraints.txt` 让 CI、服务器、新人照旧 `pip install -r` 就带上锁定（实测从别的目录装、把 starlette 在锁定里改成别的版本，pip 装的就是锁定的版本）；检查进 CI（直接依赖两处一致、按当前与服务器环境展开依赖后不漏锁不多锁、PyPI 上每个锁定版本都有 aarch64 manylinux ≤ 2.28 或纯 Python 的 wheel——85 个全部通过）；升级流程进《运维手册》§4.4。反向验证：只按当前环境展开、不查 `-c` 行，对应测试失败
-- [ ] 计划任务清单与上线前自检：`crontab`、文档核对、`preflight`
+- [x] 计划任务清单与上线前自检：`app/core/schedule.py`（18 项，含心跳宽限）是唯一来源，测试核对《部署与运维方案》§8 与 §13.1 的表（§13.1 原来只列了 9 个任务，补全 18 个；月度分区创建补上时间 04:30）、`.env.example`、CLI 解析与心跳名称、`backup.sh`；`crontab` 打印全部外层 `flock -n`、绝对路径的条目；`preflight` 六组（开发环境 28 项：20 项通过、8 项生产专属跳过，没有提醒与失败；按生产配置模拟时逐项报出 Cookie、https、大模型、备份、18 个心跳、Redis 密码、OSS 写入、系统时区），测试覆盖每一类坏配置与数据库 / Redis / Worker / 存储各步骤的失败，金丝雀测试确认输出里没有任何密钥。反向验证：去掉输出前的密钥替换、心跳不查漏配，对应测试失败
 - [ ] 部署脚本：`deploy/deploy.sh`，失败即停与退回，模拟环境测试
 - [ ] 首次部署手册：《运维手册》「首次部署」，《总索引》「下一步」收拢
 - [ ] 数据量压测：I-01 首屏、I-04 内存，超标处理

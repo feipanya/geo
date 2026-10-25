@@ -456,6 +456,13 @@
 - 《运维手册》：新增 §4.4 升级依赖（在开发环境做、不在服务器上 `pip install --upgrade`）
 - 代码：`constraints.txt`（85 个包）；`requirements.txt` 开头 `-c constraints.txt`；`scripts/check_constraints.py` 进 CI（含 aarch64 预编译 wheel 核对）；README 说明
 
+**2026-10-25 M7 第 2 批（计划任务清单与上线前自检）回写**
+
+- 《开发执行方案》：§6 新增第 2 批口径；项目结构加 `schedule`、`preflight`；清单勾选；§2 新增「M7 实际踩到」
+- 《部署与运维方案》：§8 计划任务表与代码清单由测试核对、`crontab` 命令、全部外层 flock；月度分区创建补上时间 04:30；§13.1 心跳宽限表补全 18 个任务
+- 《运维手册》§6：上线前检查清单加 `preflight` 与 `crontab`、心跳检查
+- 代码：`app/core/schedule.py`；`python -m app.cli crontab`、`python -m app.cli preflight`；开发库时区改为 Asia/Shanghai（与生产一致）
+
 ---
 
 *最后更新 2026-10-25*
