@@ -7,6 +7,8 @@ GEO（生成式引擎优化）检测与运营系统。设计文档在 [`开发�
 
 需要 Python 3.12、PostgreSQL 16 + pgvector、Redis。
 
+依赖版本（含间接依赖）全部锁在 `constraints.txt`，`pip install -r` 自动带上；新增或升级依赖见《运维手册》§4.4。
+
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cp .env.example .env            # 按注释填值，chmod 600 .env

@@ -34,8 +34,12 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
-      - run: pip install -r requirements-dev.txt
+          cache-dependency-path: |
+            requirements-dev.txt
+            constraints.txt
+      - run: pip install -r requirements-dev.txt   # requirements.txt 开头的 -c constraints.txt 自动锁住间接依赖
+      - name: 依赖锁定一致，服务器（aarch64）都有预编译 wheel
+        run: python scripts/check_constraints.py --wheels
       - name: Lint
         run: ruff check . && ruff format --check .
       - name: 架构纪律
@@ -55,7 +59,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            constraints.txt
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

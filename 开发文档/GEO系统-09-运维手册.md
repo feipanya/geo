@@ -550,6 +550,25 @@ docker exec geo-pg pg_dump -U postgres -Fc geo > /www/backup/pre_migrate_$(date 
 - **数据库参数**（compose 的 `command`）→ `docker compose up -d` 重建容器（数据在卷里，不丢）
 - **业务配置**（告警阈值、单价、路由）→ **走管理端界面，不要直接改库**
 
+### 4.4 升级依赖（在开发环境做，不在服务器上做）
+
+全部 Python 依赖（含间接依赖）的版本锁在 `constraints.txt`，`requirements.txt` 开头的 `-c constraints.txt` 让任何 `pip install -r requirements.txt` 都按它装——服务器上照旧执行 §4.1 的命令即可，装到的与 CI 测过的完全一样。**不要在服务器上 `pip install --upgrade`**，也不要手改 `constraints.txt`。
+
+升级一个直接依赖（如 fastapi）：
+
+```bash
+# ① 新版本发布满两周，且 PyPI 上有 aarch64 的预编译 wheel（manylinux，glibc ≤ 2.28）或纯 Python 包
+# ② 改 requirements.txt 里的版本；在 constraints.txt 里删掉它与只被它依赖的包（如 fastapi 与 starlette）那几行
+.venv/bin/pip install -r requirements-dev.txt          # 删掉的那几行按新版本重新解析，其余照旧锁定
+.venv/bin/python scripts/check_constraints.py --update # 按当前虚拟环境重新生成 constraints.txt
+.venv/bin/python scripts/check_constraints.py --wheels # 一致性 + aarch64 wheel
+# ③ 全部测试与浏览器验收脚本重跑通过后，requirements.txt 与 constraints.txt 一起提交
+```
+
+整体升级（例如半年一次）：清空 `constraints.txt` 里除文件头以外的内容，新建虚拟环境 `pip install -r requirements-dev.txt`，再 `--update`、`--wheels`、全部验收。新增依赖同理：先确认满两周、有 aarch64 wheel，加进 `requirements.txt` 后重装、`--update`。
+
+> 服务器的 glibc 版本（`ldd --version`）若高于 2.28，`--wheels` 可加 `--glibc 2.xx` 放宽；低于 2.28 时按实际版本收紧后重查一遍，有不满足的包要换版本。前端依赖由 `web/package-lock.json` 锁定，部署用 `npm ci`，不另做。
+
 ---
 
 ## 5. 备份与恢复

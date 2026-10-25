@@ -66,6 +66,7 @@ geo/
 │   ├── check_doc_prompt_sync.py # prompt 基线与《Prompt 设计规范》一致性检查（CI）
 │   ├── check_code_rules.py      # 架构纪律静态检查（CI）
 │   ├── check_client_bundle.py   # 客户入口构建产物扫描：能加载到的文件里没有系统名与管理端接口路径（CI，M5）
+│   ├── check_constraints.py     # 依赖锁定一致、服务器（aarch64）都有预编译 wheel；--update 重新生成锁定（CI，M7）
 │   ├── export_openapi.py        # 导出 OpenAPI 给前端生成类型（CI 校验生成物是否最新）
 │   ├── seed_demo.py             # 本地联调的演示数据（两个客户、三周 Mock 数据，走真实管道；生产拒绝执行）
 │   ├── idor_test.py             # 部署前钩子：权限自检 + 越权测试（A-10）
@@ -82,6 +83,8 @@ geo/
 │   ├── openapi.json             # 后端接口快照；src/api/schema.d.ts 由它生成，不手写字段
 │   └── src/                     # api/（带自动续期的客户端）· lib/（登录态、加载态、北京时间输入、文件与复制、发布平台与任务名）
 │                                #   · components/（图表、状态、检测报告、diff）· views/ · client/（客户视图，只调 /api/client）
+├── requirements.txt             # 直接依赖；开头的 -c constraints.txt 让 pip install -r 自动带上锁定
+├── constraints.txt              # 全部依赖（含间接依赖）的精确版本，由 check_constraints.py --update 生成（M7）
 └── .env.example                 # 列全部配置项，不含真值
 ```
 
@@ -1126,9 +1129,22 @@ result = llm.run(task_type="attribution", variables={...},
 - 首次部署手册覆盖 M0 – M6 的全部服务器操作
 - 15 客户 × 12 个月规模下，各页服务端耗时与模拟跨境网络的首屏时间都有实测数字，超标的已处理
 
+**第 1 批（依赖锁定）实现口径（2026-10-25）**：
+
+- **`constraints.txt`**：`requirements-dev.txt` 的全部依赖（含间接依赖，不含 pip 自身）逐个 `名称==版本`，以开发环境当前版本为准（口径 1）。不手改，由 `python scripts/check_constraints.py --update` 从当前虚拟环境按依赖关系重新生成——只写 requirements 里的包与它们的依赖，开发时顺手装的别的包不会混进来
+- **不靠人记得加 `-c`**：`requirements.txt` 开头写 `-c constraints.txt`（pip 按所在文件的目录解析相对路径），所以 CI、服务器、新人照旧 `pip install -r requirements.txt` / `requirements-dev.txt` 就自动带上锁定，《运维手册》§4.1 的命令不用改
+- **`scripts/check_constraints.py` 检查（进 CI）**：
+  - `requirements.txt` 里有 `-c constraints.txt` 这一行
+  - `constraints.txt` 每行都是 `名称==版本`、没有重复；requirements 里直接依赖的版本与它一致
+  - 按已装包的元数据展开依赖关系，分别在当前环境与目标环境（Linux aarch64、CPython 3.12，环境标记按它求值）下求出要装的包：要装的必须都锁了；锁了的必须有包要装（删依赖后留下的旧行要清掉）。只在某个平台才需要、本机没装的包读不到它的依赖，单独列出提醒
+  - `--wheels`：查 PyPI 的版本信息（不下载包），每个锁定版本都要有能装在服务器上的预编译 wheel——纯 Python 的 `py3-none-any`，或 `cp312` / `abi3` 的 `manylinux` aarch64（glibc 版本不高于 2.28，Oracle Linux 8 与 Ubuntu 20.04 起都满足；服务器 `ldd --version` 更高可用 `--glibc` 放宽）（I-08）
+- **CI**：两个任务的 pip 缓存键加上 `constraints.txt`；测试任务装完依赖后跑 `check_constraints.py --wheels`
+- **升级流程**（《运维手册》§4.4）：改 `requirements.txt` 里的版本（新版本发布满两周、有 arm64 wheel），在 `constraints.txt` 里删掉要升级的包与只被它依赖的包的行，重装后 `--update` 重新生成；整体升级就清空 `constraints.txt`（保留文件头）在新建的虚拟环境里重装再生成。升级后跑全部测试与浏览器验收再提交。前端已经由 `package-lock.json` 锁定、部署用 `npm ci`，不另做
+- **测试**：用临时文件验证各项检查（缺 `-c` 行、版本不一致、漏锁、多锁、重复、写法不对）都报错；wheel 判定用构造的文件名验证（aarch64 manylinux 2.17 / 2.28 收、2.34 拒、x86_64 拒、只有源码包拒、`py3-none-any` 收、`abi3` 收）
+
 ### M7 清单
 
-- [ ] 依赖锁定：`constraints.txt`、CI 与部署统一、一致性与 arm64 wheel 检查、升级流程
+- [x] 依赖锁定：`constraints.txt`（85 个包，以开发环境当前版本为准）由 `check_constraints.py --update` 按依赖关系生成；`requirements.txt` 开头的 `-c constraints.txt` 让 CI、服务器、新人照旧 `pip install -r` 就带上锁定（实测从别的目录装、把 starlette 在锁定里改成别的版本，pip 装的就是锁定的版本）；检查进 CI（直接依赖两处一致、按当前与服务器环境展开依赖后不漏锁不多锁、PyPI 上每个锁定版本都有 aarch64 manylinux ≤ 2.28 或纯 Python 的 wheel——85 个全部通过）；升级流程进《运维手册》§4.4。反向验证：只按当前环境展开、不查 `-c` 行，对应测试失败
 - [ ] 计划任务清单与上线前自检：`crontab`、文档核对、`preflight`
 - [ ] 部署脚本：`deploy/deploy.sh`，失败即停与退回，模拟环境测试
 - [ ] 首次部署手册：《运维手册》「首次部署」，《总索引》「下一步」收拢
@@ -1156,7 +1172,7 @@ result = llm.run(task_type="attribution", variables={...},
 - [ ] 核对余额不足的错误码、对账汇总接口的口径（按任务日期还是扣费时间，影响跨零点任务的对账差异）
 - [ ] 检索词聚合表 `search_keyword_stat`、`diagnosis`、`source_platform_weight` 目前查询时现算，数据量上来、查询变慢再启用（M2 有意简化的其余各项——一键建选题与生成应对内容、校正快捷键、跨客户校正队列、服务期到期告警——已在 M3 – M5 做完）
 - [x] 信源短链展开的内网地址校验（B-18）：M6 第 5 批改走 `safe_fetch.resolve_redirects`，每跳校验
-- [ ] **间接依赖没锁版本**：requirements 只锁直接依赖，starlette、httpx2 等由 pip 每次装最新的，CI 与本地、与生产会悄悄不一致（M6 第 0 批 CI 就因此红过一次）。考虑加一个 constraints 文件（`pip freeze` 的结果，按 I-08 确认 arm64 wheel），升级时整体更新
+- [x] ~~**间接依赖没锁版本**：requirements 只锁直接依赖，starlette、httpx2 等由 pip 每次装最新的，CI 与本地、与生产会悄悄不一致~~（M7 第 1 批：`constraints.txt` + CI 检查，升级流程见《运维手册》§4.4）
 - [x] 负面率标红阈值 20% 已确认（2026-10-13）；个别行业负面讨论天然偏多的客户，在 `alert_rule.negative_spike.threshold.max_rate` 里单独覆盖
 
 ---

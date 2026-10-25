@@ -1,4 +1,6 @@
 # 运行时依赖，版本全部锁定（《开发执行方案》§7）。新增依赖前先确认有 arm64 预编译 wheel（I-08）。
+# 全部依赖（含间接依赖）的精确版本在 constraints.txt；下面这一行让 pip install -r 自动带上它，不要删
+-c constraints.txt
 fastapi==0.143.0
 uvicorn[standard]==0.54.0
 SQLAlchemy==2.1.4

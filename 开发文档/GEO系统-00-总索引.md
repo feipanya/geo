@@ -450,6 +450,12 @@
 - 记录决策（四个口径）：依赖以开发环境当前版本锁定；部署前的明文备份最多留一份；压测按 15 客户 × 12 个月；聚合表只在压测超标时启用
 - 《开发执行方案》：§6 里程碑表加 M7；M7 拆分、缺口、口径、退出标准、清单
 
+**2026-10-25 M7 第 1 批（依赖锁定）回写**
+
+- 《开发执行方案》：§6 新增第 1 批口径；项目结构加 `constraints.txt`、`check_constraints.py`；清单勾选依赖锁定；§8 待办「间接依赖没锁版本」划掉
+- 《运维手册》：新增 §4.4 升级依赖（在开发环境做、不在服务器上 `pip install --upgrade`）
+- 代码：`constraints.txt`（85 个包）；`requirements.txt` 开头 `-c constraints.txt`；`scripts/check_constraints.py` 进 CI（含 aarch64 预编译 wheel 核对）；README 说明
+
 ---
 
 *最后更新 2026-10-25*
