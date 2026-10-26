@@ -1,0 +1,11 @@
+DROP TABLE kb_chunk;
+DROP TABLE kb_document;
+DROP TABLE direction_analysis;
+DROP TABLE brand_guideline;
+DROP TABLE owned_domain;
+DROP TABLE industry_category;
+DROP TABLE competitor_alias;
+DROP TABLE competitor;
+DROP TABLE product;
+DROP TABLE brand_alias;
+DROP TABLE brand;

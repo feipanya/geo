@@ -1,0 +1,37 @@
+# 运行时依赖，版本全部锁定（《开发执行方案》§7）。新增依赖前先确认有 arm64 预编译 wheel（I-08）。
+# 全部依赖（含间接依赖）的精确版本在 constraints.txt；下面这一行让 pip install -r 自动带上它，不要删
+-c constraints.txt
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.4
+psycopg[binary]==3.3.6
+alembic==1.20.0
+pydantic==2.14.1
+pydantic-settings==2.15.0
+python-dotenv==1.2.4  # 心跳地址从 .env 读取（app/core/heartbeat.py）；pydantic-settings 本身也依赖它
+email-validator==2.3.0
+celery[redis]==5.6.3
+redis==6.4.0
+gevent==26.9.0
+PyJWT==2.15.1
+argon2-cffi==25.1.0
+PyOTP==2.10.0
+cryptography==50.0.2
+structlog==26.1.0
+sentry-sdk==2.72.0
+httpx==0.28.1
+# 截图存 OSS：走 OSS 的 S3 兼容接口。oss2 与其依赖 crcmod 没有 arm64 预编译包，不满足 I-08
+boto3==1.43.111
+# 大模型网关的 Claude 适配器（《开发执行方案》§4.1）。纯 Python；依赖里的 jiter 有 arm64 预编译 wheel
+anthropic==1.9.0
+# 知识库上传（F-01）：FastAPI 的文件上传依赖它。纯 Python
+python-multipart==0.0.32
+# 知识库文本抽取（F-01）与 Word 导出（F-07）。python-docx、pypdf 是纯 Python；lxml 有 arm64 预编译 wheel
+python-docx==1.2.0
+lxml==6.1.3
+pypdf==6.19.0
+# 复盘报告 PPTX（G-01，《开发执行方案》§6 M5 口径 1）：原生图表、可编辑。python-pptx 与 XlsxWriter（图表内嵌数据表用）
+# 是纯 Python；Pillow 有 arm64 预编译 wheel（webp 的 logo 转 png，python-pptx 不收 webp）
+python-pptx==1.0.2
+XlsxWriter==3.2.9
+Pillow==12.3.0

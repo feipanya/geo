@@ -1,0 +1,28 @@
+[project]
+name = "geo"
+version = "0.1.0"
+description = "GEO 检测与运营系统"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["开发文档", "migrations/versions/*.py.mako"]  # 文档里的示例代码不由格式化工具改写
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DTZ", "S", "SIM"]
+ignore = [
+  "S101",   # 测试里用 assert
+  "S105",   # 字段名含 password/token 的常量误报
+  "S106",   # 同上：token_type="bearer" 这类参数误报
+  "S608",   # 迁移与自检里拼接的是表名常量，不是用户输入
+  "B008",   # FastAPI 的 Depends() 写在默认参数里是惯用法
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "DTZ"]
+"scripts/**" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

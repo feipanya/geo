@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+logs/
+*.dump
+*.dump.age
+web/node_modules/
+web/dist/
+.storage/
+dump.rdb

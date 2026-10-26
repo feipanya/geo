@@ -1,0 +1,11 @@
+DROP TABLE answer_video;
+DROP TABLE answer_keyword_eval;
+DROP TABLE answer_brand_ranking;
+DROP TABLE answer_reference;
+DROP TABLE raw_answer;
+DROP TABLE provider_subtask;
+DROP TABLE provider_task;
+DROP TABLE monitor_config;
+DROP TABLE price_table;
+DROP TABLE region_dict;
+DROP TABLE platform_dict;
