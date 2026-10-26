@@ -209,6 +209,15 @@ def test_app_role_with_bypassrls_fails(env_file, bypass_role):
     assert found.status == "fail" and "BYPASSRLS" in found.detail
 
 
+def test_app_role_settings_lost_after_logical_restore_fail(env_file, bypass_role):
+    """pg_dump 不带角色设置：逻辑恢复时手工重建的应用角色若漏了迁移 001、017 的设置，自检要报出来。"""
+    items = preflight.database_items(ctx_for(prod_settings(), env_file))
+    assert item(items, "应用角色设置").status == "ok"  # 迁移建的 geo_app 两项都有
+    found = item(preflight.database_items(ctx_for(prod_settings(database_url=bypass_role), env_file)), "应用角色设置")
+    assert found.status == "fail"
+    assert "plan_cache_mode=force_custom_plan" in found.detail and "idle_in_transaction" in found.detail
+
+
 def test_unreachable_database_and_redis_fail(env_file):
     s = prod_settings(
         database_url="postgresql+psycopg://geo_app:x@127.0.0.1:1/geo", redis_url="redis://:p@127.0.0.1:1/0"
@@ -226,6 +235,29 @@ def test_redis_without_password_fails_in_production(env_file):
         preflight.redis_items(ctx_for(prod_settings(), env_file, worker_ping=lambda: [{"w": {}}])), "Redis 密码"
     )
     assert found.status == "fail"
+
+
+def test_eviction_policy_read_without_config_command(env_file, monkeypatch):
+    """生产按《部署与运维方案》§7 禁用了 CONFIG：淘汰策略照样要查到（原来只能「跳过」，noeviction 没人查）。"""
+    import redis
+
+    def disabled(*_a, **_k):
+        raise redis.ResponseError("unknown command 'CONFIG'")
+
+    monkeypatch.setattr(redis.Redis, "config_get", disabled)
+    ctx = ctx_for(prod_settings(), env_file, worker_ping=lambda: [{"w": {}}])
+    assert item(preflight.redis_items(ctx), "淘汰策略").status == "ok"  # 测试用的 Redis 是默认的 noeviction
+
+    real_info = redis.Redis.info
+    monkeypatch.setattr(
+        redis.Redis,
+        "info",
+        lambda self, section=None, *a, **k: (
+            {"maxmemory_policy": "allkeys-lru"} if section == "memory" else real_info(self, section, *a, **k)
+        ),
+    )
+    found = item(preflight.redis_items(ctx), "淘汰策略")
+    assert found.status == "fail" and "allkeys-lru" in found.detail
 
 
 @pytest.mark.parametrize(("replies", "status"), [([], "fail"), ([{"celery@w1": {"ok": "pong"}}], "ok")])

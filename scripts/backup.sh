@@ -12,7 +12,12 @@
 set -euo pipefail   # ⚠️ 必须有 pipefail：否则 pg_dump 失败、age 成功，半截备份会被当成功
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-env_get() { [ -f "$ROOT/.env" ] && grep -E "^$1=" "$ROOT/.env" | tail -1 | cut -d= -f2- || true; }
+# 与应用读 .env（python-dotenv）一致：值后面「空白 + #」起是注释，去掉首尾空白与成对引号
+env_get() {
+  [ -f "$ROOT/.env" ] || return 0
+  grep -E "^$1=" "$ROOT/.env" | tail -1 | cut -d= -f2- \
+    | sed -E 's/[[:space:]]+#.*$//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/' || true
+}
 
 BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-$(env_get BACKUP_AGE_RECIPIENT)}"
 BACKUP_OSS_BUCKET="${BACKUP_OSS_BUCKET:-$(env_get BACKUP_OSS_BUCKET)}"

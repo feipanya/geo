@@ -3,7 +3,7 @@
 > 《部署与运维方案》讲"怎么配"，本文讲"**出事了怎么办**"。
 > 每个场景一套可执行检查清单，按顺序照做。
 > 环境：甲骨文新加坡 · ARM64 · Always Free · 宝塔 · Ubuntu 24.04
-> 更新于 2026-10-10（修正 §3.6 建分区命令；§3.10 连接耗尽排查；逻辑恢复时重建 `geo_app` 角色；备份改为加密 + 防删后的恢复流程；新增 §3.12 心跳缺失、§3.13 owner 无法登录）。2026-10-15（M3）：日常检查与手动重跑改用「系统管理」页面；告警速查表补竞品反超、负面新增、补算失败；新增 §3.14 大模型调用失败；部署时导入 prompt。2026-10-19（M5）：新增 §3.15 告警推送不到与告警链路实测清单；速查表补服务期已过期。2026-10-20（M5 第 6 批）：新增 §3.16 客户收不到报告推送、导出超限与审计日志。M1 上线后应根据实际踩坑补充。
+> 更新于 2026-10-10（修正 §3.6 建分区命令；§3.10 连接耗尽排查；逻辑恢复时重建 `geo_app` 角色；备份改为加密 + 防删后的恢复流程；新增 §3.12 心跳缺失、§3.13 owner 无法登录）。2026-10-15（M3）：日常检查与手动重跑改用「系统管理」页面；告警速查表补竞品反超、负面新增、补算失败；新增 §3.14 大模型调用失败；部署时导入 prompt。2026-10-19（M5）：新增 §3.15 告警推送不到与告警链路实测清单；速查表补服务期已过期。2026-10-20（M5 第 6 批）：新增 §3.16 客户收不到报告推送、导出超限与审计日志。2026-10-26（M7）：新增 §7 首次部署，按宝塔面板逐步写明在哪做（面板 / 命令 / 控制台）；§0 补宝塔里看什么；§5.2 逻辑恢复补 `plan_cache_mode`。M1 上线后应根据实际踩坑补充。
 
 ---
 
@@ -20,7 +20,17 @@ compose 文件 /www/geo-data/docker-compose.yml
 时区         Asia/Shanghai（甲骨文默认 UTC，已改）
 ```
 
-**首次部署**（从零到上线）见 §7；以后每次升级见 §4.1。
+**首次部署**（从零到上线，按宝塔面板写）见 §7；以后每次升级见 §4.1。
+
+**在宝塔面板里看什么**
+
+| 想看 | 在哪 |
+|---|---|
+| 应用、Worker、部署日志 | 「文件」→ `/www/wwwroot/geo/logs/`：`app.log`、`worker.log`、`deploy.log` |
+| 计划任务每次的输出 | 「计划任务」→ 每条的「日志」（失败原因先看这里；「执行」可立即跑一次） |
+| 数据库容器 | 「Docker」→ 容器 → `geo-pg`：状态与日志 |
+| Nginx 访问与错误日志 | 「网站」→ 站点 →「日志」（回调路径 `/hook/` 不记） |
+| 负载、磁盘、内存 | 「首页」与「监控」 |
 
 **最常用的五条命令**
 
@@ -366,7 +376,7 @@ supervisorctl restart geo-api geo-worker
 
 1. 核对各进程连接池配置总和是否超出预算（《部署与运维方案》§3.1，合计 ≤ 55）
 2. 上面第二条查询有大量 `idle in transaction` → 代码在调用外部 API 期间持有事务，按 §3.1 的写法改成「短事务读 → 释放 → 调 API → 短事务写」
-3. 确认 `geo_app` 的兜底超时仍在：`SELECT rolconfig FROM pg_roles WHERE rolname = 'geo_app';` 应含 `idle_in_transaction_session_timeout=60s`
+3. 确认 `geo_app` 的兜底超时仍在：`SELECT rolconfig FROM pg_roles WHERE rolname = 'geo_app';` 应含 `idle_in_transaction_session_timeout=60s` 与 `plan_cache_mode=force_custom_plan`（`preflight` 的「应用角色设置」也查这两项）
 
 ### 3.11 ⚠️ 实例被回收 / 无法访问（Always Free 最坏情况）
 
@@ -614,6 +624,8 @@ sleep 20
 #    否则 pg_restore 里所有 GRANT ... TO geo_app 都会失败，恢复出的库应用连不上 / 全部 permission denied
 docker exec -i geo-pg-test psql -U postgres -c "CREATE ROLE geo_app LOGIN PASSWORD '<与 .env 中一致>';"
 docker exec -i geo-pg-test psql -U postgres -c "ALTER ROLE geo_app SET idle_in_transaction_session_timeout = '60s';"
+#    迁移 017 的角色设置 pg_dump 同样不带：漏了它，接口第 6 次起会换成通用计划、慢一个数量级（《数据库设计》§4 ⑭）
+docker exec -i geo-pg-test psql -U postgres -c "ALTER ROLE geo_app SET plan_cache_mode = 'force_custom_plan';"
 docker exec -i geo-pg-test psql -U postgres -c "CREATE DATABASE geo;"
 age -d -i /tmp/backup-key.txt geo_YYYY-MM-DD.dump.age \
   | docker exec -i geo-pg-test pg_restore -U postgres -d geo
@@ -697,7 +709,7 @@ cd /www/geo-data && docker compose up -d
 - [ ] `vector` 扩展存在
 - [ ] 数据行数与迁移前一致
 - [ ] Nginx 反代与 SSL 已配
-- [ ] 宝塔计划任务全部重建
+- [ ] 宝塔计划任务全部重建（按 `python -m app.cli crontab --baota` 的输出，§7.10）
 - [ ] Supervisor 进程已配置
 - [ ] **回调地址已在模力指数后台更新**（换 IP/域名了）
 - [ ] 防火墙：云安全列表 + iptables 两层都放行
@@ -716,7 +728,7 @@ cd /www/geo-data && docker compose up -d
 - [ ] 迁移已在测试库演练（部署脚本第 4 步在临时容器里迁移到最新，即是演练；涉及大表的迁移另在恢复演练的库上试一遍耗时）
 - [ ] 下月分区已存在
 - [ ] **`python -m app.cli preflight` 没有 ✗**（配置、计划任务心跳、数据库、Redis 与 Worker、对象存储、服务器逐项自检，不打印密钥；M7）
-- [ ] 计划任务与 `python -m app.cli crontab` 的输出一致，外部心跳服务里每个任务都有检查（周期、宽限见输出的注释）
+- [ ] 宝塔计划任务与 `python -m app.cli crontab --baota` 的输出一致，外部心跳服务里每个任务都有检查（周期、宽限见输出）
 - [ ] 磁盘余量 > 30%
 - [ ] API 余额充足
 - [ ] 告警规则启用且接收人正确（「系统管理 → 告警规则」：停用的规则不推送）
@@ -727,137 +739,281 @@ cd /www/geo-data && docker compose up -d
 
 ---
 
-## 7. 首次部署（从零到上线，M7）
+## 7. 首次部署（宝塔面板，从零到上线，M7）
 
 > 服务器上 M0 – M6 的操作此前一项都没做。这一章把它们按「从零开始」的顺序排好，迁移、装依赖都只做一次；《总索引》里原来各里程碑的上线清单是给「已经上线、逐版升级」的服务器用的，首次部署不看它们。以后升级只看 §4.1。
 >
+> **每一步标了在哪做**：
+>
+> - **【面板】** 在宝塔面板里点。宝塔各版本的菜单名称略有出入（下面按 9.x 写），找不到时在「软件商店」里搜关键字
+> - **【命令】** 在宝塔左侧「终端」里执行，或用你自己的 SSH 登录后先 `sudo -i` 切到 root 再执行。**全部命令都以 root 执行**，宝塔的计划任务也以 root 运行，两边一致
+> - **【控制台】** 在甲骨文、阿里云、GitHub、心跳服务等的网页上操作
+>
+> 面板能做的都放在面板；面板的做法与部署脚本、自检的假设冲突的几处用命令，并写明了原因（PostgreSQL 容器、Python 虚拟环境、Supervisor）。
+>
 > 每一步后面有「验证」，做完再往下。**所有密钥只写进服务器上的 `.env`（权限 600）与各服务自己的配置文件**，不要贴进聊天、工单或文档。
 
-### 7.0 开始前准备（在你自己的电脑上）
+### 7.0 开始前准备
 
-| 准备什么 | 用途 | 要点 |
-|---|---|---|
-| 域名，解析到服务器公网 IP | 管理端、客户视图（`/c/`）、供应商回调 | 境外服务器，见《部署与运维方案》§6.3 |
-| 仓库的只读 Deploy key | 服务器拉代码 | 服务器上 `ssh-keygen -t ed25519 -f ~/.ssh/geo_deploy` 生成，公钥贴到仓库 Settings → Deploy keys，**不勾写权限** |
-| 截图 bucket（私有）+ 应用的 RAM 子账号 | 截图、报告 PPTX、知识库文件、客户数据导出包 | 子账号只授权这个 bucket 的 `oss:PutObject`、`oss:GetObject`、`oss:ListObjects`、`oss:DeleteObject` |
-| 备份 bucket（私有）+ 备份的 RAM 子账号 | 每日加密备份 | 合规保留（WORM）30 天并**锁定**、生命周期 31 天删除；子账号**只有 `oss:PutObject`**（《部署与运维方案》§11.1） |
-| age 密钥对 | 备份加密 | 自己电脑上 `age-keygen -o geo-backup.key`：私钥离线存两份（密码管理器 + 离线介质），**永远不上服务器**；公钥（`age1` 开头）第 7.5 步写进 `.env` |
-| 外部心跳服务账号（如 Healthchecks.io） | 计划任务没跑、服务器宕机时告警 | 告警发到企业微信或邮箱 |
-| 境内节点的 Uptime 监控 | 跨境线路与服务存活 | 监控 `https://域名/api/health` |
-| 企业微信 / 飞书群机器人、SMTP 账号 | 我们自己收告警；客户的报告推送 | `SMTP_FROM` 的显示名会出现在客户收件箱里：写交付品牌，不写系统名 |
-| Anthropic API Key（或国内模型的 OpenAI 兼容地址与 Key） | 归因、建议、文章生成、复盘报告 | Anthropic 控制台确认**联网搜索已开通**（方向分析用） |
-| Sentry DSN（可选） | 错误聚合 | 不配也能跑，`preflight` 会提醒 |
-| embedding 服务（可选，如百炼） | 知识库向量检索 | 不配则按关键词检索 |
+**① 代码合进 main**【控制台】：GitHub 上把要部署的 PR 合并到 `main`。服务器克隆的是默认分支，部署脚本也只拉它的上游分支，没合并就拉不到。
+
+**② 域名**【控制台】：在域名服务商的 DNS 里加一条 A 记录，指向服务器公网 IP（甲骨文控制台 → 计算 → 实例 → 实例详细信息里的「公共 IP 地址」）。境外服务器，见《部署与运维方案》§6.3。
+
+验证：自己电脑上 `ping 你的域名`，显示的是服务器 IP。
+
+**③ 阿里云 OSS：两个 bucket、两个子账号**【控制台】
+
+1. OSS 控制台 → Bucket 列表 → 创建 Bucket，建两个，读写权限都选「私有」，地域选同一个国内区域：截图 bucket（截图、报告 PPTX、知识库文件、客户数据导出包）、备份 bucket（每日加密备份）。记下 Endpoint（如 `oss-cn-hangzhou.aliyuncs.com`）
+2. 备份 bucket → 数据安全 → 合规保留策略：保留 30 天，创建后点「锁定」（未锁定的策略不生效；锁定后保留期内谁都删不掉，包括主账号）。数据管理 → 生命周期：新建规则，作用于整个 bucket，文件最后修改时间超过 31 天删除（《部署与运维方案》§11.1）
+3. RAM 访问控制 → 用户 → 创建用户：`geo-app`、`geo-backup` 两个，访问方式只勾「OpenAPI 调用访问」。AccessKey 只在创建时显示一次，存进密码管理器
+4. RAM 访问控制 → 权限策略 → 创建权限策略 → 脚本编辑，按下面各建一条（把 `<截图bucket>`、`<备份bucket>` 换成实际名称），再到「用户 → 添加权限」分别授给对应的用户
+
+`geo-app`（应用用：截图 bucket 的读、写、列举、删除）：
+
+```json
+{
+  "Version": "1",
+  "Statement": [
+    {"Effect": "Allow", "Action": ["oss:ListObjects"], "Resource": ["acs:oss:*:*:<截图bucket>"]},
+    {"Effect": "Allow",
+     "Action": ["oss:PutObject", "oss:GetObject", "oss:DeleteObject", "oss:AbortMultipartUpload"],
+     "Resource": ["acs:oss:*:*:<截图bucket>/*"]}
+  ]
+}
+```
+
+`geo-backup`（备份用：**只能写**，读不了、删不掉）：
+
+```json
+{
+  "Version": "1",
+  "Statement": [
+    {"Effect": "Allow", "Action": ["oss:PutObject"], "Resource": ["acs:oss:*:*:<备份bucket>/*"]}
+  ]
+}
+```
+
+§7.9 第一次上传时若报缺某个只读权限，按报错只补那一项，不要给整桶读写。
+
+**④ age 密钥对（备份加密）**【你自己的电脑】：装 age（macOS：`brew install age`；Windows：从 GitHub 的 `FiloSottile/age` Releases 下载），然后：
+
+```bash
+age-keygen -o geo-backup.key     # 屏幕上的 Public key: age1… 是公钥，§7.5 写进 .env
+```
+
+`geo-backup.key` 文件是私钥：存两份（密码管理器 + 离线介质），**永远不上服务器**。私钥丢了，所有备份作废。
+
+**⑤ 外部心跳**【控制台】：注册一个外部心跳服务（如 Healthchecks.io），在它的通知设置里接上企业微信机器人或邮箱——服务器宕机、计划任务没跑时由它告警。检查项在 §7.10 逐个建。
+
+**⑥ 告警渠道与邮件**【控制台】：
+
+- 企业微信：群聊 → 添加群机器人 → 复制 webhook 地址；或飞书：群设置 → 群机器人 → 自定义机器人，开了「签名校验」的同时记下密钥
+- 邮件：SMTP 地址、端口（465 或 587）、账号、授权码。**发件人显示名会出现在客户的收件箱里**：写交付品牌，不写系统名
+
+**⑦ 大模型**【控制台】：Anthropic 控制台创建 API Key，并在组织设置里确认**联网搜索已开通**（方向分析用）；或准备国内模型的 OpenAI 兼容地址与 Key。可选：embedding 服务（如百炼，知识库向量检索）、Sentry DSN（错误聚合）——不配也能跑，`preflight` 会提醒。
 
 ### 7.1 服务器基础
 
-- [ ] 《部署与运维方案》§9 安全清单：云安全列表 + 实例 iptables 只放行 80 / 443 / SSH；宝塔面板改端口、开 IP 白名单与面板 SSL；SSH 改端口、只允许密钥登录
-- [ ] 时区：`timedatectl` 显示 `Asia/Shanghai`（之前已改，确认一下；计划任务按它触发）
-- [ ] 装软件：Docker（宝塔 Docker 管理器或官方仓库，**不要 snap**，§4.1）、Nginx、Redis、Supervisor（宝塔软件商店）、Python 3.12、Node 22、git、age（`apt install age`）、ossutil（阿里云官网的 arm64 版）
+**① 面板加固**【面板】「面板设置」：面板端口改成非默认值、「安全入口」保持开启、「授权 IP」填你常用的出口 IP、开启「面板 SSL」。**改端口前先在下面两层防火墙放行新端口**，否则改完就进不了面板。
 
-**验证**：
+**② 两层防火墙**：甲骨文有云上的安全列表与实例里的 iptables 两层，**两层都要放行**，只开一层就是「端口开了却连不上」。
+
+- 【控制台】甲骨文 → 网络 → 虚拟云网络 → 实例所在子网 → 安全列表 → 添加入站规则：源 CIDR `0.0.0.0/0`、协议 TCP、目标端口 `80,443`（SSH 与面板端口在装宝塔时已经放行过）
+- 【命令】实例里的 iptables（甲骨文的 Ubuntu 镜像自带一条拒绝其余流量的规则，放行要插在它前面）：
 
 ```bash
-uname -m                                   # aarch64
-docker --version && docker compose version
-python3.12 --version && node --version && npm --version
-age --version && ossutil --version && flock --version && git --version
+iptables -L INPUT -n --line-numbers                 # 找到 REJECT … icmp-host-prohibited 那一行，记下行号 N
+iptables -I INPUT N -p tcp -m state --state NEW -m multiport --dports 80,443 -j ACCEPT
+netfilter-persistent save                           # 重启后仍生效
+```
+
+没有那条 REJECT 就跳过这一步。
+
+- 【面板】「安全 → 系统防火墙」：防火墙开着时确认 80、443 已放行（宝塔一般默认放行）
+
+**③ SSH**【面板】「安全 → SSH 管理」：确认「密码登录」是关的、只用密钥登录（甲骨文默认如此）。要改 SSH 端口：先在两层防火墙放行新端口 → 改端口 → **新开一个窗口用新端口登录成功**，再关旧窗口、删掉 22 的放行规则。顺序反了会把自己锁在外面。
+
+**④ 时区**【命令】（面板里没有改时区的地方；计划任务按它触发）：
+
+```bash
+timedatectl | grep "Time zone"                 # 应是 Asia/Shanghai
+timedatectl set-timezone Asia/Shanghai         # 不是就改
+```
+
+**⑤ 在宝塔里装的软件**【面板】「软件商店」：
+
+| 软件 | 怎么装 | 用途 |
+|---|---|---|
+| Nginx | 最新稳定版；ARM 上没有「极速安装」时选「编译安装」（要十几分钟） | 托管前端、反代 API |
+| Redis | 7.x | Celery 队列与缓存（§7.4 改配置） |
+| Docker | 左侧「Docker」，按提示安装（旧版本在软件商店里，叫「Docker 管理器」） | 只用来跑 PostgreSQL |
+| Node.js | 「Node.js 版本管理器」里装 v22，并设为「命令行版本」 | 构建前端；部署脚本每次部署都要用 `npm` |
+
+**这些不要装**（装了的在「软件商店 → 已安装」里卸载）：
+
+- MySQL、PHP、phpMyAdmin、Pure-Ftpd：第一次登录宝塔时推荐的 LNMP 套件不要点，用不到的组件就是多出来的攻击面
+- 宝塔的 PostgreSQL：会占 5432 端口，与 Docker 里的数据库冲突
+- 「进程守护管理器 / Supervisor 管理器」「Python 项目管理器」：原因见 §7.8
+
+**⑥ 命令行装的软件**【命令】：
+
+```bash
+apt update
+apt install -y python3.12-venv supervisor age git curl unzip   # Ubuntu 24.04 自带 Python 3.12，补上 venv 模块
+```
+
+ossutil（备份上传用）：在阿里云官网的「ossutil 下载」页面复制 **Linux ARM64** 版本的下载链接，然后：
+
+```bash
+cd /tmp && curl -fLo ossutil.zip '<复制的下载链接>' && unzip -o ossutil.zip
+find /tmp -maxdepth 3 -type f -name 'ossutil*' ! -name '*.zip'        # 看解压出来的可执行文件在哪
+install -m 755 <上一行列出的文件> /usr/local/bin/ossutil                  # 文件名可能是 ossutil 或 ossutil64，统一装成 ossutil
+```
+
+**验证**【命令】：
+
+```bash
+uname -m                                       # aarch64
+docker --version && docker compose version     # compose 没有输出时按《部署与运维方案》§4.1 方式 B 装
+python3.12 --version && node --version && npm --version     # Node 是 v22.x；看不到时重开一个终端再试
+supervisorctl version && age --version && ossutil --version && flock --version && git --version
 ```
 
 ### 7.2 拉代码
 
+**① 只读部署钥匙**【命令】：
+
 ```bash
+ssh-keygen -t ed25519 -N '' -C geo-deploy -f ~/.ssh/geo_deploy   # 服务器拉代码专用，没有密码短语
+cat ~/.ssh/geo_deploy.pub                                         # 复制这一行（公钥，可以公开）
+```
+
+**② 加到仓库**【控制台】：GitHub 仓库 → Settings → Deploy keys → Add deploy key，粘贴公钥，**不勾「Allow write access」**。
+
+**③ 克隆**【命令】：
+
+```bash
+ssh-keyscan github.com >> ~/.ssh/known_hosts        # 记下 GitHub 的主机指纹（可与 GitHub 文档公布的对照）
 mkdir -p /www/wwwroot && cd /www/wwwroot
-GIT_SSH_COMMAND='ssh -i ~/.ssh/geo_deploy' git clone git@github.com:<仓库>.git geo
+GIT_SSH_COMMAND='ssh -i ~/.ssh/geo_deploy' git clone git@github.com:feipanya/geo.git geo
 cd geo && git config core.sshCommand 'ssh -i ~/.ssh/geo_deploy'   # 之后部署脚本 git fetch 用同一把只读钥匙
 mkdir -p logs
 ```
 
-**验证**：`git log --oneline -1` 是要部署的提交；`git status` 干净。
+**验证**：`git log --oneline -1` 是 main 上最新的提交；`git status` 显示工作区干净。
 
-### 7.3 PostgreSQL
+### 7.3 PostgreSQL（Docker）
+
+用命令而不是宝塔的 Docker 页面建容器：数据库密码要直接生成进文件、不在屏幕上出现；只绑本机、共享内存 1GB、时区这些参数都写在仓库的 compose 文件里，迁移到新机器时原样带走。建好后可以在宝塔「Docker → 容器」里看它的状态与日志。
+
+**① 起容器**【命令】：
 
 ```bash
 mkdir -p /www/geo-data && cp /www/wwwroot/geo/deploy/docker-compose.yml /www/geo-data/
 cd /www/geo-data
-# 密码直接生成进文件，不在屏幕上出现
-( umask 077 && python3 -c 'import secrets; print("PG_PASSWORD=" + secrets.token_urlsafe(32))' > .env )
+( umask 077 && python3 -c 'import secrets; print("PG_PASSWORD=" + secrets.token_urlsafe(32))' > .env )   # 密码直接写进文件
 docker compose up -d
+until docker exec geo-pg pg_isready -U postgres -d geo; do sleep 2; done; sleep 5   # 第一次启动要初始化，初始化完还会重启一次
 docker exec geo-pg psql -U postgres -d geo -c "CREATE EXTENSION IF NOT EXISTS vector; SELECT extversion FROM pg_extension WHERE extname = 'vector';"
 ```
 
-把 `docker-compose.yml` 里的 `image: pgvector/pgvector:pg16` 改成上面查到的具体版本（如 `pgvector/pgvector:0.8.0-pg16`），再 `docker compose up -d`——**镜像 tag 必须固定**，迁移到新机器时用同一个 tag。
+**② 固定镜像版本**【面板】「文件」→ 进 `/www/geo-data/` → 编辑 `docker-compose.yml`：把 `image: pgvector/pgvector:pg16` 改成上面查到的版本，如查到 `0.8.1` 就写 `pgvector/pgvector:0.8.1-pg16`，保存。然后【命令】`cd /www/geo-data && docker compose up -d`（换的是同一个版本的镜像，数据在卷里不受影响）。**镜像 tag 必须固定**，迁移到新机器、部署脚本起临时测试库都用同一个 tag。
 
-**验证**（《部署与运维方案》§4.4 五项）：
+**验证**【命令】（《部署与运维方案》§4.4 五项）：
 
 ```bash
 docker exec geo-pg df -h /dev/shm                                  # 1.0G，不是 64M
 docker exec geo-pg uname -m                                        # aarch64
 docker exec geo-pg psql -U postgres -d geo -c "SHOW shared_buffers; SHOW timezone;"   # 3GB、Asia/Shanghai
+docker inspect -f '{{.Config.Image}}' geo-pg                       # 是固定的版本 tag，不是 pg16
 ss -tlnp | grep 5432                                               # 只有 127.0.0.1:5432；出现 0.0.0.0 立刻停容器
 ```
 
+【面板】「Docker → 容器」里 `geo-pg` 是运行中。
+
 ### 7.4 Redis
 
-宝塔 → Redis → 配置文件，按《部署与运维方案》§7 改（密码用 `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` 生成）：
+**① 生成密码**【命令】（只含字母、数字、`-`、`_`，写进连接串不用转义）：
+
+```bash
+python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+```
+
+**② 改配置**【面板】「软件商店 → Redis → 设置 → 配置文件」：下面每一项在文件里找到对应的行改成这个值（已有的改、没有的加到文件末尾，同一项不要留两行），保存：
 
 ```ini
 bind 127.0.0.1
-requirepass <生成的密码>
+requirepass <上一步生成的密码>
 rename-command CONFIG ""
 rename-command FLUSHALL ""
 maxmemory 1gb
 maxmemory-policy noeviction
 ```
 
-重启 Redis。
+为什么这样配见《部署与运维方案》§7：Redis 无密码、监听公网是最常见的入侵路径；队列与缓存共用时只能 `noeviction`，否则内存满时静默丢任务。禁用 `CONFIG` 后，宝塔 Redis 设置里个别页面（如性能调整）可能读不出数据，属正常。
 
-**验证**：`ss -tlnp | grep 6379` 只有 `127.0.0.1`；`redis-cli` 进去后先 `AUTH <密码>` 再 `PING` 得到 `PONG`（**不要**用 `redis-cli -a 密码`，会进 shell 历史）。
+**③ 重启**【面板】Redis 设置 → 服务 → 重启。
+
+**验证**【命令】（密码用 `read -s` 输入，不显示、不进命令历史；不要用 `redis-cli -a 密码`）：
+
+```bash
+ss -tlnp | grep 6379                              # 只有 127.0.0.1:6379
+read -rsp 'Redis 密码：' REDISCLI_AUTH && export REDISCLI_AUTH && echo
+redis-cli ping                                    # PONG（redis-cli 不在 PATH 时用 /www/server/redis/src/redis-cli）
+redis-cli info memory | grep maxmemory_policy     # maxmemory_policy:noeviction
+redis-cli config get maxmemory                    # 报 unknown command，说明 CONFIG 已禁用
+unset REDISCLI_AUTH
+```
 
 ### 7.5 虚拟环境与 `.env`
+
+**① 装依赖、生成 `.env`**【命令】：
 
 ```bash
 cd /www/wwwroot/geo
 python3.12 -m venv venv
 venv/bin/pip install -r requirements-dev.txt     # 版本全部由 constraints.txt 锁定；多出来的 pytest 是部署前越权测试用的
-cp .env.example .env && chmod 600 .env
+venv/bin/python scripts/init_env.py              # 生成密钥、拼好三个连接串，屏幕上不显示任何值
 ```
 
-生成密钥（在服务器终端里执行，结果复制进 `.env`）：
+`init_env.py` 做的事：`.env` 不存在时从 `.env.example` 复制（权限 600）；生成 `JWT_SECRET`、`MFA_ENCRYPTION_KEY`、`CALLBACK_SECRET`、`GEO_APP_PASSWORD`；拼好 `DATABASE_URL`（用 `GEO_APP_PASSWORD`）、`MIGRATION_DATABASE_URL`（读 `/www/geo-data/.env` 的 `PG_PASSWORD`）、`REDIS_URL`（读宝塔 Redis 配置文件里的 `requirepass`）。**只填空着的或还是占位值的项，已有的值一个都不改**（`MFA_ENCRYPTION_KEY` 换了所有人的 MFA 都解不开、`GEO_APP_PASSWORD` 建库后换了应用就连不上），所以随时可以重跑。输出里出现「没填上」时，按提示先做那一步（§7.3 或 §7.4）再重跑。
 
-```bash
-venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))'   # JWT_SECRET、CALLBACK_SECRET、GEO_APP_PASSWORD 各生成一个
-venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'   # MFA_ENCRYPTION_KEY
-```
-
-逐项填写（`.env.example` 每一项都有注释）：
+**② 填其余配置**【面板】「文件」→ 进 `/www/wwwroot/geo/` → 编辑 `.env`（看不到这个文件时，在文件管理器的设置里勾选「显示隐藏文件」）。值写在 `=` 后面，行尾的 `# 注释` 可以留着（应用与备份脚本都不把它当成值）：
 
 | 分组 | 配置项 | 填什么 |
 |---|---|---|
-| 运行 | `ENV` | `production`（生产规则：检测数据源必须显式配置、大模型不能是 Mock、存储必须是 OSS，缺了启动即失败并列出缺什么） |
-| 数据库 | `DATABASE_URL` | `postgresql+psycopg://geo_app:<GEO_APP_PASSWORD>@127.0.0.1:5432/geo` |
-| | `MIGRATION_DATABASE_URL` | `postgresql+psycopg://postgres:<PG_PASSWORD>@127.0.0.1:5432/geo`（PG_PASSWORD 在 `/www/geo-data/.env`） |
-| | `GEO_APP_PASSWORD` | 生成的；迁移 001 用它建 `geo_app` 角色 |
-| 登录 | `JWT_SECRET`、`MFA_ENCRYPTION_KEY`、`COOKIE_SECURE=true` | 生成的 |
-| Redis | `REDIS_URL` | `redis://:<Redis 密码>@127.0.0.1:6379/0`（密码里有 `@`、`/` 等字符要做 URL 编码） |
-| 检测与回调 | `GEO_PROVIDER=molizhishu`、`PUBLIC_BASE_URL=https://域名`、`CALLBACK_SECRET` | 模力指数适配器接入（B-02）前，检测类计划任务先不加（§7.9） |
+| 运行 | `ENV` | 改成 `production`（生产规则：检测数据源必须显式配置、大模型不能是 Mock、存储必须是 OSS，缺了启动即失败并列出缺什么） |
+| 登录 | `COOKIE_SECURE` | 保持 `true` |
+| 检测与回调 | `GEO_PROVIDER`、`PUBLIC_BASE_URL` | `molizhishu`、`https://你的域名`。模力指数适配器接入（B-02）前，依赖它的计划任务先不加（§7.10） |
 | 大模型 | `ANTHROPIC_API_KEY` 或 `LLM_OPENAI_COMPAT`；可选 `EMBEDDING_PROVIDER`、`EMBEDDING_MODEL` | `LLM_BACKEND` 留空 |
-| 存储 | `STORAGE_BACKEND=oss`、`OSS_ENDPOINT`、`OSS_REGION`、`OSS_BUCKET`、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` | 截图 bucket 与应用子账号；`OSS_REGION` 按阿里云 S3 兼容文档核对（§9） |
+| 存储 | `STORAGE_BACKEND`、`OSS_ENDPOINT`、`OSS_REGION`、`OSS_BUCKET`、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` | `oss`；截图 bucket 与 `geo-app` 子账号的 AccessKey；`OSS_REGION` 按阿里云 S3 兼容文档核对（《部署与运维方案》§9） |
 | 告警 | `ALERT_WECOM_WEBHOOK` / `ALERT_FEISHU_WEBHOOK`（开了签名校验再加 `ALERT_FEISHU_SECRET`）/ `ALERT_EMAIL_TO` + `SMTP_*` | 至少一个渠道；邮件要 `SMTP_HOST` 与 `SMTP_FROM` 配齐 |
-| 备份 | `BACKUP_AGE_RECIPIENT`（`age1` 开头的公钥）、`BACKUP_OSS_BUCKET` | 备份 bucket 名 |
-| 监控 | `SENTRY_DSN`（可选）；`HEARTBEAT_URL_*` | 心跳地址在 §7.9 填 |
+| 备份 | `BACKUP_AGE_RECIPIENT`、`BACKUP_OSS_BUCKET` | §7.0 ④ 的公钥（`age1` 开头）、备份 bucket 名 |
+| 监控 | `SENTRY_DSN`（可选）；`HEARTBEAT_URL_*` | 心跳地址在 §7.10 填 |
 
-**验证**：`ls -l .env` 是 `-rw-------`；`venv/bin/python -m app.cli preflight` 的「配置」组没有 ✗（数据库还没建，「数据库」组这时会报连不上，正常）。
+`DATABASE_URL`、`MIGRATION_DATABASE_URL`、`REDIS_URL`、`GEO_APP_PASSWORD`、`JWT_SECRET`、`MFA_ENCRYPTION_KEY`、`CALLBACK_SECRET` 已由脚本填好，**不要改**。
+
+**验证**【命令】：
+
+```bash
+ls -l .env                                  # -rw------- root root；不是的话 chmod 600 .env
+venv/bin/python -m app.cli preflight        # 「配置」组没有 ✗；缺必填项时直接列出缺什么
+```
+
+数据库还没建，这时「数据库」组报连不上是正常的。
 
 ### 7.6 建库、导入 prompt、第一个 owner
 
+**【命令】**：
+
 ```bash
+cd /www/wwwroot/geo
 venv/bin/alembic upgrade head                      # 用迁移角色建 geo_app、全部表与分区，一次到最新
 venv/bin/python -m app.cli sync-prompts            # 导入 prompt 基线
-venv/bin/python -m app.cli create-owner --email 你的邮箱   # 打印一次性邀请 token（72 小时有效，只显示这一次）
+venv/bin/python -m app.cli create-owner --email 你的邮箱   # 打印一次性邀请 token（72 小时有效，只显示这一次，先记下）
 ```
 
-**验证**：
+**验证**【命令】：
 
 ```bash
 docker exec -i geo-pg psql -U postgres -d geo < scripts/check_privileges.sql   # 四条都是 0 行 / f
@@ -866,90 +1022,125 @@ venv/bin/python -m app.cli preflight                                          # 
 
 ### 7.7 前端与 Nginx
 
+**① 构建前端**【命令】：
+
 ```bash
-cd web && npm ci && npm run build && cd ..
+cd /www/wwwroot/geo/web && npm ci && npm run build && cd ..
 venv/bin/python scripts/check_client_bundle.py    # 客户入口的包里没有系统名与管理端接口路径
 ```
 
-宝塔添加站点（域名）→ 申请 SSL 并强制 HTTPS → 站点配置按《部署与运维方案》§10 与 §10.1 写：`root /www/wwwroot/geo/web/dist`、`/assets/` 长缓存、`/` 与 `/c/` 的 history 回落与安全头、`/api/` 反代到 `127.0.0.1:8000` 且 `client_max_body_size 12m`、`/hook/mlzs/` 关访问日志并限流（`limit_req_zone` 写在 http 块）。
+**② 建站**【面板】「网站 → 添加站点」（PHP 项目）：域名填你的域名；**根目录先用宝塔默认的**（`/www/wwwroot/你的域名`），下面第 ④ 步再改；FTP、数据库都选不创建；PHP 版本选「纯静态」。
 
-**验证**：`nginx -t` 通过；浏览器打开 `https://域名/` 是管理端登录页，`https://域名/c/login` 是客户视图的登录页（不是管理端）。`/api/` 这时还是 502，下一步起进程。
+**③ 申请证书**【面板】站点的「设置 → SSL → Let's Encrypt」：验证方式「文件验证」，勾选域名，申请；成功后打开「强制 HTTPS」。证书由宝塔自动续签，它自带的续签计划任务不要删。
+
+**④ 改网站目录**【面板】站点的「设置 → 网站目录」：**先关掉「防跨站攻击（open_basedir）」并保存**，再把网站目录改成 `/www/wwwroot/geo/web/dist`，运行目录保持 `/`，保存。
+
+顺序不能反：「防跨站攻击」开着时，宝塔会在网站目录里写一个 `.user.ini` 并加上不可删除属性，部署脚本替换前端时删不掉旧目录，部署失败。【命令】确认一下：
+
+```bash
+ls -la /www/wwwroot/geo/web/dist | grep user.ini    # 应没有输出
+# 有的话：chattr -i /www/wwwroot/geo/web/dist/.user.ini && rm /www/wwwroot/geo/web/dist/.user.ini
+```
+
+**⑤ 改站点配置**【面板】先在「文件」里进 `/www/wwwroot/geo/deploy/`，打开 `nginx-site.conf`（里面分「第一段」「第二段」）；再到站点的「设置 → 配置文件」，宝塔生成的内容不要整个替换（证书、HTTPS 跳转、日志路径都归它管），只改三处：
+
+1. 「第一段」（`limit_req_zone` 那一行）粘到配置文件最顶上、第一个 `server` 之前
+2. 删掉宝塔自带的这两段（它们按扩展名匹配，会把前端文件的长缓存改成 12 小时）：
+   - `location ~ .*\.(gif|jpg|jpeg|png|bmp|swf)$ { … }`
+   - `location ~ .*\.(js|css)?$ { … }`
+3. 「第二段」（从 `# ---- GEO 开始 ----` 到 `# ---- GEO 结束 ----`）粘进 `server { }` 里面，放在 `access_log` 那几行之前
+
+保存（宝塔会先检查配置，有错不会生效，按提示改）。站点的「反向代理」「伪静态」功能不要用：它们会另外加 location，与粘进去的冲突。
+
+**验证**【命令】（API 还没起，这时 `/api/` 返回 502 是正常的）：
+
+```bash
+curl -sI https://你的域名/ | grep -i content-security-policy              # 有安全头
+curl -s https://你的域名/c/login | grep -o 'assets/client-[^"]*'          # 客户视图入口（client.html），不是管理端
+curl -sI "https://你的域名/assets/$(ls web/dist/assets | grep -m1 '\.js$')" | grep -i cache-control   # 含 public, immutable
+```
+
+浏览器打开 `https://你的域名/` 是管理端登录页，`https://你的域名/c/login` 是客户视图的登录页。
 
 ### 7.8 API 与 Worker（Supervisor）
 
-两个进程都交给 Supervisor（部署脚本用 `supervisorctl restart geo-api geo-worker` 重启它们）。宝塔 Supervisor 管理器里按下面填，或直接写 `/etc/supervisor/conf.d/geo.conf`：
+用 `apt` 装的系统 Supervisor（§7.1 已装），不用宝塔的「进程守护管理器」或「Python 项目管理器」：前者的表单填不了 `environment`、`stopwaitsecs`，后者另建虚拟环境、自己管进程，两者的重启方式也都不是部署脚本调用的 `supervisorctl restart geo-api geo-worker`。
 
-```ini
-[program:geo-api]
-directory=/www/wwwroot/geo
-command=/www/wwwroot/geo/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2 --no-access-log --proxy-headers --forwarded-allow-ips 127.0.0.1
-environment=DB_POOL_PROFILE="api"
-autostart=true
-autorestart=true
-stopasgroup=true
-killasgroup=true
-redirect_stderr=true
-stdout_logfile=/www/wwwroot/geo/logs/app.log
-stdout_logfile_maxbytes=50MB
-stdout_logfile_backups=7
-
-[program:geo-worker]
-directory=/www/wwwroot/geo
-command=/www/wwwroot/geo/venv/bin/celery -A app.tasks.celery_app worker -P gevent -c 100 --loglevel=INFO
-environment=DB_POOL_PROFILE="worker"
-autostart=true
-autorestart=true
-stopwaitsecs=60
-stopasgroup=true
-killasgroup=true
-redirect_stderr=true
-stdout_logfile=/www/wwwroot/geo/logs/worker.log
-stdout_logfile_maxbytes=50MB
-stdout_logfile_backups=7
-```
-
-- `--no-access-log`：回调路径里有密钥，访问日志一律不记（§10）；`--proxy-headers --forwarded-allow-ips 127.0.0.1`：从 Nginx 的 `X-Forwarded-For` 还原真实 IP（登录限流按它算）
-- Worker `stopwaitsecs=60`：重启时给正在跑的任务一分钟收尾，没跑完的会回到队列重跑
-- 用宝塔 Python 项目管理器起 API 的：部署时设 `RESTART_CMD` 为对应的重启命令（§4.1）
-
-**验证**：`supervisorctl status` 两个都是 RUNNING；`curl -s http://127.0.0.1:8000/api/health` 返回 `{"status":"ok"}`；`venv/bin/celery -A app.tasks.celery_app inspect ping` 有 `pong`。
-
-然后浏览器打开 `https://域名/invite`，填 §7.6 的 token，设密码、绑定 MFA，**恢复码离线保存**（MFA 设备丢了只能靠它或 §3.13）。
-
-### 7.9 计划任务与外部心跳
+**【命令】**：
 
 ```bash
-venv/bin/python -m app.cli crontab
+cp /www/wwwroot/geo/deploy/supervisor/geo.conf /etc/supervisor/conf.d/geo.conf
+supervisorctl reread && supervisorctl update
 ```
 
-- 输出里**没被注释掉**的条目逐条加进宝塔计划任务（任务类型 Shell 脚本，周期按 cron 字段选，脚本内容填 cron 字段之后的整段命令）
-- 被注释掉的 7 条依赖检测数据源（四个入队、余额检查、每日对账、归因预生成兜底）：模力指数适配器接入（B-02）前它们一跑就失败（M7 实测），**先不加**；接入后重新生成，再按同样方式加上（「周一、周四」「每月 1、15 日」两条在宝塔里各拆成两条，脚本内容相同）
-- 外部心跳服务里给加进去的每个任务建一个检查：周期填同一个 cron 表达式、时区 `Asia/Shanghai`、宽限按输出注释里写的；ping 地址填进 `.env` 对应的 `HEARTBEAT_URL_*`（计划任务每次运行都会重新读 `.env`，不用重启）
+配置文件里每一项为什么这样写，见文件里的注释：只监听本机、不记访问日志（回调路径里有密钥）、从 Nginx 的 `X-Forwarded-For` 还原真实 IP（登录限流按它算）、Worker 用 gevent 协程池、重启时给正在跑的任务一分钟收尾、日志写到 `logs/` 并自动轮转。
 
-**验证**：`preflight` 的「计划任务心跳」✓；过几分钟，心跳服务里 `poll`、`sweep-jobs` 变绿。
-
-### 7.10 备份与第一次恢复演练
+**验证**【命令】：
 
 ```bash
-ossutil config          # 交互式填备份子账号的 AccessKey；凭证只在 ossutil 自己的配置文件里，不进 .env
+supervisorctl status                                   # geo-api、geo-worker 都是 RUNNING
+curl -s http://127.0.0.1:8000/api/health               # {"status":"ok"}
+curl -s https://你的域名/api/health                    # 经 Nginx 也通
+cd /www/wwwroot/geo && venv/bin/celery -A app.tasks.celery_app inspect ping   # 有 pong
+```
+
+**第一个 owner 登录**【浏览器】：打开 `https://你的域名/invite`，填 §7.6 的 token，设密码、绑定 MFA，**恢复码离线保存**（MFA 设备丢了只能靠它或 §3.13）。
+
+### 7.9 备份与第一次恢复演练
+
+先把备份跑通，再加计划任务（§7.10）——否则当天凌晨 05:00 的备份任务就会失败告警。
+
+**【命令】**：
+
+```bash
+ossutil config            # 交互式：Endpoint 与 AccessKey 填 geo-backup 子账号的（新版还会问 Region）
 chmod 600 ~/.ossutilconfig
-bash scripts/backup.sh
+cd /www/wwwroot/geo && bash scripts/backup.sh
 ```
 
-**验证**：输出「备份完成」；「系统管理 → 备份与分区」页有一条成功记录；OSS 控制台里备份 bucket 下有 `geo/geo_日期.dump.age` 与 `geo/geo_config_日期.tar.gz.age`；用这个子账号试删一个对象，应被拒绝。
+备份子账号的凭证只在 ossutil 自己的配置文件里，不进 `.env`、应用也拿不到。
 
-**第一次恢复演练**：在你自己的电脑上按 §5.2 做一遍（下载、用私钥解密、恢复到临时容器、行数与权限自检），做完在「备份与分区」页登记。没演练过的备份不算备份。
+**验证**：
+
+- 【命令】输出「备份完成」；再试删刚上传的文件，应被拒绝（这个子账号只能写）：`ossutil rm oss://<备份bucket>/geo/<刚上传的文件名>` 报 AccessDenied
+- 【浏览器】管理端「系统管理 → 备份与分区」有一条成功记录
+- 【控制台】OSS 控制台里备份 bucket 下有 `geo/geo_日期.dump.age` 与 `geo/geo_config_日期.tar.gz.age`
+
+**第一次恢复演练**【你自己的电脑】：按 §5.2 做一遍（用你自己的阿里云账号下载、用私钥解密、恢复到临时容器、核对行数与权限），做完在「备份与分区」页登记。没演练过的备份不算备份。
+
+### 7.10 计划任务与外部心跳
+
+**① 打印要填的内容**【命令】：
+
+```bash
+cd /www/wwwroot/geo && venv/bin/python -m app.cli crontab --baota
+```
+
+宝塔不收 cron 表达式，这条命令按「添加任务」表单的字段逐条打印：任务名称、执行周期（已换算成宝塔的选法）、脚本内容、对应的心跳变量与宽限。「周一、周四」「每月 1、15 日」这类已拆成两条。
+
+**② 逐条添加**【面板】「计划任务 → 添加任务」：任务类型选「Shell 脚本」，执行用户选 root（有这一项时），任务名称、执行周期、脚本内容按输出填（脚本内容整行复制）。B-02 接入前一共 11 条；依赖检测数据源的 7 个（四个入队、余额检查、每日对账、归因预生成兜底）输出里单独点名，**先不加**——模力指数适配器接入前它们一跑就失败（M7 实测），接入后重新运行这条命令按同样方式加上。
+
+加完后在计划任务列表里，对「geo 待完成任务轮询」点「执行」立即跑一次，再点「日志」看输出：没有报错就说明脚本内容、路径、`.env` 都对。
+
+**③ 心跳检查**【控制台】：在心跳服务里给每个任务建一个检查（拆成两条的共用一个）：周期选 cron 表达式、填输出里的 cron，时区选 `Asia/Shanghai`，宽限按输出填；复制它的 ping 地址。
+
+**④ 填心跳地址**【面板】编辑 `/www/wwwroot/geo/.env`，把每个 ping 地址填进输出里写的那个 `HEARTBEAT_URL_*`。计划任务每次运行都重新读 `.env`，不用重启。
+
+**验证**：【命令】`venv/bin/python -m app.cli preflight` 的「计划任务心跳」✓；【控制台】过几分钟，心跳服务里「待完成任务轮询」「卡住的异步任务清扫」变绿。
 
 ### 7.11 外部服务实测
 
-- [ ] `venv/bin/python -m app.cli llm-smoke`：每个路由都「成功」（会产生极少量费用）；配了 embedding 的接着跑 `reembed`；`system_setting.llm_prices` 里的汇率按实际修正
-- [ ] `venv/bin/python -m app.cli alert-test`：每个渠道都是 `ok`；再按 §3.15 的告警链路实测清单做一遍（含停掉一个计划任务、等心跳服务告警）
-- [ ] 对象存储：`preflight` 的「对象存储」✓ 已经试过写、读、列举、签名链接、删除；再建一个测试客户，在「客户数据」页导出一次并下载（大文件的分片上传与流式读取），然后 `venv/bin/python -m app.cli purge-exports`
-- [ ] Uptime 监控：境内节点监控 `https://域名/api/health`
+- [ ] 【命令】`venv/bin/python -m app.cli llm-smoke`：每个路由都「成功」（会产生极少量费用）；配了 embedding 的接着跑 `venv/bin/python -m app.cli reembed`；`system_setting.llm_prices` 里的汇率按实际修正
+- [ ] 【命令】`venv/bin/python -m app.cli alert-test`：每个渠道都是 `ok`；再按 §3.15 的告警链路实测清单做一遍（含在宝塔里停用一个计划任务、等心跳服务告警，然后启用回来）
+- [ ] 对象存储：`preflight` 的「对象存储」✓ 已经试过写、读、列举、签名链接、删除；再【浏览器】建一个测试客户，在「客户数据」页导出一次并下载（大文件的分片上传与流式读取），然后【命令】`venv/bin/python -m app.cli purge-exports`
+- [ ] 【控制台】Uptime 监控：境内节点监控 `https://你的域名/api/health`（跨境线路的波动在服务器上看不到）
 
 ### 7.12 最后一步：完整跑一遍部署脚本
 
+**【命令】**：
+
 ```bash
+cd /www/wwwroot/geo
 venv/bin/python -m app.cli preflight    # 不能有 ✗；「检测数据源」的提醒在 B-02 接入前是正常的
 bash deploy/deploy.sh                    # 没有新提交也照常走一遍：越权测试（临时容器）、构建、迁移（无变化）、重启、自检
 ```

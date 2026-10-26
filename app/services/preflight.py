@@ -222,6 +222,10 @@ def _engine(url: str) -> Engine:
     return create_engine(url, poolclass=NullPool, connect_args={"connect_timeout": 5})
 
 
+# 迁移 001、017 给应用角色设的参数（角色是集群级对象，pg_dump 不带，逻辑恢复后要手动补）
+ROLE_SETTINGS = {"idle_in_transaction_session_timeout=60s", "plan_cache_mode=force_custom_plan"}
+
+
 def database_items(ctx: Context) -> list[Item]:
     s, g = ctx.settings, "数据库"
     engine = _engine(s.database_url.get_secret_value())
@@ -229,7 +233,8 @@ def database_items(ctx: Context) -> list[Item]:
         with engine.connect() as conn:
             row = conn.execute(text(
                 "SELECT current_user AS who, current_setting('server_version') AS version, "
-                "current_setting('TimeZone') AS tz, r.rolsuper AS super, r.rolbypassrls AS bypass "
+                "current_setting('TimeZone') AS tz, r.rolsuper AS super, r.rolbypassrls AS bypass, "
+                "r.rolconfig AS config "
                 "FROM pg_roles r WHERE r.rolname = current_user"
             )).one()  # fmt: skip
     except Exception as exc:  # noqa: BLE001  连不上时后面的检查都跳过，不中断自检
@@ -242,6 +247,10 @@ def database_items(ctx: Context) -> list[Item]:
         Item(g, "应用角色权限", "fail", f"{row.who} 是超级用户或有 BYPASSRLS：RLS 对它不生效，客户数据不再隔离")
         if row.super or row.bypass else Item(g, "应用角色权限", "ok", "不是超级用户、没有 BYPASSRLS")
     )  # fmt: skip
+    lost = sorted(ROLE_SETTINGS - set(row.config or []))
+    out.append(Item(g, "应用角色设置", "ok", "空闲事务 60 秒断开、总按实际参数规划") if not lost else
+               Item(g, "应用角色设置", "fail", f"缺 {'、'.join(lost)}：逻辑恢复（pg_restore）不带角色设置，"
+                                             "按《运维手册》§5.2 补 ALTER ROLE"))  # fmt: skip
     tz_fix = f"{row.tz}：建分区与 SQL 里的日期换算按数据库时区，要 Asia/Shanghai（compose 的 timezone）"
     out.append(Item(g, "数据库时区", "ok", row.tz) if row.tz == "Asia/Shanghai" else
                Item(g, "数据库时区", "fail" if ctx.production else "warn", tz_fix))  # fmt: skip
@@ -340,13 +349,13 @@ def redis_items(ctx: Context) -> list[Item]:
         return [Item(g, "Redis 连接", "fail", f"连不上（REDIS_URL）：{_short(exc)}——Worker 收不到任务")]
     out = [Item(g, "Redis 连接", "ok", "能连")]
     if ctx.production:
-        no_password = "连接串没带密码：Redis 要设 requirepass（《部署与运维方案》§6）"
+        no_password = "连接串没带密码：Redis 要设 requirepass（《部署与运维方案》§7）"
         out.append(Item(g, "Redis 密码", "ok", "连接串带密码") if urlsplit(s.redis_url).password else
                    Item(g, "Redis 密码", "fail", no_password))  # fmt: skip
-    try:
-        policy = client.config_get("maxmemory-policy").get("maxmemory-policy")
-    except redis.RedisError:
-        out.append(Item(g, "淘汰策略", "skip", "CONFIG 命令被禁用，读不到"))
+    try:  # 读 INFO 而不是 CONFIG GET：生产按《部署与运维方案》§7 禁用了 CONFIG 命令
+        policy = client.info("memory").get("maxmemory_policy")
+    except redis.RedisError as exc:
+        out.append(Item(g, "淘汰策略", "fail", f"读不到（INFO memory）：{_short(exc)}"))
     else:
         out.append(Item(g, "淘汰策略", "ok", policy) if policy == "noeviction" else
                    Item(g, "淘汰策略", "fail", f"{policy}：内存满时队列里的任务会被丢掉，要 noeviction"))  # fmt: skip

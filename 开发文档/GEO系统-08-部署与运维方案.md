@@ -7,6 +7,7 @@
 > 第二轮：OSS 私有桶与最小权限（§9）；回调密钥不进日志（§10）；备份加密与防删（§11.1）；外部心跳监控（§13）。
 > 更新于 2026-10-15（M4：§8 计划发布提醒落到命令；§9 embedding 与联网搜索的配置；§11 备份脚本跑完写备份记录）。
 > 更新于 2026-10-19（M5：§8 新增告警重推与定时起草报告两个计划任务；§9 告警与报告推送的配置与实测）。
+> 更新于 2026-10-26（M7 补充，按宝塔细化首次部署：§3 API 与 Worker 改由系统自带的 Supervisor 管；§10、§10.1 的 location 加 `^~`——宝塔站点配置自带的正则 location 会插队，实测；照抄版本放 `deploy/nginx-site.conf`）。
 
 ---
 
@@ -55,8 +56,8 @@
 |---|---|---|
 | PostgreSQL | **Docker**（`pgvector`，`shared_buffers=3GB`，`--shm-size=1g`） | ~4GB |
 | Redis | **宝塔**（`maxmemory 1gb`，配置见 §7） | ~1GB |
-| `geo-api` | **宝塔 Python 项目管理器**，uvicorn 2 workers | ~500MB |
-| `geo-worker` | **宝塔 Supervisor**，celery **`-P gevent -c 100`** | ~1GB |
+| `geo-api` | **Supervisor**（系统自带，配置 `deploy/supervisor/geo.conf`），uvicorn 2 workers | ~500MB |
+| `geo-worker` | **Supervisor**（同上），celery **`-P gevent -c 100`** | ~1GB |
 | 前端 Vue SPA | **Nginx 直接托管静态文件**（无 Node 进程） | — |
 | Nginx + SSL | **宝塔** | — |
 | 定时触发 | **宝塔计划任务**（无需 Celery Beat） | — |
@@ -65,6 +66,8 @@
 | 错误监控 | Sentry | — |
 
 合计约 6.5GB，11.6GB 内存有充分余量。
+
+API 与 Worker 不用宝塔的「Python 项目管理器」与「进程守护管理器」：前者另建虚拟环境、自己管进程，后者的表单填不了 `environment`、`stopwaitsecs`，两者的重启方式也都不是部署脚本调用的 `supervisorctl restart geo-api geo-worker`。用 `apt install supervisor`，配置照抄仓库里的文件（《运维手册》§7.8）。
 
 > **M7 实测**（15 客户 × 12 个月的数据量，《开发执行方案》M7 第 5 批）：API 两个 worker 合计约 0.36 GB；Worker（gevent `-c 100`）稳态约 0.17 GB，导出一个客户一整年的数据时峰值 0.15 GB——都比上表的分配小得多。PostgreSQL 与 Redis 按上限算，全栈约 6 GB。
 
@@ -101,7 +104,7 @@
 ⚠️ **不要用 `snap install docker`** —— snap 版沙箱限制严格，只能访问受限路径，挂载 `/www/geo-data/pgdata` 会失败。这是宝塔环境下最常见的坑。
 ⚠️ **不建议 `apt install docker.io`** —— Ubuntu 仓库版本旧，且不含 compose plugin。
 
-**方式 A（优先）**：宝塔面板 → 软件商店 → Docker 管理器。
+**方式 A（优先）**：宝塔面板左侧「Docker」，按提示安装（旧版本在软件商店里，叫「Docker 管理器」）。装完 `docker compose version` 要有输出，没有就改用方式 B。
 
 **方式 B**：Docker 官方仓库
 
@@ -305,7 +308,7 @@ maxmemory 1gb
 
 ### 计划任务清单
 
-以下命令前缀均为 `cd /www/wwwroot/geo && ./venv/bin/python -m app.cli`，心跳地址的环境变量名在括号里（§13.1）。**M7 起这张表与 `app/core/schedule.py` 逐项一致（测试核对），服务器上 `python -m app.cli crontab` 打印可照抄的条目**：全部外层加 `flock -n`（重叠执行的那一次直接跳过，见下方「三个坑」①）、用绝对路径（②）。宝塔里一个任务只能选一个周几或一个日期时，「周一、周四」「每月 1、15 日」按输出拆成两条，脚本内容相同。**其中 7 个依赖检测数据源**（四个入队、余额检查、每日对账、归因预生成兜底）：模力指数适配器接入（B-02）前一跑就失败（M7 在空库上逐个实跑），`crontab` 输出里把它们整行注释掉，`preflight` 也不要求它们的心跳；接入后重新生成再加。
+以下命令前缀均为 `cd /www/wwwroot/geo && ./venv/bin/python -m app.cli`，心跳地址的环境变量名在括号里（§13.1）。**M7 起这张表与 `app/core/schedule.py` 逐项一致（测试核对），服务器上 `python -m app.cli crontab` 打印可照抄的条目**：全部外层加 `flock -n`（重叠执行的那一次直接跳过，见下方「三个坑」①）、用绝对路径（②）。宝塔面板不收 cron 表达式：`python -m app.cli crontab --baota` 按「添加任务」表单逐条打印（执行周期已换算成宝塔的选法，「周一、周四」「每月 1、15 日」已拆成两条、脚本内容相同；测试保证清单里每一条都换得了）。**其中 7 个依赖检测数据源**（四个入队、余额检查、每日对账、归因预生成兜底）：模力指数适配器接入（B-02）前一跑就失败（M7 在空库上逐个实跑），`crontab` 输出里把它们整行注释掉，`preflight` 也不要求它们的心跳；接入后重新生成再加。
 
 | 任务 | 频率 | 命令（心跳变量） |
 |---|---|---|
@@ -390,12 +393,12 @@ maxmemory 1gb
 
 ```nginx
 # http 块
-limit_req_zone $binary_remote_addr zone=hook:10m rate=10r/s;   # 按供应商实际回调频率调整
+limit_req_zone $binary_remote_addr zone=geo_hook:10m rate=10r/s;   # 按供应商实际回调频率调整
 
 # server 块
-location /hook/mlzs/ {
+location ^~ /hook/mlzs/ {
     access_log off;                  # 路径里含密钥，不能落进访问日志
-    limit_req zone=hook burst=20 nodelay;
+    limit_req zone=geo_hook burst=20 nodelay;
     proxy_pass http://127.0.0.1:8000;
 }
 ```
@@ -420,7 +423,7 @@ gzip on;
 gzip_types text/css application/javascript application/json image/svg+xml;
 
 # 文件名带内容哈希，可以长缓存；index.html 不缓存，发版后立即生效
-location /assets/ {
+location ^~ /assets/ {
     expires 1y;
     add_header Cache-Control "public, immutable";
 }
@@ -432,7 +435,7 @@ location / {
     add_header Referrer-Policy strict-origin-when-cross-origin;
 }
 # 客户视图是独立入口（M5）：/c/* 都交给 client.html。location 里写了 add_header，server 级的就不再继承，安全头要重写一遍
-location /c/ {
+location ^~ /c/ {
     try_files $uri /client.html;
     add_header Cache-Control "no-cache";
     add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'";
@@ -440,7 +443,7 @@ location /c/ {
     add_header Referrer-Policy strict-origin-when-cross-origin;
 }
 location = /c { return 301 /c/; }
-location /api/ {
+location ^~ /api/ {
     proxy_pass http://127.0.0.1:8000;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -448,6 +451,8 @@ location /api/ {
 }
 ```
 
+- **照抄版本**：上面两段合在 `deploy/nginx-site.conf`（测试核对与本节逐条一致），宝塔里怎么粘见《运维手册》§7.7；`root` 由宝塔的「网站目录」管，不在粘贴段里
+- **除了 `/` 都带 `^~`**：宝塔的站点配置自带按扩展名匹配的正则 location（图片 30 天、`.js` / `.css` 12 小时），Nginx 里正则优先于普通前缀。实测不带 `^~` 时 `/assets/*.js` 的缓存变成 12 小时，`/api/…/x.png` 被当成静态文件去找（Nginx 自己 404，请求到不了 API）；带上之后正则插不到这几段前面。`/` 不带，宝塔禁止访问 `.env`、`.git` 等的正则仍然生效
 - 首屏体积：主包约 44 KB（gzip），每个页面 1–4 KB，按路由懒加载；一个页面一到两个聚合请求（I-01）
 - **客户视图（M5）**：`dist/client.html` 是第二个入口，客户访问 `/c/`（登录 `/c/login`）。部署 M5 时 Nginx 必须加上面的 `location /c/`，否则客户刷新页面会落到管理端的 `index.html`（不会泄露数据——管理端接口对客户账号一律 403——但客户会看到管理端的登录页）
 - 刷新页面时用 HttpOnly Cookie 换 Access Token，Cookie 限定 `/api/auth` 路径、`SameSite=Strict`，前端和接口必须同域

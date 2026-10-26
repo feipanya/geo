@@ -262,13 +262,17 @@ def cmd_archive_partitions(args: argparse.Namespace) -> None:
             print(f"-- {m.month:%Y-%m}\n{pa.drop_sql(m.month)}")
 
 
-def cmd_crontab(_: argparse.Namespace) -> None:
-    """按计划任务清单（app/core/schedule.py）打印 crontab 行：外层 flock、绝对路径，宝塔照抄（M7）。"""
+def cmd_crontab(args: argparse.Namespace) -> None:
+    """按计划任务清单（app/core/schedule.py）打印 crontab 行：外层 flock、绝对路径（M7）。
+
+    --baota：宝塔不收 cron 表达式，按「添加任务」表单的字段逐条打印，执行周期已换算好。
+    """
     from app.config import PROJECT_ROOT
-    from app.core.schedule import crontab
+    from app.core.schedule import baota, crontab
     from app.providers import is_ready
 
-    print(crontab(PROJECT_ROOT, sys.executable, provider_ready=is_ready()), end="")
+    render = baota if args.baota else crontab
+    print(render(PROJECT_ROOT, sys.executable, provider_ready=is_ready()), end="")
 
 
 def cmd_preflight(_: argparse.Namespace) -> None:
@@ -367,7 +371,7 @@ COMMANDS: dict[str, tuple[Callable[[argparse.Namespace], None], str]] = {
     ),
     "purge-exports": (cmd_purge_exports, "删除过期的客户数据导出包（每天一次）：只删文件，导出记录留着"),
     "archive-partitions": (cmd_archive_partitions, "旧分区归档（每月一次）：按客户导出、校验、登记，打印删除 SQL"),
-    "crontab": (cmd_crontab, "打印全部计划任务的 crontab 行（外层 flock、绝对路径），宝塔照抄"),
+    "crontab": (cmd_crontab, "打印全部计划任务的 crontab 行（外层 flock、绝对路径）；--baota 按宝塔表单逐条打印"),
     "preflight": (cmd_preflight, "上线前自检：配置、心跳、数据库、Redis 与 Worker、对象存储、服务器（部署后也跑）"),
 }
 
@@ -414,6 +418,8 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--dry-run", action="store_true", help="只列出要归档的分区与行数")
         if name == "alert-test":
             p.add_argument("--channel", choices=["wecom", "feishu", "email"], help="只测这个渠道，默认全部已配置的")
+        if name == "crontab":
+            p.add_argument("--baota", action="store_true", help="按宝塔「添加任务」表单的字段逐条打印")
         if name == "measure-price":
             p.add_argument("--platforms", required=True, help="逗号分隔，如 doubao,yuanbao,deepseek")
             p.add_argument("--modes", default="search,reasoning_search")

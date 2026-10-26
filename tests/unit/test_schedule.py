@@ -4,8 +4,10 @@ import re
 import shlex
 from pathlib import Path
 
+import pytest
+
 from app import cli
-from app.core.schedule import SCHEDULE, crontab
+from app.core.schedule import SCHEDULE, baota, baota_periods, crontab
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "开发文档" / "GEO系统-08-部署与运维方案.md"
@@ -96,3 +98,49 @@ def test_crontab_comments_out_provider_jobs_until_adapter_ready():
     assert len(active) == len([j for j in SCHEDULE if not j.provider]) == 11
     assert not any("enqueue" in line or "check-balance" in line for line in active)
     assert sum(1 for line in text.splitlines() if line.startswith("# ") and "flock" in line) == 7
+
+
+def test_every_job_converts_to_a_baota_period():
+    """宝塔不收 cron 表达式：清单里每一条都要换得成「执行周期」的选法，以后加了换不了的写法这里失败。"""
+    for job in SCHEDULE:
+        assert baota_periods(job.cron), job.title
+    assert baota_periods("*/3 * * * *") == [("N分钟", "3 分钟")]
+    assert baota_periods("0 */6 * * *") == [("N小时", "每 6 小时，第 0 分钟")]
+    assert baota_periods("30 9 * * *") == [("每天", "09:30")]
+    assert baota_periods("0 3 * * 1,4") == [("每星期", "周一 03:00"), ("每星期", "周四 03:00")]
+    assert baota_periods("0 3 * * 0") == baota_periods("0 3 * * 7") == [("每星期", "周日 03:00")]
+    assert baota_periods("0 4 1,15 * *") == [("每月", "1 日 04:00"), ("每月", "15 日 04:00")]
+
+
+@pytest.mark.parametrize(
+    "cron", ["0 2 * 1 *", "15,45 * * * *", "0 2-4 * * *", "*/3 2 * * *", "0 3 1 * 1", "0 3 * * 8", "0 3 32 * *"]
+)
+def test_baota_rejects_what_it_cannot_express(cron):
+    with pytest.raises(ValueError, match="宝塔"):
+        baota_periods(cron)
+
+
+def test_baota_forms_cover_the_schedule():
+    """每条表单的脚本内容就是 crontab 里那一行的命令；拆开的几条任务名称不同、命令相同；B-02 前 7 个不列。"""
+    root, python = Path("/www/wwwroot/geo"), "/www/wwwroot/geo/venv/bin/python"
+    for ready, count in ((True, 20), (False, 11)):
+        text = baota(root, python, provider_ready=ready)
+        names = re.findall(r"^  任务名称：(.+)$", text, re.M)
+        scripts = re.findall(r"^  脚本内容：(.+)$", text, re.M)
+        periods = re.findall(r"^  执行周期：选「(.+?)」", text, re.M)
+        assert len(names) == len(scripts) == len(periods) == count
+        assert len(set(names)) == count  # 宝塔里按名称区分，拆开的两条不能重名
+        jobs = [j for j in SCHEDULE if ready or not j.provider]
+        assert set(scripts) == {j.shell(root, python) for j in jobs}
+        assert f"一共 {count} 条" in text
+    skipped = baota(root, python, provider_ready=False).split("现在不要加", 1)[1]
+    assert all(j.title in skipped for j in SCHEDULE if j.provider)
+
+
+def test_crontab_cli_prints_baota_forms(capsys, monkeypatch):
+    monkeypatch.setattr("app.providers.is_ready", lambda name=None: False)
+    cli.cmd_crontab(cli.build_parser().parse_args(["crontab", "--baota"]))
+    out = capsys.readouterr().out
+    assert "任务名称：geo 待完成任务轮询" in out and "一共 11 条" in out
+    cli.cmd_crontab(cli.build_parser().parse_args(["crontab"]))
+    assert "*/3 * * * * /usr/bin/flock" in capsys.readouterr().out

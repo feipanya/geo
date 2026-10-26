@@ -1,11 +1,13 @@
 """计划任务清单的唯一来源（《部署与运维方案》§8，M7 第 2 批）。
 
-宝塔计划任务 / crontab 按 `python -m app.cli crontab` 的输出配置；上线前自检（preflight）按它检查每个任务的
-心跳地址；测试核对《部署与运维方案》§8 与 §13.1 的表、`.env.example` 与它逐项一致。加计划任务只改这里。
+crontab 按 `python -m app.cli crontab` 的输出配置，宝塔面板按 `crontab --baota`（执行周期已换算）；
+上线前自检（preflight）按它检查每个任务的心跳地址；测试核对《部署与运维方案》§8 与 §13.1 的表、`.env.example`
+与它逐项一致。加计划任务只改这里。
 
 服务器时区是北京时间（Asia/Shanghai），cron 表达式按它写。
 """
 
+import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
@@ -89,12 +91,73 @@ SCHEDULE: tuple[CronJob, ...] = (
 )
 
 
+WEEKDAYS = "日一二三四五六日"  # cron 的周几：0 与 7 都是周日
+
+
+def baota_periods(cron: str) -> list[tuple[str, str]]:
+    """cron 换成宝塔「执行周期」的选法：[(下拉框选项, 要填的值)]。
+
+    宝塔不收 cron 表达式，一个任务只能选一个周几 / 一个日期：「周一、周四」「每月 1、15 日」拆成多条。
+    宝塔表示不了的写法直接报错（测试保证清单里每一条都换得了）。
+    """
+    minute, hour, dom, month, dow = cron.split()
+    every = re.compile(r"\*/(\d+)")
+    if month == "*":
+        if (m := every.fullmatch(minute)) and hour == dom == dow == "*":
+            return [("N分钟", f"{m[1]} 分钟")]
+        if minute.isdigit() and (h := every.fullmatch(hour)) and dom == dow == "*":
+            return [("N小时", f"每 {h[1]} 小时，第 {int(minute)} 分钟")]
+        if minute.isdigit() and hour.isdigit():
+            at = f"{int(hour):02d}:{int(minute):02d}"
+            days = dom.split(",")
+            weekdays = dow.split(",")
+            if dom == dow == "*":
+                return [("每天", at)]
+            if dom == "*" and all(d.isdigit() and int(d) < len(WEEKDAYS) for d in weekdays):
+                return [("每星期", f"周{WEEKDAYS[int(d)]} {at}") for d in weekdays]
+            if dow == "*" and all(d.isdigit() and 1 <= int(d) <= 31 for d in days):
+                return [("每月", f"{int(d)} 日 {at}") for d in days]
+    raise ValueError(f"宝塔的执行周期表示不了：{cron}")
+
+
+def baota(root: Path, python: str, *, provider_ready: bool = True) -> str:
+    """按宝塔「计划任务 → 添加任务」表单逐条打印；依赖检测数据源的任务在适配器没实现时不列，只在末尾点名。"""
+    jobs = [job for job in SCHEDULE if provider_ready or not job.provider]
+    forms = [(job, period) for job in jobs for period in baota_periods(job.cron)]
+    lines = [
+        "# 宝塔「计划任务 → 添加任务」逐条照填（python -m app.cli crontab --baota 生成；服务器时区须为 Asia/Shanghai）",
+        "#   任务类型选「Shell脚本」，执行用户选 root（有这一项时）；任务名称、执行周期、脚本内容按下面每条填",
+        "#   外部心跳：每个任务在心跳服务里建一个检查（拆开的几条共用一个），周期填 cron 表达式、时区 Asia/Shanghai、",
+        "#   宽限按每条写的；ping 地址写进 .env 里对应的 HEARTBEAT_URL_*（《部署与运维方案》§13.1）",
+        f"#   一共 {len(forms)} 条",
+    ]
+    for n, (job, (option, value)) in enumerate(forms, 1):
+        split = len(baota_periods(job.cron)) > 1
+        lines += [
+            "",
+            f"[{n}/{len(forms)}] {job.title}",
+            f"  任务名称：geo {job.title}" + (f"（{value.rsplit(' ', 1)[0]}）" if split else ""),
+            f"  执行周期：选「{option}」，{value}",
+            f"  脚本内容：{job.shell(root, python)}",
+            f"  外部心跳：{job.heartbeat_env}，cron {job.cron}，宽限 {job.grace}"
+            + ("（几条共用一个检查）" if split else ""),
+        ]
+    skipped = [job.title for job in SCHEDULE if job not in jobs]
+    if skipped:
+        lines += [
+            "",
+            f"# 下面 {len(skipped)} 个依赖检测数据源，模力指数适配器接入（B-02）前一跑就失败，现在不要加：",
+            "#   " + "、".join(skipped),
+            "# 接入后重新运行本命令，按同样方式加上",
+        ]
+    return "\n".join(lines) + "\n"
+
+
 def crontab(root: Path, python: str, *, provider_ready: bool = True) -> str:
     """provider_ready=False（检测数据源适配器还没实现）时，依赖它的任务整行注释掉，接入后重新生成再加。"""
     lines = [
         "# 计划任务（python -m app.cli crontab 生成；服务器时区须为 Asia/Shanghai）",
-        "# 宝塔：任务类型选 Shell 脚本，周期按 cron 字段选，脚本内容填 cron 字段之后的整段命令；",
-        "#       一个任务只能选一个周几 / 一个日期时，「周一、周四」「每月 1、15 日」拆成两条，脚本内容相同",
+        "# 宝塔面板不收 cron 表达式：用 python -m app.cli crontab --baota，按「添加任务」表单的字段逐条打印",
         "# 外部心跳服务：每个任务建一个检查，周期填同一个 cron 表达式、时区 Asia/Shanghai、宽限按注释，",
         "#       ping 地址写进 .env 里对应的 HEARTBEAT_URL_*（《部署与运维方案》§13.1）",
         "",
