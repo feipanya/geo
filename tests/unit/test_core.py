@@ -69,7 +69,17 @@ def test_heartbeat_reads_dotenv_when_cron_has_no_env(monkeypatch, tmp_path):
         assert heartbeat.heartbeat_url("enqueue-core") == "https://hc.example/env"  # 环境变量优先
         monkeypatch.delenv("HEARTBEAT_URL_ENQUEUE_CORE")
         monkeypatch.setenv("GEO_DOTENV", "none")
+        monkeypatch.chdir(tmp_path)  # 当前目录下真有一个叫 none 的文件也不读：none 是开关，不是文件名
+        (tmp_path / "none").write_text("HEARTBEAT_URL_ENQUEUE_CORE=https://hc.example/none\n")
         heartbeat._dotenv.cache_clear()
         assert heartbeat.heartbeat_url("enqueue-core") is None  # 测试（含部署前的越权测试）不读 .env
     finally:
         heartbeat._dotenv.cache_clear()
+
+
+def test_tests_never_read_project_dotenv():
+    """部署前在服务器上跑越权测试时，项目根目录的 .env 是生产配置：测试一律不读（M7 第 3 批）。"""
+    from app.config import Settings, dotenv_path
+
+    assert dotenv_path() is None
+    assert Settings.model_config["env_file"] is None
