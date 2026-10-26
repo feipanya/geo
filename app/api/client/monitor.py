@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Path, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from app.api.deps import ClientAccess, ClientDep
@@ -336,7 +336,7 @@ def answers(
     s = access.session
     _brand(access, brand_id)
     start, end, _ = metrics.resolve_window(s, brand_id, None, days)
-    refs = analysis.ref_stats(start, end)
+    refs = analysis.ref_stats()
     quad = analysis.quadrant_case(refs.c.own_cited, refs.c.own, AE.mention_position).label("quadrant")
     q = (
         select(
@@ -347,7 +347,7 @@ def answers(
         .select_from(answer_effective)
         .join(Question, Question.id == AE.question_id)
         .join(RawAnswer, (RawAnswer.id == AE.id) & (RawAnswer.run_date == AE.run_date))
-        .outerjoin(refs, (refs.c.answer_id == AE.id) & (refs.c.run_date == AE.run_date))
+        .join(refs, true())
         .where(AE.brand_id == brand_id, AE.run_date.between(start, end), Question.tier.in_(metrics.CUSTOMER_TIERS))
     )  # fmt: skip
     question_options = s.execute(

@@ -14,7 +14,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import and_, case, func, select, text
+from sqlalchemy import and_, case, func, select, text, true
 from sqlalchemy.orm import Session
 
 from app.core.timeutil import BIZ_TZ
@@ -24,15 +24,18 @@ from app.services.metrics import AE, answer_effective, ratio
 QUADRANTS = ("ideal", "cited_no_brand", "found_not_cited", "not_found")
 
 
-def ref_stats(start: date, end: date):
-    """每条回答的信源计数（子查询）。按 run_date 过滤，分区裁剪才生效。"""
+def ref_stats():
+    """每条回答的信源计数：与 answer_effective 逐行关联的 LATERAL 子查询，用法 `.join(refs, true())`。
+
+    以前是「按日期把信源聚合成一张表再左连接」。RLS 的 OR 策略让规划器把外层（本品牌的回答）估得很小，于是选嵌套循环，
+    每一行都把整个聚合重跑一遍——15 个客户、问答明细选 92 天要 5 秒（M7 第 5 批压测）。逐行关联走 (answer_id, run_date)
+    索引并在运行时裁剪分区，分页时只算要显示的那几行；没有信源的回答也恰好得到一行全 0。
+    """
     own = AnswerReference.owner_type == "own"
     comp = AnswerReference.owner_type == "competitor"
     cited = AnswerReference.is_cited
     return (
         select(
-            AnswerReference.answer_id.label("answer_id"),
-            AnswerReference.run_date.label("run_date"),
             func.count().label("total"),
             func.count().filter(cited).label("cited"),
             func.count().filter(own).label("own"),
@@ -41,9 +44,8 @@ def ref_stats(start: date, end: date):
             func.count().filter(comp & cited).label("competitor_cited"),
             func.count().filter(AnswerReference.owner_type == "third").label("third"),
         )
-        .where(AnswerReference.run_date.between(start, end))
-        .group_by(AnswerReference.answer_id, AnswerReference.run_date)
-        .subquery("refs")
+        .where(AnswerReference.answer_id == AE.id, AnswerReference.run_date == AE.run_date)
+        .lateral("refs")
     )
 
 
@@ -90,7 +92,7 @@ def brand_terms(s: Session, brand_id: int) -> tuple[list[str], list[str]]:
 
 def quadrant_counts(s: Session, f, group_by: str | None = None) -> dict[str | int | None, dict[str, int]]:
     """按回答统计四象限。f 是 metrics.Filters；group_by 取 None / platform_code / question_id。"""
-    refs = ref_stats(f.start, f.end)
+    refs = ref_stats()
     quad = quadrant_case(refs.c.own_cited, refs.c.own, AE.mention_position).label("quadrant")
     key = {None: None, "platform_code": AE.platform_code, "question_id": AE.question_id}[group_by]
     cols = [quad, func.count().label("n")] + ([key.label("k")] if key is not None else [])
@@ -98,7 +100,7 @@ def quadrant_counts(s: Session, f, group_by: str | None = None) -> dict[str | in
         select(*cols)
         .select_from(answer_effective)
         .join(Question, Question.id == AE.question_id)
-        .outerjoin(refs, (refs.c.answer_id == AE.id) & (refs.c.run_date == AE.run_date))
+        .join(refs, true())
         .where(AE.brand_id == f.brand_id, AE.run_date.between(f.start, f.end), Question.tier.in_(f.tiers))
     )
     if f.platforms:

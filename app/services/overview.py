@@ -8,6 +8,7 @@
 """
 
 import calendar
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -35,6 +36,7 @@ OVERVIEW_STATUSES = ("trial", "active", "suspended")
 DEFAULT_NEGATIVE_RATE = 0.2  # 负面率超过它标红；可在 alert_rule.negative_spike.threshold.max_rate 覆盖
 DATA_GAP_DAYS = 2  # 正常运行的客户超过这么多天没有新数据 = 数据断档
 EXPIRING_DAYS = 30
+PARALLEL_WORKSPACES = 4  # 跨客户总览并行算的客户数，小于 API 每个进程的连接池
 
 
 @dataclass
@@ -131,26 +133,15 @@ def build(workspace_ids: set[int] | None, *, days: int = 7, end: date | None = N
     rows: list[BrandRow] = []
     anomalies: list[Anomaly] = []
     todos: list[Todo] = []
-    for ws in workspaces:
-        calls, cost = usage.get(ws.id, (0, Decimal(0)))
-        ws_todos = _todos(ws, today)
-        todos.extend(ws_todos)
-        with workspace_session(ws.id) as s, s.begin():
-            brands = s.execute(
-                select(Brand.id, Brand.name).where(Brand.deleted_at.is_(None), Brand.is_active).order_by(Brand.id)
-            ).all()
-            for brand_id, brand_name in brands:
-                f = Filters(brand_id, end - timedelta(days=days - 1), end)
-                prev_f = f.shifted(days)
-                cur, prev = metrics.total(s, f), metrics.total(s, prev_f)
-                row = BrandRow(
-                    workspace=ws, brand_id=brand_id, brand_name=brand_name,
-                    latest_run_date=metrics.latest_run_date(s, brand_id), current=cur, previous=prev,
-                    month_calls=calls, month_cost=cost, todo_count=sum(t.count for t in ws_todos),
-                )  # fmt: skip
-                _assess_health(row, th, today)
-                rows.append(row)
-                anomalies.extend(_question_anomalies(s, ws, brand_id, brand_name, f, prev_f, th))
+    # 各客户互不相关、各用各的会话：并行算，耗时不再随客户数线性增长（M7 第 5 批压测：15 个客户、近 30 天 1.8 秒）。
+    # 线程数小于 API 每个进程的连接池（5），不挤占别的请求
+    with ThreadPoolExecutor(max_workers=PARALLEL_WORKSPACES) as pool:
+        parts = pool.map(lambda ws: _workspace_part(ws, usage.get(ws.id, (0, Decimal(0))), th, today, end, days),
+                         workspaces)  # fmt: skip
+        for ws_rows, ws_anomalies, ws_todos in parts:
+            rows += ws_rows
+            anomalies += ws_anomalies
+            todos += ws_todos
     anomalies.sort(key=lambda a: -abs(a.change.change_pp or 0))
     month_total = sum((c for _, c in usage.values()), Decimal(0))
     elapsed = (today - month_start(today)).days + 1
@@ -194,9 +185,54 @@ def negative_rate_limit(workspace_id: int | None = None) -> float:
     return float(alerts.threshold("negative_spike", workspace_id).get("max_rate", DEFAULT_NEGATIVE_RATE))
 
 
-def _question_anomalies(s, ws: Workspace, brand_id: int, brand_name: str, f: Filters, prev_f: Filters, th: dict):
-    cur = metrics.aggregate(s, f, ["question_id"])
-    prev = metrics.aggregate(s, prev_f, ["question_id"])
+def _workspace_part(
+    ws: Workspace, usage: tuple[int, Decimal], th: dict, today: date, end: date, days: int
+) -> tuple[list[BrandRow], list[Anomaly], list[Todo]]:
+    calls, cost = usage
+    ws_todos = _todos(ws, today)
+    rows, anomalies = [], []
+    with workspace_session(ws.id) as s, s.begin():
+        brands = s.execute(
+            select(Brand.id, Brand.name).where(Brand.deleted_at.is_(None), Brand.is_active).order_by(Brand.id)
+        ).all()
+        for brand_id, brand_name in brands:
+            f = Filters(brand_id, end - timedelta(days=days - 1), end)
+            cur_q, prev_q = _by_question(s, f)
+            row = BrandRow(
+                workspace=ws, brand_id=brand_id, brand_name=brand_name,
+                latest_run_date=metrics.latest_run_date(s, brand_id), current=_sum(cur_q), previous=_sum(prev_q),
+                month_calls=calls, month_cost=cost, todo_count=sum(t.count for t in ws_todos),
+            )  # fmt: skip
+            _assess_health(row, th, today)
+            rows.append(row)
+            anomalies.extend(_question_anomalies(s, ws, brand_id, brand_name, cur_q, prev_q, th))
+    return rows, anomalies, ws_todos
+
+
+def _by_question(s, f: Filters) -> tuple[dict[tuple, Counts], dict[tuple, Counts]]:
+    """本期与上期（紧挨着的前一段同样长的时间）按问题的计数：一次查询按「问题 × 日期」取，再按日期分到两期。
+
+    以前每个品牌分别查本期合计、上期合计、本期按问题、上期按问题，15 个客户时跨客户总览要 3 秒以上（M7 第 5 批压测）；
+    计数都可以相加，合计由按问题的计数求和得到，结果不变。
+    """
+    prev_f = f.shifted(f.days)
+    both = Filters(f.brand_id, prev_f.start, f.end, f.tiers, f.platforms, f.question_id)
+    cur: dict[tuple, Counts] = {}
+    prev: dict[tuple, Counts] = {}
+    for (question_id, run_date), counts in metrics.aggregate(s, both, ["question_id", "run_date"]).items():
+        bucket = cur if run_date >= f.start else prev
+        bucket.setdefault((question_id,), Counts()).__iadd__(counts)
+    return cur, prev
+
+
+def _sum(by_question: dict[tuple, Counts]) -> Counts:
+    total = Counts()
+    for counts in by_question.values():
+        total += counts
+    return total
+
+
+def _question_anomalies(s, ws: Workspace, brand_id: int, brand_name: str, cur: dict, prev: dict, th: dict):
     out = []
     for key, c in cur.items():
         p = prev.get(key)
@@ -223,6 +259,7 @@ def _todos(ws: Workspace, today: date) -> list[Todo]:
             select(func.count())
             .select_from(ProviderTask)
             .where(
+                ProviderTask.workspace_id == ws.id,  # 显式带上客户：RLS 的 OR 策略用不上 workspace_id 开头的索引
                 ProviderTask.run_date >= today - timedelta(days=7),
                 ProviderTask.status.in_(("failed", "dead", "partial_completed")),
             )
@@ -230,16 +267,24 @@ def _todos(ws: Workspace, today: date) -> list[Todo]:
         overdue = s.scalar(
             select(func.count())
             .select_from(ProviderTask)
-            .where(ProviderTask.status.in_(("submitted", "processing", "timeout")), ProviderTask.timeout_at < utcnow())
+            .where(
+                ProviderTask.workspace_id == ws.id,
+                ProviderTask.status.in_(("submitted", "processing", "timeout")),
+                ProviderTask.timeout_at < utcnow(),
+            )
         )
         # M4 内容闭环：待审核、审核通过还没排期、过点 24 小时还没回填链接（回填即进引用追踪，漏了闭环就断）
-        live = Article.deleted_at.is_(None)
+        live = (Article.workspace_id == ws.id) & Article.deleted_at.is_(None)
         reviewing = s.scalar(select(func.count()).where(live, Article.status == "pending_review"))
         to_schedule = s.scalar(select(func.count()).where(live, Article.status == "approved"))
         unfilled = s.scalar(
             select(func.count())
             .select_from(PublishPlan)
-            .where(PublishPlan.status == "scheduled", PublishPlan.scheduled_at <= utcnow() - timedelta(hours=24))
+            .where(
+                PublishPlan.workspace_id == ws.id,
+                PublishPlan.status == "scheduled",
+                PublishPlan.scheduled_at <= utcnow() - timedelta(hours=24),
+            )
         )
     if failed:
         out.append(Todo(ws.id, ws.name, "failed_tasks", failed, "近 7 天有任务失败或部分失败，用 retry-task 处理"))

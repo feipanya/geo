@@ -14,6 +14,8 @@ from app.db.session import system_session
 from app.services import llm_admin, preflight
 from tests.conftest import ADMIN_URL, TEST_DB
 
+ROOT = Path(__file__).resolve().parents[2]
+
 HEARTBEATS = {job.heartbeat_env: f"https://hc-ping.example.com/canary-{job.name}-0001" for job in SCHEDULE}
 BACKUP = {"BACKUP_AGE_RECIPIENT": "age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs3290gq",
           "BACKUP_OSS_BUCKET": "geo-backup"}  # fmt: skip
@@ -170,7 +172,13 @@ def test_heartbeats_must_all_be_configured(env_file):
 
 
 def test_revision_behind_head_fails():
-    assert preflight._revision(["016"]).status == "ok"
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    (head,) = ScriptDirectory.from_config(cfg).get_heads()
+    assert preflight._revision([head]).status == "ok"
     found = preflight._revision(["015"])
     assert found.status == "fail" and "alembic upgrade head" in found.detail
 

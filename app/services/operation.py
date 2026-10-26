@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -116,7 +116,7 @@ class DayAnswer:
 
 
 def day_answers(s: Session, brand_id: int, question_id: int, run_date: date) -> list[DayAnswer]:
-    refs = analysis.ref_stats(run_date, run_date)
+    refs = analysis.ref_stats()
     quad = analysis.quadrant_case(refs.c.own_cited, refs.c.own, AE.mention_position).label("quadrant")
     rows = s.execute(
         select(AE.id, AE.run_date, AE.platform_code, AE.mode, AE.mention_position, AE.sentiment, AE.is_corrected,
@@ -125,7 +125,7 @@ def day_answers(s: Session, brand_id: int, question_id: int, run_date: date) -> 
                RawAnswer.llm_filled, RawAnswer.search_keywords)
         .select_from(answer_effective)
         .join(RawAnswer, (RawAnswer.id == AE.id) & (RawAnswer.run_date == AE.run_date))
-        .outerjoin(refs, (refs.c.answer_id == AE.id) & (refs.c.run_date == AE.run_date))
+        .join(refs, true())
         .where(AE.brand_id == brand_id, AE.question_id == question_id, AE.run_date == run_date)
         .order_by(AE.platform_code)
     ).all()  # fmt: skip

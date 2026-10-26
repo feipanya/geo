@@ -51,3 +51,15 @@ def test_migrations_match_design_doc():
         [sys.executable, str(ROOT / "scripts" / "check_doc_sql_sync.py")], capture_output=True, text=True
     )
     assert proc.returncode == 0, proc.stdout
+
+
+def test_query_plan_settings():
+    """迁移 017（M7 第 5 批压测）：按品牌查回答的索引；应用的连接总是按实际参数规划，不用通用计划。"""
+    from app.db.session import system_session
+
+    engine = create_engine(ADMIN_URL.set(database="geo_test"))
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM pg_indexes WHERE indexname = 'ix_answer_brand'")) == 1
+    engine.dispose()
+    with system_session() as s:
+        assert s.scalar(text("SHOW plan_cache_mode")) == "force_custom_plan"

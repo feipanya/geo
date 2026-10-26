@@ -24,7 +24,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, text, true, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, NotFound
@@ -471,7 +471,7 @@ def _answers(pkg: _Package, s: Session, brand_id: int, d: str, names: dict[str, 
     span = _date_span(s, brand_id)
     if span is None:
         return pkg.csv(f"{d}answers.csv", header, ())
-    refs = analysis.ref_stats(*span)
+    refs = analysis.ref_stats()
     quad = analysis.quadrant_case(refs.c.own_cited, refs.c.own, AE.mention_position).label("quadrant")
     q = (
         select(
@@ -482,7 +482,7 @@ def _answers(pkg: _Package, s: Session, brand_id: int, d: str, names: dict[str, 
         .select_from(answer_effective)
         .join(Question, Question.id == AE.question_id)
         .join(RawAnswer, (RawAnswer.id == AE.id) & (RawAnswer.run_date == AE.run_date))
-        .outerjoin(refs, (refs.c.answer_id == AE.id) & (refs.c.run_date == AE.run_date))
+        .join(refs, true())
         .where(AE.brand_id == brand_id, Question.tier.in_(metrics.CUSTOMER_TIERS))
         .order_by(AE.run_date, AE.id)
         .execution_options(yield_per=ROWS_PER_YIELD)

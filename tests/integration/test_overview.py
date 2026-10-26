@@ -145,3 +145,21 @@ def test_status_bar_progress_balance_and_scoped_alerts(client, make_workspace, m
     owner_bar = client.get("/api/admin/status-bar", headers=owner).json()
     assert owner_bar["balance"]["amount"] and owner_bar["planned"] >= 4
     assert {f"客户 {ws} 的告警", f"客户 {other} 的告警"} <= {a["title"] for a in owner_bar["alerts"]}
+
+
+@pytest.mark.parametrize("days", [1, 2])
+def test_combined_period_query_matches_separate_totals(make_workspace, days):
+    """总览每个品牌只查一次（两期按日期拆开、合计由按问题求和，M7 第 5 批）：与分别查四次的结果逐项相同。"""
+    from app.db.session import workspace_session
+    from app.services import metrics
+    from app.services import overview as ov
+
+    ws, bid = seeded(make_workspace)
+    with workspace_session(ws) as s, s.begin():
+        f = metrics.Filters(bid, END - timedelta(days=days - 1), END)
+        cur_q, prev_q = ov._by_question(s, f)
+        assert cur_q and prev_q  # 两期都有数据，比较才有意义
+        assert cur_q == metrics.aggregate(s, f, ["question_id"])
+        assert prev_q == metrics.aggregate(s, f.shifted(days), ["question_id"])
+        assert ov._sum(cur_q) == metrics.total(s, f)
+        assert ov._sum(prev_q) == metrics.total(s, f.shifted(days))
